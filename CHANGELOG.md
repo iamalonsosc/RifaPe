@@ -4,6 +4,9 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 29 de noviembre de 2026 · disponibilidad en modo oscuro | El botón para copiar el número de pago usa los colores de la tarjeta, con texto legible en ambos temas. |
+| 29 de noviembre de 2026 · disponibilidad en desarrollo | Vite reenvía la consulta pública de disponibilidad desde el origen local para que la vista previa funcione con el dominio de producción configurado en Supabase. |
+| 29 de noviembre de 2026 · Mejora 06 y migración 23 local | Disponibilidad pública con tarjetas de precio y ofertas aplicables, descuento en vivo, contador de premios pendientes e invitación según la admisión de nuevas ventas. |
 | 29 de noviembre de 2026 · Mejora 04 local | Selector de envío con tarjetas de ventas pagadas y reservas que ya tienen un boleto vigente, con búsqueda por participante, teléfono o número, conteo, orden por emisión y actualización automática. |
 | 29 de noviembre de 2026 · migración 22 local | Participación de nuevas ventas en vivo por rifa, bloqueo persistente por premio, confirmación de elegibilidad en la venta y consulta de candidatos iniciales en el historial de extracciones. |
 | 25 de noviembre de 2026 · migración 20 local | Métodos de pago por rifa con logos locales, franja descargable, saldo del boleto y copia de la referencia en las consultas públicas. |

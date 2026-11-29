@@ -166,12 +166,26 @@ interface Consulta {
   estado: string;
   foto?: string;
   precio?: number;
+  precio_normal?: number;
+  precio_vigente?: number;
+  precio_en_vivo?: number;
+  descuento_en_vivo?: number;
+  ofertas?: { cantidad: number; precio: number; ahorro: number; descuento: number }[];
+  premios_pendientes?: number;
+  admite_nuevas_ventas?: boolean;
   fecha?: string;
   numeros?: number[];
   reservados?: number[];
   comprados_emitidos?: number[];
   premios?: Ticket["premios_publicos"];
 }
+const formatoPorcentaje = new Intl.NumberFormat("es-PE", {
+  style: "percent",
+  maximumFractionDigits: 2,
+});
+const porcentajeDescuento = (valor: number) =>
+  valor === 0 ? "Menos del " + formatoPorcentaje.format(0.0001) : formatoPorcentaje.format(valor / 100);
+
 const porPagina = 150;
 const clasesNumero = {
   Disponible: "libre",
@@ -284,6 +298,14 @@ export function Disponibilidad({ token }: { token: string }) {
   );
   const paginas = Math.ceil(resultado.length / porPagina);
   const actual = Math.min(pagina, Math.max(0, paginas - 1));
+  const enVivo = datos?.estado === "en_sorteo";
+  const activa = datos?.estado === "activa";
+  const precio = datos?.precio_vigente ?? datos?.precio;
+  const mostrarTarifaEnVivo = enVivo && datos?.precio_en_vivo != null;
+  const descuentoEnVivo = mostrarTarifaEnVivo ? datos?.descuento_en_vivo : undefined;
+  const ofertas = activa ? datos?.ofertas ?? [] : [];
+  const pendientes = enVivo ? datos?.premios_pendientes : undefined;
+  const admiteVentas = estado === "vigente" && (datos?.admite_nuevas_ventas ?? (activa && libres > 0));
   return (
     <main className="publico disponibilidad">
       <header>
@@ -301,7 +323,7 @@ export function Disponibilidad({ token }: { token: string }) {
         </button>
         {datos && (
           <span className="etiqueta-rifa">
-            Rifa {datos.estado.replace("_", " ")}
+            {enVivo ? "Sorteo en vivo" : "Rifa " + datos.estado.replace("_", " ")}
           </span>
         )}
       </header>
@@ -328,12 +350,44 @@ export function Disponibilidad({ token }: { token: string }) {
           <div className="cabecera-rifa">
             <h1>{datos.nombre}</h1>
             {datos.fecha && <p>{fecha(datos.fecha)} · Hora de Perú</p>}
-            {datos.precio !== undefined && (
-              <p>
-                Precio por número <strong>{soles(datos.precio)}</strong>
-              </p>
-            )}
           </div>
+          {(activa || enVivo) && precio != null && (
+            <div className="precios-publicos">
+              <div className={mostrarTarifaEnVivo ? "precio-publico precio-publico-en-vivo" : "precio-publico"}>
+                {descuentoEnVivo != null && datos.precio_normal != null && (
+                  <p>Precio normal <del>{soles(datos.precio_normal)}</del></p>
+                )}
+                <h2>{mostrarTarifaEnVivo ? "Precio en vivo" : "Precio por número"}</h2>
+                <strong>{soles(precio)}</strong>
+                {activa && admiteVentas && <p>1 oportunidad de ganar</p>}
+                {mostrarTarifaEnVivo && <p>Por número</p>}
+                {descuentoEnVivo != null && <p>{porcentajeDescuento(descuentoEnVivo)} de descuento</p>}
+              </div>
+              {ofertas.length > 0 && (
+                <div className="precio-publico oferta-publica">
+                  <h2>{ofertas.length === 1 ? "Oferta especial" : "Ofertas especiales"}</h2>
+                  <ul>
+                    {ofertas.map((oferta) => (
+                      <li key={oferta.cantidad}>
+                        <strong>{soles(oferta.precio)}</strong>
+                        <p className="oferta-publica-cantidad">{oferta.cantidad} números</p>
+                        <p>Ahorras {soles(oferta.ahorro)} ({porcentajeDescuento(oferta.descuento)})</p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+          {pendientes != null && (
+            <div className="premios-pendientes" role="status">
+              <Gift size={22} aria-hidden="true" />
+              <div>
+                {admiteVentas && <strong>¡Todavía puedes participar!</strong>}
+                <p>{pendientes} {pendientes === 1 ? "premio por sortear" : "premios por sortear"}</p>
+              </div>
+            </div>
+          )}
           {datos.estado === "terminada" ? (
             <p>Esta rifa ha finalizado. Gracias por tu interés</p>
           ) : datos.estado === "anulada" ? (
@@ -449,9 +503,8 @@ export function Disponibilidad({ token }: { token: string }) {
                 <>
                   <p>
                     {datos.premios.length}{" "}
-                    {datos.premios.length === 1
-                      ? "premio por sortear"
-                      : "premios por sortear"}
+                    {datos.premios.length === 1 ? "premio" : "premios"}
+                    {activa && " por sortear"}
                   </p>
                   <CatalogoPremios
                     premios={
@@ -477,10 +530,12 @@ export function Disponibilidad({ token }: { token: string }) {
           <footer>
             <Info size={18} />
             <strong>Consulta exclusivamente informativa</strong>
-            {!["terminada","anulada"].includes(datos.estado) && <p>
-              Para adquirir un número, comunícate directamente con el
-              organizador de la rifa.
-            </p>}
+            {admiteVentas && (
+              <p>
+                Para adquirir un número, comunícate directamente con el
+                organizador de la rifa.
+              </p>
+            )}
             <small>Gestionado con RifaPes</small>
           </footer>
         </>
