@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID, randomInt } from "node:crypto";
 import EmbeddedPostgres from "embedded-postgres";
+import { probarActualizacionSorteo, probarIncorporacionSorteo } from "./incorporacion-sorteo.mjs";
 
 test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
   const pg = new EmbeddedPostgres({
@@ -376,6 +377,10 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
           },
         );
       }
+      if (file === "20261129000100_incorporacion_ventas_sorteo.sql")
+        await t.test("Actualización con historial terminado y un premio entre extracciones", () =>
+          probarActualizacionSorteo({ q, uno, admin, migracion }),
+        );
       await q(migracion);
     }
     assert.equal(
@@ -1456,6 +1461,7 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
       const premio = await uno("select id_premio_rifa from premio_rifa where id_rifa=$1", [id]);
       await q("select configurar_ventas_sorteo($1,true,5)", [id]);
       await q("select configurar_participacion($1,true)", [id]);
+      await q("select configurar_incorporacion_ventas_sorteo($1,'inmediata')", [id]);
       await q("select iniciar_sorteo($1)", [id]);
       await q("select registrar_venta($1,$2,$3,$4)", [id, persona, [ids[0]], reserva]);
       const venta = await vender([ids[1]], id);
@@ -2073,6 +2079,7 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
       try { await assert.rejects(guardar(segunda,null),/permission denied/); }
       finally { await q("set role authenticated"); }
     });
+    await probarIncorporacionSorteo(t, { q, uno, otra });
     await t.test("RLS y privilegios", async () => {
       const temporal = await uno("select guardar_persona('Temporal')");
       await q("select guardar_persona('Editada',null,'123456789',$1)", [

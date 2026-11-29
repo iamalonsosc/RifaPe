@@ -86,7 +86,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
       };
     if (ruta.endsWith("/extraer_numero_sorteo")) {
       sorteado = true;
-      data = { es_ganadora: true, id_numero_rifa: "7", numeros_elegibles: route.request().postDataJSON().p_elegibles };
+      data = { es_ganadora: true, id_numero_rifa: "7", numeros_elegibles: Array.from({ length: 62 }, (_, i) => i + 1) };
     }
     if (iniciado && ruta.endsWith("/sorteo")) data = [{ id_sorteo: "oficial" }];
     if (iniciado && ruta.endsWith("/vw_premios_rifa"))

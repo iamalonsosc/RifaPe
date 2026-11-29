@@ -23,6 +23,17 @@ import {
   type Fila,
 } from "./datos";
 import { SeleccionPersona } from "./seleccion-persona";
+type ParticipacionVenta = {
+  numero: number;
+  participacion: "actual" | "siguiente" | "sin_pago" | "excluido" | "sin_premio";
+};
+const destinoParticipacion: Record<ParticipacionVenta["participacion"], string> = {
+  actual: "participará desde el premio actual.",
+  siguiente: "participará desde el siguiente premio.",
+  sin_pago: "requiere el pago completo para participar.",
+  excluido: "queda excluido por las reglas de ganadores de la rifa.",
+  sin_premio: "ya no tiene premios disponibles para participar.",
+};
 export function Operaciones({
   r,
   version,
@@ -127,18 +138,67 @@ export function Operaciones({
   const cotizacion = precio?.clave === clavePrecio ? precio.valor : undefined;
   const [vence, ponerVence] = useState(false);
   const [pestana, verPestana] = useState("Todas");
+  const [participacionVenta, confirmarParticipacion] = useState<
+    ParticipacionVenta[]
+  >([]);
+  const [estadoVentas, actualizarVentas] = useState<{
+    abiertas: boolean;
+    puede_vender: boolean;
+    motivo_venta: string | null;
+  }>();
+  useEffect(() => {
+    if (r.estado !== "en_sorteo") return;
+    let vigente = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function consultar() {
+      try {
+        const datos = await rpc<NonNullable<typeof estadoVentas>>(
+          "resumen_candidatos",
+          { p_rifa: r.id_rifa, p_premio: null },
+        );
+        if (vigente) actualizarVentas(datos);
+      } catch {
+        if (vigente) actualizarVentas(undefined);
+      }
+      if (vigente) timer = setTimeout(consultar, 1800);
+    }
+    void consultar();
+    return () => {
+      vigente = false;
+      clearTimeout(timer);
+    };
+  }, [r.id_rifa, r.estado, version]);
   const gestionarReservasConservadas =
     r.estado === "terminada" && r.mantener_reservas_despues_sorteo;
   const abiertos =
-      r.estado === "activa" || (r.estado === "en_sorteo" && r.ventas_abiertas),
+      r.estado === "activa" ||
+      (r.estado === "en_sorteo" && (estadoVentas?.abiertas ?? r.ventas_abiertas)),
     nombreDe = (id: unknown) => {
       const p = ps.find((p) => p.id_persona === id);
       return p ? nombre(p) : "Participante";
     },
     visibles = ns.filter((n) => filtro === "todos" || filtro === n.estado);
+  const admiteVentas =
+    abiertos && (r.estado !== "en_sorteo" || estadoVentas?.puede_vender !== false);
   async function ejecutar(fn: string, args: Record<string, unknown>) {
     try {
       await rpc(fn, args);
+    } finally {
+      recargar();
+    }
+  }
+  async function registrarVenta(args: Record<string, unknown>) {
+    if (r.estado !== "en_sorteo") {
+      await ejecutar("registrar_venta_cotizada", args);
+      return;
+    }
+    confirmarParticipacion([]);
+    try {
+      const participacion = await rpc<ParticipacionVenta[]>(
+        "registrar_venta_en_vivo_cotizada",
+        args,
+      );
+      confirmarParticipacion(participacion);
     } finally {
       recargar();
     }
@@ -188,9 +248,10 @@ export function Operaciones({
       {err && <p role="alert">{err}</p>}
       {r.estado === "en_sorteo" && (
         <p>
-          {abiertos
-            ? "Ventas abiertas durante el sorteo"
-            : "Ventas cerradas durante el sorteo"}
+          {estadoVentas?.motivo_venta ||
+            (abiertos
+              ? "Ventas abiertas durante el sorteo"
+              : "Ventas cerradas durante el sorteo")}
         </p>
       )}
       {gestionarReservasConservadas && (
@@ -216,7 +277,7 @@ export function Operaciones({
             data-estado={n.estado}
             aria-label={"Número " + n.numero + ", " + n.estado}
             aria-pressed={sel.includes(n.id_numero_rifa)}
-            disabled={!abiertos || n.estado !== "disponible"}
+            disabled={!admiteVentas || n.estado !== "disponible"}
             onClick={() =>
               elegir((ids) =>
                 ids.includes(n.id_numero_rifa)
@@ -245,7 +306,17 @@ export function Operaciones({
           </button>
         </div>
       )}
-      {abiertos && (
+      {participacionVenta.length > 0 && (
+        <div role="status">
+          <p>Venta registrada.</p>
+          {participacionVenta.map(({ numero: valor, participacion }) => (
+            <p key={valor}>
+              El número {numero(valor)} {destinoParticipacion[participacion]}
+            </p>
+          ))}
+        </div>
+      )}
+      {admiteVentas && (
         <section>
           <h3>Asignar números</h3>
           <ResumenCompra
@@ -294,24 +365,21 @@ export function Operaciones({
                   ) <= Date.now()
                 )
                   throw Error("Indica una fecha y hora futuras de Perú.");
-                await ejecutar(
-                  modo === "venta"
-                    ? "registrar_venta_cotizada"
-                    : "reservar_numeros",
-                  modo === "venta"
-                    ? { ...args, p_total: cotizacion?.total }
-                    : {
-                        ...args,
-                        p_vencimiento: vence
-                          ? new Date(
-                              String(f.get("dia")) +
-                                "T" +
-                                String(f.get("hora")) +
-                                ":00-05:00",
-                            ).toISOString()
-                          : null,
-                      },
-                );
+                if (modo === "venta") {
+                  await registrarVenta({ ...args, p_total: cotizacion?.total });
+                } else {
+                  await ejecutar("reservar_numeros", {
+                    ...args,
+                    p_vencimiento: vence
+                      ? new Date(
+                          String(f.get("dia")) +
+                            "T" +
+                            String(f.get("hora")) +
+                            ":00-05:00",
+                        ).toISOString()
+                      : null,
+                  });
+                }
                 elegir([]);
                 seleccionar(null);
               }}
@@ -506,7 +574,7 @@ export function Operaciones({
                             )
                           )
                             throw Error("Reserva conservada.");
-                          await ejecutar("registrar_venta_cotizada", {
+                          await registrarVenta({
                             p_total: c.total,
                             p_rifa: r.id_rifa,
                             p_persona: b.id_persona,

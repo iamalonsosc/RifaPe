@@ -18,6 +18,8 @@ const explicaciones = {
     "Separa los números sin vencimiento o hasta la fecha y hora que elijas. Convierte la reserva en venta para registrar un abono.",
   "Mantener reservas":
     "Las reservas que sigan vigentes al finalizar quedan disponibles para cobro o cancelación manual, aunque pase su fecha de vencimiento. La participación se configura por separado.",
+  "Participación de nuevas ventas durante el sorteo":
+    "Una vez iniciada la primera extracción de un premio, los participantes permanecerán bloqueados hasta que dicho premio finalice completamente.",
   Emitir:
     "Genera un boleto por número. Conserva su QR aunque se abone después. La configuración de la rifa determina si participan las reservas vigentes y las ventas con saldo.",
   Cancelar:

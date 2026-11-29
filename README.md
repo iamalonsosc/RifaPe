@@ -30,8 +30,10 @@ En **SQL Editor → New query**, pega y ejecuta **un archivo completo a la vez**
 | 18 | 20261125000200_disponibilidad_publica.sql | Disponibilidad pública por rifa y catálogo compartido |
 | 19 | 20261125000300_estados_disponibilidad.sql | Distingue reserva y compra o emisión en la consulta pública |
 | 20 | 20261125000400_metodo_pago_rifa.sql | Configuración de pago por rifa y saldo del boleto público |
+| 21 | 20261126000100_reservas_despues_sorteo.sql | Cobro y cancelación de reservas conservadas después del sorteo |
+| 22 | 20261129000100_incorporacion_ventas_sorteo.sql | Modalidad de incorporación de ventas y conjunto persistente de participantes por premio |
 
-Aplica las migraciones pendientes en orden hasta la 20. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
+Aplica las migraciones pendientes en orden hasta la 22. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
 
 Para WhatsApp abre un boleto, personaliza el mensaje y prepara la imagen. El selector del dispositivo permite elegir WhatsApp si admite archivos. También puedes descargar el PNG y adjuntarlo al mensaje preparado.
 
@@ -92,7 +94,7 @@ Configura la Site URL de Auth y `ORIGEN_APLICACION` con el dominio definitivo. E
 | Auth, rifas, premios y dashboard | Ruta privada, login, tema persistido, indicadores y edición. Playwright cubre login, creación de rifa, navegación móvil y tema con API simulada. |
 | Participantes y operaciones | Una persona participa en varias ventas. Pruebas SQL de venta simultánea, reserva, conversión, vencimiento, pagos parciales, cancelación, precio histórico y devolución. |
 | Boletos | Pruebas SQL de emisión y consulta. Playwright verifica el QR, el enlace y las dos descargas en navegador con un boleto de prueba. |
-| Sorteos | PostgreSQL comprueba factibilidad, las tres reglas de ganadores, idempotencia, bloqueo, 25 premios y continuación desde otra conexión. |
+| Sorteos | PostgreSQL comprueba factibilidad, reglas de ganadores, idempotencia, bloqueo por premio, migración con resultados históricos, 25 premios y concurrencia desde otra conexión. Playwright recorre ambas modalidades de incorporación, las rondas y la reapertura del sorteo. |
 | Entrega | TypeScript, ESLint y build de producción. La conexión al proyecto alojado, Cron, Storage y el despliegue se comprueban después de configurar las cuentas. |
 
 ```sh
@@ -174,3 +176,13 @@ En el SQL Editor del proyecto de pruebas ejecuta completo `supabase/migrations/2
 ### Método de pago por rifa
 
 En el entorno de pruebas, aplica la migración 20 después de la 19 y después inicia el frontend actualizado. Las funciones Edge existentes siguen llamando a las mismas RPC. En **Nueva rifa** o **Configuración**, habilita el método, selecciona Yape, Plin u Otros y guarda. Abre un boleto anterior y el enlace de disponibilidad para comprobar el cambio. El PNG, el PDF, el ZIP y el mensaje se actualizan al generarlos de nuevo. La publicación en producción requiere autorización y respaldo previo.
+
+## Validar la incorporación de ventas en vivo (Mejora 02)
+
+1. En Supabase local o en un proyecto de pruebas dedicado, aplica la [migración 22](supabase/migrations/20261129000100_incorporacion_ventas_sorteo.sql) después de la 21. Inicia el frontend con las variables del proyecto de pruebas.
+2. Prepara dos rifas con ventas en vivo habilitadas y al menos dos premios en cada una. Configura el primero para tres extracciones. Selecciona **Incorporación inmediata** en una y conserva **A partir del siguiente premio** en la otra. Recarga para comprobar que cada rifa conserva su opción. Inicia ambas y verifica que la configuración queda fijada.
+3. Abre la misma rifa en dos ventanas. Deja **Sorteo** en una y registra ventas en **Números y ventas** en la otra. Antes de la primera extracción, verifica el aviso de cada venta y el conteo del premio en ambas modalidades. Usa una venta con saldo y una persona ganadora para comprobar los mensajes cuando las reglas de la rifa excluyen sus números.
+4. En el premio de tres rondas, vende un número durante la animación y otros entre rondas. Recarga o cierra y vuelve a abrir la pantalla. El estado debe seguir bloqueado, con las exclusiones de las rondas previas. Revisa **Números elegibles al iniciar el premio** en el historial. Al presentar el siguiente premio, verifica que recoge las nuevas ventas elegibles. Prueba también un doble clic en **Sortear** y un inicio concurrente con una venta desde la otra ventana.
+5. En el último premio, comprueba el mensaje de cierre de nuevas ventas al iniciar la primera extracción en modo inmediato o al presentarlo en modo siguiente. Usa **Cerrar cobros** y **Reabrir cobros** para comprobar que una operación existente aún admite abonos cuando corresponde. Finaliza una rifa con **Mantener reservas después del sorteo** activado y verifica el cobro y la cancelación de las reservas conservadas.
+
+La validación de la administradora en el entorno de pruebas es requisito para fusionar a `main` o publicar en producción.
