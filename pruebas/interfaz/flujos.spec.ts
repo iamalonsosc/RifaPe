@@ -788,9 +788,11 @@ test("Boleto público, QR, destino y descargas PNG/PDF", async ({ page }) => {
   ).toHaveAttribute("href", destino);
   await page.setViewportSize({width:390,height:844});
   await expect(page.getByText(/Realiza el pago al número indicado/)).toBeVisible();
-  const franja = page.locator(".boleto .franja-pago");
-  await expect(franja).toContainText("960421169");
-  await expect(franja.locator("img")).toHaveJSProperty("naturalWidth",72);
+  const pago = page.locator(".boleto .pago-compacto-inline");
+  await expect(pago).toContainText("960 421 169");
+  const logo = pago.locator("img");
+  await expect(logo).toHaveAttribute("src", "/yape.png");
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   const ticket = await page.locator(".boleto").boundingBox();
   await expect(page.locator(".plataforma-boleto")).toHaveCSS(
     "color",
@@ -804,7 +806,7 @@ test("Boleto público, QR, destino y descargas PNG/PDF", async ({ page }) => {
   await expect(page.locator(".boleto")).not.toContainText(destino);
   await expect(page.getByText("Compartir por WhatsApp")).toHaveCount(0);
   expect(ticket!.width).toBeGreaterThan(ticket!.height * 1.5);
-  const limites = await franja.locator(".logo-pago, .referencia-pago").evaluateAll(els => els.map(el => {
+  const limites = await pago.locator(".logo-pago, .numero-pago-compacto").evaluateAll(els => els.map(el => {
     const boleto = el.closest(".boleto")!;
     const origen = boleto.getBoundingClientRect(), rect = el.getBoundingClientRect();
     const escala = (boleto as HTMLElement).offsetWidth / origen.width;

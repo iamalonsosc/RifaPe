@@ -127,6 +127,8 @@ export function Operaciones({
   const cotizacion = precio?.clave === clavePrecio ? precio.valor : undefined;
   const [vence, ponerVence] = useState(false);
   const [pestana, verPestana] = useState("Todas");
+  const gestionarReservasConservadas =
+    r.estado === "terminada" && r.mantener_reservas_despues_sorteo;
   const abiertos =
       r.estado === "activa" || (r.estado === "en_sorteo" && r.ventas_abiertas),
     nombreDe = (id: unknown) => {
@@ -151,7 +153,11 @@ export function Operaciones({
               pagos.some((p) => p.id_venta === v.id_venta))
             ? "Anulados"
             : "Cancelados"
-          : "Ventas",
+          : gestionarReservasConservadas &&
+              v.estado === "pendiente" &&
+              v.id_reserva_origen
+            ? "Reservas"
+            : "Ventas",
       fecha: String(v.fecha_cancelacion || v.fecha_venta),
     })),
     ...ajustes.map((fila) => ({
@@ -186,6 +192,9 @@ export function Operaciones({
             ? "Ventas abiertas durante el sorteo"
             : "Ventas cerradas durante el sorteo"}
         </p>
+      )}
+      {gestionarReservasConservadas && (
+        <p>El sorteo terminó. Puedes cobrar o cancelar las reservas pendientes.</p>
       )}
       <Campo titulo="Filtrar números">
         <select
@@ -399,21 +408,29 @@ export function Operaciones({
           );
         if (v.id_reserva) {
           const b = v;
-          const numeros = ds
+          const idsNumeros = ds
             .filter((d) => d.id_reserva === b.id_reserva)
             .map((d) => String(d.id_numero_rifa));
+          const numeros = ns
+            .filter((n) => idsNumeros.includes(n.id_numero_rifa))
+            .map((n) => numero(n.numero))
+            .join(", ");
+          const conservada =
+            gestionarReservasConservadas && b.estado === "activa";
+          const saldoReserva = Number(b.saldo);
+          const identidadReserva = [numeros, nombreDe(b.id_persona)]
+            .filter(Boolean)
+            .join(" · ");
           return (
             <section key={String(b.id_reserva)}>
               <h3>{nombreDe(b.id_persona)}</h3>
               <p>
-                {ns
-                  .filter((n) => numeros.includes(n.id_numero_rifa))
-                  .map((n) => numero(n.numero))
-                  .join(", ")}{" "}
-                ·{" "}
-                {b.fecha_vencimiento
-                  ? "Vence " + fecha(String(b.fecha_vencimiento))
-                  : "Sin vencimiento"}
+                {numeros} ·{" "}
+                {conservada
+                  ? "Sin vencimiento automático"
+                  : b.fecha_vencimiento
+                    ? "Vence " + fecha(String(b.fecha_vencimiento))
+                    : "Sin vencimiento"}
               </p>
               <p>
                 {fecha(String(b.fecha_creacion))} ·{" "}
@@ -428,12 +445,30 @@ export function Operaciones({
               </p>
               {b.estado === "activa" && (
                 <>
-                  <p>
-                    Reservado ·{" "}
-                    <span className="financiero">Pendiente de pago</span> ·
-                    Saldo {soles(Number(b.saldo))}
-                    {b.tarifa_heredada && " · Reserva anterior a la actualización. Verifica el importe con el participante: se conservó el precio base y la promoción disponible al actualizar."}
-                  </p>
+                  {conservada ? (
+                    <ResumenPagos
+                      reserva
+                      total={saldoReserva}
+                      cobrado={0}
+                      cancelada={false}
+                      identidad={identidadReserva}
+                      cantidad={idsNumeros.length}
+                      movimientos={[]}
+                    />
+                  ) : (
+                    <p>
+                      Reservado ·{" "}
+                      <span className="financiero">Pendiente de pago</span> ·
+                      Saldo {soles(saldoReserva)}
+                    </p>
+                  )}
+                  {b.tarifa_heredada && (
+                    <p>
+                      Reserva anterior a la actualización. Verifica el importe
+                      con el participante. Se conservó el precio base y la
+                      promoción disponible al actualizar.
+                    </p>
+                  )}
                   <p>
                     {boletos.some(
                       (t) =>
@@ -444,51 +479,81 @@ export function Operaciones({
                     <Ayuda tema="Emitir" />
                   </p>
                   <div className="acciones">
-                    {!boletos.some((t) => t.id_reserva === b.id_reserva) && (
+                    {(r.estado !== "terminada" || conservada) &&
+                      !boletos.some((t) => t.id_reserva === b.id_reserva) && (
+                        <Accion
+                          texto="Emitir boleto"
+                          ejecutar={() =>
+                            ejecutar("emitir_boletos_reserva", {
+                              p_reserva: b.id_reserva,
+                            })
+                          }
+                        />
+                      )}
+                    {r.estado !== "terminada" && (
                       <Accion
-                        texto="Emitir boleto"
-                        ejecutar={() =>
-                          ejecutar("emitir_boletos_reserva", {
+                        deshabilitado={!abiertos}
+                        texto="Convertir en venta"
+                        ejecutar={async () => {
+                          const c = await rpc<Cotizacion>("cotizar_reserva", {
                             p_reserva: b.id_reserva,
-                          })
-                        }
+                          });
+                          if (
+                            !confirm(
+                              (b.tarifa_heredada
+                                ? "Reserva histórica. Confirma que el importe coincide con lo acordado. "
+                                : "") + "¿Convertir la reserva por " + soles(c.total) + "?",
+                            )
+                          )
+                            throw Error("Reserva conservada.");
+                          await ejecutar("registrar_venta_cotizada", {
+                            p_total: c.total,
+                            p_rifa: r.id_rifa,
+                            p_persona: b.id_persona,
+                            p_numeros: idsNumeros,
+                            p_reserva: b.id_reserva,
+                          });
+                        }}
                       />
                     )}
-                    <Accion
-                      deshabilitado={!abiertos}
-                      texto="Convertir en venta"
-                      ejecutar={async () => {
-                        const c = await rpc<Cotizacion>("cotizar_reserva", {
-                          p_reserva: b.id_reserva,
-                        });
+                    {(r.estado !== "terminada" || conservada) && (
+                      <Accion
+                        texto={conservada ? "Cancelar reserva" : "Liberar"}
+                        ejecutar={async () => {
+                          if (!confirm("¿Liberar los números y anular sus boletos?"))
+                            throw Error("Reserva conservada.");
+                          await ejecutar("liberar_reserva", {
+                            p_reserva: b.id_reserva,
+                          });
+                        }}
+                      />
+                    )}
+                  </div>
+                  {conservada && saldoReserva > 0 && (
+                    <FormularioAbono
+                      identidad={identidadReserva}
+                      total={saldoReserva}
+                      saldo={saldoReserva}
+                      guardar={async (importe, medio, ref, solicitud) => {
                         if (
+                          b.tarifa_heredada &&
                           !confirm(
-                            (b.tarifa_heredada ? "Reserva histórica: confirma que el importe coincide con lo acordado. " : "") + "¿Convertir la reserva por " + soles(c.total) + "?",
+                            "¿Confirmas que el total de " + soles(saldoReserva) +
+                              " coincide con el acuerdo original?",
                           )
                         )
                           throw Error("Reserva conservada.");
-                        await ejecutar("registrar_venta_cotizada", {
-                          p_total: c.total,
-                          p_rifa: r.id_rifa,
-                          p_persona: b.id_persona,
-                          p_numeros: numeros,
+                        await ejecutar("registrar_abono_reserva", {
                           p_reserva: b.id_reserva,
+                          p_total: saldoReserva,
+                          p_importe: importe,
+                          p_medio: medio,
+                          p_referencia: ref || null,
+                          p_solicitud: solicitud,
                         });
                       }}
                     />
-                    <Accion
-                      texto="Liberar"
-                      ejecutar={async () => {
-                        if (
-                          !confirm("¿Liberar los números y anular sus boletos?")
-                        )
-                          throw Error("Reserva conservada.");
-                        await ejecutar("liberar_reserva", {
-                          p_reserva: b.id_reserva,
-                        });
-                      }}
-                    />
-                  </div>
+                  )}
                 </>
               )}
             </section>
@@ -536,6 +601,9 @@ export function Operaciones({
             : bruto - devVenta.reduce((a, d) => a + Number(d.importe), 0);
         const pendiente = pend.find((p) => p.id_venta === v.id_venta);
         const saldo = pendiente ? Number(pendiente.saldo) : null;
+        const reservaConservada =
+          gestionarReservasConservadas && !!v.id_reserva_origen;
+        const cobrarReserva = reservaConservada && v.estado === "pendiente";
         return (
           <details
             key={String(v.id_venta)}
@@ -549,7 +617,11 @@ export function Operaciones({
             <summary data-operacion={tipo}>
               {nombreDe(v.id_persona)} ·{" "}
               {v.estado === "pendiente" && saldo !== null
-                ? (cobrado > 0 ? "Pago parcial" : "Sin pagos") +
+                ? (cobrarReserva
+                    ? "Reservado"
+                    : cobrado > 0
+                      ? "Pago parcial"
+                      : "Sin pagos") +
                   " · Saldo " +
                   soles(saldo)
                 : (v.estado === "cancelada"
@@ -587,6 +659,7 @@ export function Operaciones({
               </p>
             )}
             <ResumenPagos
+              reserva={reservaConservada}
               total={Number(v.total)}
               cobrado={cobrado}
               anulada={tipo === "Anulados"}
@@ -598,7 +671,9 @@ export function Operaciones({
             <p>
               {v.estado === "cancelada"
                 ? "Asignación cancelada"
-                : "Número asignado"}{" "}
+                : cobrarReserva
+                  ? "Número reservado"
+                  : "Número asignado"}{" "}
               ·{" "}
               {estadoBoleto}{" "}
               <Ayuda tema="Emitir" />
@@ -613,7 +688,7 @@ export function Operaciones({
               />
             )}
 
-            {abiertos &&
+            {(abiertos || cobrarReserva) &&
               v.estado === "pendiente" &&
               saldo !== null &&
               saldo > 0 && (
@@ -622,12 +697,13 @@ export function Operaciones({
                   total={Number(v.total)}
                   key={saldo}
                   saldo={saldo}
-                  guardar={(importe, medio, ref) =>
+                  guardar={(importe, medio, ref, solicitud) =>
                     ejecutar("confirmar_pago", {
                       p_venta: v.id_venta,
                       p_importe: importe,
                       p_medio: medio,
                       p_referencia: ref || null,
+                      ...(cobrarReserva && { p_solicitud: solicitud }),
                     })
                   }
                 />
@@ -643,13 +719,13 @@ export function Operaciones({
                 recargar={recargar}
               />
             )}
-            {r.estado === "activa" && v.estado !== "cancelada" && (
+            {((r.estado === "activa" && v.estado !== "cancelada") || cobrarReserva) && (
               <Formulario
-                accion="Cancelar venta"
+                accion={cobrarReserva ? "Cancelar reserva" : "Cancelar venta"}
                 ayuda="Cancelar"
                 guardar={async (f) => {
                   if (!confirm("¿Anular boletos y liberar estos números?"))
-                    throw Error("Venta conservada.");
+                    throw Error(cobrarReserva ? "Reserva conservada." : "Venta conservada.");
                   await ejecutar("cancelar_venta", {
                     p_venta: v.id_venta,
                     p_motivo: campo(f, "motivo"),

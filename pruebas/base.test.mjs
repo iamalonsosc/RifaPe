@@ -277,6 +277,105 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
           },
         );
       }
+      if (file === "20261126000100_reservas_despues_sorteo.sql") {
+        await t.test(
+          "Actualización de reservas y ventas con el contrato anterior",
+          async () => {
+            await q("begin");
+            try {
+              await q("set local role authenticated");
+              await q("select set_config('request.jwt.claim.sub',$1,true)", [
+                admin,
+              ]);
+              const id = await uno(
+                "select guardar_rifa('Antes de la mejora',10,4,now(),'numero')",
+              );
+              const titular = await uno(
+                "select guardar_persona('Cliente anterior a la mejora')",
+              );
+              const ids = (
+                await q(
+                  "select id_numero_rifa from numero_rifa where id_rifa=$1 order by numero",
+                  [id],
+                )
+              ).map((n) => n.id_numero_rifa);
+              const reservar = (numero) =>
+                uno("select reservar_numeros($1,$2,array[$3::uuid],null)", [
+                  id,
+                  titular,
+                  numero,
+                ]);
+              const origen = await reservar(ids[0]);
+              const activa = await reservar(ids[1]);
+              await q("select emitir_boletos_reserva($1)", [origen]);
+              const heredada = await uno(
+                "select registrar_venta_cotizada($1,$2,array[$3::uuid],10,$4)",
+                [id, titular, ids[0], origen],
+              );
+              const directa = await uno(
+                "select registrar_venta($1,$2,array[$3::uuid])",
+                [id, titular, ids[2]],
+              );
+              await q("select confirmar_pago($1,3,'yape')", [heredada]);
+              const token = await uno(
+                "select token_publico from vw_boletos_rifa where id_venta=$1",
+                [heredada],
+              );
+              await q("reset role");
+              await q(
+                migracion.replace(/^begin;/i, "").replace(/commit;\s*$/i, ""),
+              );
+              await q("set local role authenticated");
+              assert.equal(
+                await uno(
+                  "select mantener_reservas_despues_sorteo from rifa where id_rifa=$1",
+                  [id],
+                ),
+                false,
+              );
+              assert.equal(
+                await uno(
+                  "select id_reserva_origen from venta where id_venta=$1",
+                  [heredada],
+                ),
+                origen,
+              );
+              assert.equal(
+                await uno(
+                  "select id_reserva_origen from venta where id_venta=$1",
+                  [directa],
+                ),
+                null,
+              );
+              assert.equal(
+                await uno("select estado from reserva where id_reserva=$1", [
+                  activa,
+                ]),
+                "activa",
+              );
+              assert.equal(
+                await uno(
+                  "select token_publico from vw_boletos_rifa where id_venta=$1",
+                  [heredada],
+                ),
+                token,
+              );
+              await q("select confirmar_pago($1,2,'yape')", [heredada]);
+              assert.equal(
+                Number(
+                  await uno(
+                    "select saldo from vw_pagos_pendientes where id_venta=$1",
+                    [heredada],
+                  ),
+                ),
+                5,
+              );
+            } finally {
+              await q("rollback");
+            }
+          },
+        );
+      }
       await q(migracion);
     }
     assert.equal(
@@ -1366,6 +1465,476 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
       assert.deepEqual(await muestra(), [1,2]);
       await assert.rejects(q("select extraer_numero_sorteo($1,$2,1,$3,array[1])", [id,premio,randomUUID()]), /cambiaron/);
     });
+    await t.test(
+      "Cierre con reservas y configuración desactivada por defecto",
+      async () => {
+        const id = await crear("numero");
+        const ids = (
+          await q(
+            "select id_numero_rifa from numero_rifa where id_rifa=$1 order by numero limit 2",
+            [id],
+          )
+        ).map((n) => n.id_numero_rifa);
+        const reserva = await uno("select reservar_numeros($1,$2,$3,null)", [
+          id,
+          persona,
+          [ids[0]],
+        ]);
+        await q("select configurar_participacion($1,true)", [id]);
+        await q("select guardar_premio($1,'Premio',1,1,false)", [id]);
+        const premio = await uno(
+          "select id_premio_rifa from premio_rifa where id_rifa=$1",
+          [id],
+        );
+        await q("select iniciar_sorteo($1)", [id]);
+        assert.equal(
+          await uno("select estado from reserva where id_reserva=$1", [
+            reserva,
+          ]),
+          "activa",
+        );
+        await q("select extraer_numero_sorteo($1,$2,1,$3,array[1])", [
+          id,
+          premio,
+          randomUUID(),
+        ]);
+        await q("select finalizar_sorteo($1)", [id]);
+        assert.deepEqual(
+          await q(
+            "select estado,mantener_reservas_despues_sorteo,incluir_numeros_sin_pagar from rifa where id_rifa=$1",
+            [id],
+          ),
+          [
+            {
+              estado: "terminada",
+              mantener_reservas_despues_sorteo: false,
+              incluir_numeros_sin_pagar: true,
+            },
+          ],
+        );
+        assert.equal(
+          await uno("select estado from reserva where id_reserva=$1", [
+            reserva,
+          ]),
+          "liberada",
+        );
+        await assert.rejects(
+          q("select registrar_abono_reserva($1,10,10,'yape',null,$2)", [
+            reserva,
+            randomUUID(),
+          ]),
+        );
+        assert.equal(
+          await uno(
+            "select numero from vw_historial_ganadores where id_rifa=$1",
+            [id],
+          ),
+          1,
+        );
+      },
+    );
+    await t.test(
+      "Reservas conservadas, pagos y comprobantes tras finalizar",
+      async () => {
+        const id = await uno(
+          "select guardar_rifa_ofertas('Reservas conservadas',10,10,now(),'numero',null,null,null,'[]',$1)",
+          [JSON.stringify({ tipo: "Yape", referencia: "987654321" })],
+        );
+        const ids = (
+          await q(
+            "select id_numero_rifa from numero_rifa where id_rifa=$1 order by numero limit 10",
+            [id],
+          )
+        ).map((n) => n.id_numero_rifa);
+        const reservar = (numeros, vence = null, titular = persona) =>
+          uno("select reservar_numeros($1,$2,$3,$4)", [
+            id,
+            titular,
+            numeros,
+            vence,
+          ]);
+        const numerosParcial = ids.slice(1, 6);
+        const parcial = await reservar(numerosParcial);
+        const titular = await uno(
+          "select guardar_persona('Reserva con vencimiento posterior')",
+        );
+        const activa = await reservar(
+          [ids[6]],
+          new Date(Date.now() + 3_600_000),
+          titular,
+        );
+        const abonarReserva = (
+          reserva,
+          total,
+          importe,
+          solicitud = randomUUID(),
+        ) =>
+          uno("select registrar_abono_reserva($1,$2,$3,'yape',null,$4)", [
+            reserva,
+            total,
+            importe,
+            solicitud,
+          ]);
+        const cobrar = (venta, importe, solicitud = randomUUID()) =>
+          q("select confirmar_pago($1,$2,'yape',null,$3)", [
+            venta,
+            importe,
+            solicitud,
+          ]);
+        await q("select configurar_reservas_despues_sorteo($1,true)", [id]);
+        assert.deepEqual(
+          (
+            await otra.query(
+              "select mantener_reservas_despues_sorteo,incluir_numeros_sin_pagar from rifa where id_rifa=$1",
+              [id],
+            )
+          ).rows,
+          [
+            {
+              mantener_reservas_despues_sorteo: true,
+              incluir_numeros_sin_pagar: false,
+            },
+          ],
+        );
+        const ventaParcial = await uno(
+          "select registrar_venta_cotizada($1,$2,$3,50,$4)",
+          [id, persona, numerosParcial, parcial],
+        );
+        await pago(ventaParcial, 20);
+        const directa = await vender([ids[7]], id);
+        const pagada = await vender([ids[0]], id);
+        await pago(pagada, 10);
+        await q("select guardar_premio($1,'Premio',1,1,false)", [id]);
+        const premio = await uno(
+          "select id_premio_rifa from premio_rifa where id_rifa=$1",
+          [id],
+        );
+        const sorteo = await uno("select iniciar_sorteo($1)", [id]);
+        assert.equal(
+          await uno("select estado from reserva where id_reserva=$1", [activa]),
+          "activa",
+        );
+        assert.deepEqual(
+          (await uno("select resumen_candidatos($1,$2)", [id, premio])).muestra,
+          [1],
+        );
+        await q("select extraer_numero_sorteo($1,$2,1,$3,array[1])", [
+          id,
+          premio,
+          randomUUID(),
+        ]);
+        await q("select finalizar_sorteo($1)", [id]);
+        const historico = () =>
+          Promise.all([
+            q("select * from extraccion_sorteo where id_sorteo=$1", [sorteo]),
+            q("select * from resultado_sorteo where id_sorteo=$1", [sorteo]),
+            q("select * from vw_historial_ganadores where id_rifa=$1", [id]),
+            q(
+              "select * from participacion_sorteo where id_sorteo=$1 order by id_detalle_venta",
+              [sorteo],
+            ),
+            q("select * from sorteo where id_sorteo=$1", [sorteo]),
+          ]);
+        const previo = await historico();
+        await q("reset role");
+        try {
+          await q(
+            "update reserva set fecha_vencimiento=now()-interval '1 second' where id_reserva=$1",
+            [activa],
+          );
+          await q("select vencer_reservas()");
+        } finally {
+          await q("set role authenticated");
+        }
+        assert.equal(
+          await uno("select estado from reserva where id_reserva=$1", [activa]),
+          "activa",
+        );
+        assert.equal(
+          Number(
+            await uno(
+              "select saldo from vw_historial_reservas where id_reserva=$1",
+              [activa],
+            ),
+          ),
+          10,
+        );
+        await q("select emitir_boletos_reserva($1)", [activa]);
+        const token = await uno(
+          "select token_publico from vw_boletos_rifa where id_reserva=$1",
+          [activa],
+        );
+        const consultarBoleto = async () => {
+          await q("reset role");
+          await q("set role service_role");
+          try {
+            return await uno("select consultar_boleto($1)", [token]);
+          } finally {
+            await q("reset role");
+            await q("set role authenticated");
+          }
+        };
+        const importesBoleto = () =>
+          uno(
+            "select importes from vw_comprobantes_operacion where id_rifa=$1 and id_persona=$2",
+            [id, titular],
+          );
+        assert.deepEqual(await importesBoleto(), { total: 10, saldo: 10 });
+        assert.equal((await consultarBoleto()).saldo_pendiente, 10);
+        assert.deepEqual(
+          await q(
+            "select distinct estado from numero_rifa where id_numero_rifa=any($1::uuid[])",
+            [numerosParcial],
+          ),
+          [{ estado: "reservado" }],
+        );
+        const saldo = (venta) =>
+          uno("select saldo from vw_pagos_pendientes where id_venta=$1", [
+            venta,
+          ]);
+        assert.equal(Number(await saldo(ventaParcial)), 30);
+
+        await assert.rejects(vender([ids[8]], id));
+        await assert.rejects(reservar([ids[8]]));
+        await assert.rejects(
+          q("select registrar_venta_cotizada($1,$2,array[$3::uuid],10,$4)", [
+            id,
+            titular,
+            ids[6],
+            activa,
+          ]),
+        );
+        await assert.rejects(
+          q("select guardar_premio($1,'Adicional',2,1,false)", [id]),
+        );
+        await assert.rejects(
+          q("select extraer_numero_sorteo($1,$2,2,$3)", [
+            id,
+            premio,
+            randomUUID(),
+          ]),
+        );
+        await assert.rejects(
+          q("select configurar_reservas_despues_sorteo($1,false)", [id]),
+        );
+        await assert.rejects(cobrar(directa, 1));
+        await assert.rejects(
+          q("select cancelar_venta($1,'Solicitud')", [directa]),
+        );
+        await assert.rejects(
+          q("select cancelar_venta($1,'Solicitud')", [pagada]),
+        );
+        await assert.rejects(abonarReserva(activa, 9, 5));
+        await assert.rejects(abonarReserva(activa, 10, 11));
+        await assert.rejects(cobrar(ventaParcial, 31));
+        await assert.rejects(cobrar(ventaParcial, 0));
+
+        const solicitud = randomUUID();
+        const primerAbono = await Promise.all(
+          [db, otra].map((c) =>
+            c.query(
+              "select registrar_abono_reserva($1,10,5,'yape',null,$2) id",
+              [activa, solicitud],
+            ),
+          ),
+        );
+        const ventaNueva = primerAbono[0].rows[0].id;
+        assert.equal(primerAbono[1].rows[0].id, ventaNueva);
+        await assert.rejects(abonarReserva(activa, 10, 4, solicitud));
+        await assert.rejects(
+          q("select liberar_reserva($1)", [activa]),
+          /Actualiza la reserva/,
+        );
+        assert.equal(Number(await saldo(ventaNueva)), 5);
+        assert.equal(
+          await uno("select estado from numero_rifa where id_numero_rifa=$1", [
+            ids[6],
+          ]),
+          "reservado",
+        );
+        assert.deepEqual(await importesBoleto(), { total: 10, saldo: 5 });
+        assert.equal((await consultarBoleto()).saldo_pendiente, 5);
+        await cobrar(ventaNueva, 5);
+        assert.equal(
+          await uno(
+            "select token_publico from vw_boletos_rifa where id_venta=$1",
+            [ventaNueva],
+          ),
+          token,
+        );
+        assert.equal((await consultarBoleto()).saldo_pendiente, 0);
+        assert.equal(
+          await uno("select estado from numero_rifa where id_numero_rifa=$1", [
+            ids[6],
+          ]),
+          "vendido",
+        );
+
+        const solicitudParcial = randomUUID();
+        await cobrar(ventaParcial, 10, solicitudParcial);
+        await cobrar(ventaParcial, 10, solicitudParcial);
+        await assert.rejects(cobrar(ventaParcial, 11, solicitudParcial));
+        assert.equal(Number(await saldo(ventaParcial)), 20);
+        const final = await Promise.allSettled(
+          [db, otra].map((c) =>
+            c.query("select confirmar_pago($1,20,'yape',null,$2)", [
+              ventaParcial,
+              randomUUID(),
+            ]),
+          ),
+        );
+        assert.equal(
+          final.filter((intento) => intento.status === "fulfilled").length,
+          1,
+        );
+        assert.deepEqual(
+          await q(
+            "select estado,total,id_reserva_origen,cobro_vigente(id_venta) cobrado from venta where id_venta=$1",
+            [ventaParcial],
+          ),
+          [
+            {
+              estado: "pagada",
+              total: "50.00",
+              id_reserva_origen: parcial,
+              cobrado: "50.00",
+            },
+          ],
+        );
+        assert.deepEqual(
+          (
+            await q(
+              "select importe from pago where id_venta=$1 order by importe",
+              [ventaParcial],
+            )
+          ).map((p) => Number(p.importe)),
+          [10, 20, 20],
+        );
+        assert.equal(
+          await uno(
+            "select count(*) from vw_boletos_rifa where id_venta=$1 and estado='emitido'",
+            [ventaParcial],
+          ),
+          "5",
+        );
+        assert.equal(
+          await uno("select estado from rifa where id_rifa=$1", [id]),
+          "terminada",
+        );
+        assert.deepEqual(await historico(), previo);
+      },
+    );
+    await t.test(
+      "Cancelar reservas ganadoras conserva su resultado y los abonos",
+      async () => {
+        for (const importe of [0, 3]) {
+          const id = await crear("numero");
+          const numero = await uno(
+            "select id_numero_rifa from numero_rifa where id_rifa=$1 and numero=1",
+            [id],
+          );
+          const reserva = await uno(
+            "select reservar_numeros($1,$2,array[$3::uuid],null)",
+            [id, persona, numero],
+          );
+          await q("select configurar_reservas_despues_sorteo($1,true)", [id]);
+          await q("select configurar_participacion($1,true)", [id]);
+          await q("select emitir_boletos_reserva($1)", [reserva]);
+          const token = await uno(
+            "select token_publico from vw_boletos_rifa where id_reserva=$1",
+            [reserva],
+          );
+          await q("select guardar_premio($1,'Ganador',1,1,false)", [id]);
+          const premio = await uno(
+            "select id_premio_rifa from premio_rifa where id_rifa=$1",
+            [id],
+          );
+          await q("select iniciar_sorteo($1)", [id]);
+          await q("select extraer_numero_sorteo($1,$2,1,$3,array[1])", [
+            id,
+            premio,
+            randomUUID(),
+          ]);
+          await q("select finalizar_sorteo($1)", [id]);
+          const ganador = () =>
+            q("select * from vw_historial_ganadores where id_rifa=$1", [id]);
+          const previo = await ganador();
+          assert.equal(previo[0].id_persona, persona);
+          let operacion = reserva;
+          if (importe === 0) {
+            await q("select liberar_reserva($1)", [reserva]);
+            assert.equal(
+              await uno(
+                "select estado from vw_historial_reservas where id_reserva=$1",
+                [reserva],
+              ),
+              "liberada",
+            );
+          } else {
+            const venta = await uno(
+              "select registrar_abono_reserva($1,10,$2,'yape',null,$3)",
+              [reserva, importe, randomUUID()],
+            );
+            operacion = venta;
+            await q("select set_config('request.jwt.claim.sub',$1,false)", [
+              randomUUID(),
+            ]);
+            try {
+              await assert.rejects(
+                q("select configurar_reservas_despues_sorteo($1,true)", [id]),
+              );
+              await assert.rejects(
+                q("select cancelar_venta($1,'Solicitud')", [venta]),
+              );
+              await assert.rejects(
+                q("select confirmar_pago($1,1,'yape',null,$2)", [
+                  venta,
+                  randomUUID(),
+                ]),
+              );
+            } finally {
+              await q("select set_config('request.jwt.claim.sub',$1,false)", [
+                admin,
+              ]);
+            }
+            await q("select cancelar_venta($1,'Solicitud')", [venta]);
+            assert.equal(
+              await uno("select estado from venta where id_venta=$1", [venta]),
+              "cancelada",
+            );
+            assert.equal(
+              Number(
+                await uno("select importe from pago where id_venta=$1", [
+                  venta,
+                ]),
+              ),
+              importe,
+            );
+            assert.deepEqual(
+              await q(
+                "select d.importe,d.estado from devolucion d join pago p using(id_pago) where p.id_venta=$1",
+                [venta],
+              ),
+              [{ importe: "3.00", estado: "pendiente" }],
+            );
+          }
+          assert.equal(
+            await uno(
+              "select count(*) from auditoria where id_registro=$1 and accion='UPDATE' and datos_nuevos->>'estado'=$2",
+              [operacion, importe === 0 ? "liberada" : "cancelada"],
+            ),
+            "1",
+          );
+          assert.equal(
+            await uno("select estado from boleto where token_publico=$1", [
+              token,
+            ]),
+            "anulado",
+          );
+          assert.deepEqual(await ganador(), previo);
+        }
+      },
+    );
     await t.test("Disponibilidad pública, aislamiento y catálogo de 50 premios", async () => {
       const id = await uno("select guardar_rifa('Disponible',10,2,now(),'numero')");
       const otraRifa = await crear("numero");
