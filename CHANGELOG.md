@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 29 de noviembre de 2026 · migración 22 local | Participación de nuevas ventas en vivo por rifa, bloqueo persistente por premio, confirmación de elegibilidad en la venta y consulta de candidatos iniciales en el historial de extracciones. |
 | 25 de noviembre de 2026 · migración 20 local | Métodos de pago por rifa con logos locales, franja descargable, saldo del boleto y copia de la referencia en las consultas públicas. |
 | 25 de noviembre de 2026 · interfaz local | El catálogo de disponibilidad y del boleto muestra un premio por fila en móvil, con la foto más grande junto al texto. En escritorio distribuye los premios en columnas según el espacio disponible. |
 | 25 de noviembre de 2026 · migración 19 local | Tema claro u oscuro por visitante y colores por estado de número. El ícono de RifaPes en la consulta pública y el botón de pantalla completa del sorteo conservan contraste en ambos temas. Los enlaces de disponibilidad y boletos abren WhatsApp Web en PC y permiten copiar el mensaje completo. |
@@ -17,6 +18,8 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 | `56e9dc9`, migraciones 1–10 | Base de rifas, participantes, reservas, ventas, abonos, resumen financiero, sorteos, boletos públicos, imágenes y edición de plantillas. |
 
 ## Evidencia de verificación
+
+Para la migración 22 pasaron 35 pruebas con PostgreSQL 17.12 temporal y dos conexiones, y 10 recorridos de Edge con Supabase simulado. Se comprobaron ambas modalidades, ventas simultáneas con la primera extracción, bloqueo entre rondas, reapertura, cobros del último premio, actualización con historial y regresiones de reservas. También pasaron ESLint y la compilación. La integración en el proyecto Supabase de pruebas queda pendiente.
 
 Para la migración 20 pasaron 25 pruebas de Node sobre PostgreSQL temporal, seis recorridos en Edge, ESLint y la compilación. Se comprobaron el QR y los píxeles del logo y de la referencia en el PNG descargado. En la demostración local se cambió de Yape a una referencia personalizada y se restauró Yape, conservando el enlace del boleto y su saldo de S/ 30 sobre S/ 40.
 

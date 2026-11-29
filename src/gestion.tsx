@@ -67,18 +67,10 @@ function VentasEnVivo({ r, recargar }: { r: Rifa; recargar: () => void }) {
             onChange={(e) => precio(e.target.value)}
           />
         </Campo>
-        {permitir && (
+        {permitir && Number(importe) > 0 && Number(importe) < r.precio_numero && (
           <p>
-            {Number(importe) > 0 &&
-              Number(importe) < r.precio_numero &&
-              "Descuento del " +
-                Number(
-                  ((1 - Number(importe) / r.precio_numero) * 100).toFixed(2),
-                ) +
-                "%. "}
-            {r.incluir_numeros_sin_pagar
-              ? "Cada venta registrada participa desde la siguiente extracción elegible."
-              : "Los nuevos números pagados participarán desde la siguiente extracción elegible."}
+            Descuento del{" "}
+            {Number(((1 - Number(importe) / r.precio_numero) * 100).toFixed(2))}%.
           </p>
         )}
       </Formulario>
@@ -462,6 +454,36 @@ export function PanelRifa({
                 </label>
                 <p>Al activarlo, participan las ventas vigentes con o sin abonos y las reservas vigentes. Al desactivarlo, solo participan las ventas pagadas al 100 %.</p>
               </Formulario>
+              <Formulario
+                accion="Guardar incorporación"
+                guardar={async (f) => {
+                  await rpc("configurar_incorporacion_ventas_sorteo", {
+                    p_rifa: r.id_rifa,
+                    p_modalidad: f.get("incorporacion"),
+                  });
+                  recargar();
+                }}
+              >
+                <Campo
+                  titulo="Participación de nuevas ventas durante el sorteo"
+                  ayuda="Participación de nuevas ventas durante el sorteo"
+                >
+                  <select
+                    key={r.incorporacion_ventas_sorteo}
+                    name="incorporacion"
+                    defaultValue={
+                      r.incorporacion_ventas_sorteo ?? "siguiente_premio"
+                    }
+                  >
+                    <option value="inmediata">Incorporación inmediata</option>
+                    <option value="siguiente_premio">A partir del siguiente premio</option>
+                  </select>
+                </Campo>
+                <p>
+                  Define desde qué premio participan los números adquiridos
+                  durante una rifa en vivo.
+                </p>
+              </Formulario>
             </section>
             <section>
               <h3>Reservas y pagos</h3>
@@ -516,6 +538,14 @@ export function PanelRifa({
               : "La configuración quedó fijada al iniciar el sorteo."}
             {r.estado === "terminada" && r.mantener_reservas_despues_sorteo &&
               " Puedes cobrar o cancelar las reservas pendientes desde Números y ventas."}
+            {r.estado === "en_sorteo" && (
+              <>
+                {" "}Participación de nuevas ventas durante el sorteo.{" "}
+                {r.incorporacion_ventas_sorteo === "inmediata"
+                  ? "Incorporación inmediata."
+                  : "A partir del siguiente premio."}
+              </>
+            )}
           </p>
         )
       ) : tab === "Premios" ? (

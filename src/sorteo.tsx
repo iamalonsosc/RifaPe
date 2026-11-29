@@ -61,24 +61,28 @@ export function Sorteo({
   );
   const escenario = useRef<HTMLElement>(null);
   const [salida, extraida] = useState<number>();
-  const [mezclando, animar] = useState(false),
-    [mostrarCelebracion, celebrar] = useState("");
+  const [mostrarCelebracion, celebrar] = useState("");
+  const [extrayendo, extraer] = useState(false);
   const [resumen, candidatos] = useState<{
     estado_rifa: string;
     extracciones: number;
     ultimo_premio?: string;
     premioConsultado?: string;
-    inscritos: number;
     vendidos: number;
     abiertas: boolean;
+    puede_vender?: boolean;
+    motivo_venta?: string | null;
+    participantes_bloqueados?: boolean;
     numeros: number;
     participantes: number;
     muestra: number[] | null;
   }>();
   const premioId = p?.id_premio_rifa;
-  const [congelados, fijar] = useState<number[]>([]);
-  const [aviso, avisar] = useState("");
-  const vendidosPrevios = useRef<number | undefined>(undefined);
+  const [seleccionOficial, fijarSeleccion] = useState<{
+    numeros: number[];
+    participantes: number;
+  }>();
+  const mezclando = seleccionOficial !== undefined;
   const solicitud = useRef<{ clave: string; id: string } | undefined>(
     undefined,
   );
@@ -89,7 +93,7 @@ export function Sorteo({
   useEffect(() => {
     let vivo = true,
       timer: ReturnType<typeof setTimeout>;
-    if (!listo || mezclando || !["activa", "en_sorteo"].includes(r.estado))
+    if (!listo || extrayendo || !["activa", "en_sorteo"].includes(r.estado))
       return;
     async function actualizar() {
       try {
@@ -111,10 +115,7 @@ export function Sorteo({
             return;
           }
           x.premioConsultado = premioId;
-          const nuevos = x.inscritos - (vendidosPrevios.current ?? x.inscritos);
-          if (nuevos > 0)
-            avisar("¡Se incorporaron " + nuevos + " nuevos números al sorteo!");
-          vendidosPrevios.current = x.inscritos;
+          error("");
           candidatos((anterior) =>
             anterior && JSON.stringify(anterior) === JSON.stringify(x)
               ? anterior
@@ -139,17 +140,16 @@ export function Sorteo({
     r.id_rifa,
     r.estado,
     version,
-    mezclando,
+    extrayendo,
     listo,
     extracciones.length,
     clave,
   ]);
-  useEffect(() => {
-    if (!aviso) return;
-    const reloj = setTimeout(() => avisar(""), 4500);
-    return () => clearTimeout(reloj);
-  }, [aviso]);
-  const numerosEsfera = mezclando ? congelados : (resumen?.muestra ?? []);
+  const resumenPremio =
+    resumen?.premioConsultado === premioId ? resumen : undefined;
+  const numerosEsfera = seleccionOficial?.numeros ?? resumenPremio?.muestra ?? [];
+  const participantes = seleccionOficial?.participantes ?? resumenPremio?.participantes;
+  const operacionApertura = resumen?.puede_vender === false ? "cobros" : "ventas";
   const [pelotas, contarPelotas] = useState(0);
   const consistente =
     !!resumen &&
@@ -236,20 +236,37 @@ export function Sorteo({
                   ? "Al primer número"
                   : "Por rondas"}
             </p>
-            {!ganador && resumen && (
+            {!ganador && resumenPremio && (
               <p>
-                {resumen.vendidos} vendidos vigentes · {pelotas} pelotas en el
-                sorteo · {mezclando ? congelados.length : resumen.numeros}{" "}
-                números habilitados · {resumen.participantes} participantes
+                {resumenPremio.vendidos} vendidos vigentes · {pelotas} pelotas
+                en el sorteo · {numerosEsfera.length} números habilitados
+                {participantes !== undefined && (
+                  <> · {participantes} participantes</>
+                )}
               </p>
             )}
-            <p role="status">{aviso}</p>
-            <p>{resumen?.abiertas ? "Ventas abiertas" : "Ventas cerradas"}</p>
+            {!ganador && (mezclando || resumenPremio) && (
+              <p role="status">
+                {mezclando || resumenPremio?.participantes_bloqueados
+                  ? "Participantes bloqueados"
+                  : "Participantes abiertos"}
+              </p>
+            )}
+            {resumen && (
+              <p>
+                {resumen.motivo_venta ||
+                  (resumen.abiertas ? "Ventas abiertas" : "Ventas cerradas")}
+              </p>
+            )}
             {r.permitir_ventas_sorteo && pendiente && resumen && (
               <Accion
-                texto={resumen.abiertas ? "Cerrar ventas" : "Reabrir ventas"}
+                texto={
+                  (resumen.abiertas ? "Cerrar " : "Reabrir ") + operacionApertura
+                }
                 ejecutar={async () => {
-                  if (!confirm("¿Cambiar el estado de las ventas?")) return;
+                  const gestion =
+                    operacionApertura === "cobros" ? "los cobros" : "las ventas";
+                  if (!confirm("¿Cambiar el estado de " + gestion + "?")) return;
                   await rpc("cambiar_apertura_ventas", {
                     p_rifa: r.id_rifa,
                     p_abrir: !resumen.abiertas,
@@ -331,14 +348,13 @@ export function Sorteo({
                 )}
 
                 <Accion
-                  deshabilitado={!consistente || mezclando}
+                  deshabilitado={!consistente || extrayendo}
                   ayuda="Sacar número"
                   texto={orden === 1 ? "Sortear" : "Sacar siguiente número"}
                   ejecutar={async () => {
                     mostrar(p.id_premio_rifa);
                     extraida(undefined);
-                    fijar(resumen?.muestra ?? []);
-                    animar(true);
+                    extraer(true);
                     try {
                       const claveSolicitud = p.id_premio_rifa + ":" + orden;
                       if (solicitud.current?.clave !== claveSolicitud)
@@ -347,19 +363,21 @@ export function Sorteo({
                           id: crypto.randomUUID(),
                         };
                       const resultado = await rpc<
-                        Fila & { numeros_elegibles?: number[] }
+                        Fila & {
+                          numeros_elegibles: number[];
+                          participantes_elegibles: number;
+                        }
                       >("extraer_numero_sorteo", {
                         p_rifa: r.id_rifa,
                         p_premio: p.id_premio_rifa,
                         p_orden: orden,
                         p_solicitud: solicitud.current.id,
-                        p_elegibles: resumen?.muestra,
+                        p_elegibles: null,
                       });
-                      const oficiales = resultado.numeros_elegibles;
-                      if (oficiales) fijar(previos =>
-                        previos.length === oficiales.length && previos.every((n, i) => n === oficiales[i])
-                          ? previos : oficiales,
-                      );
+                      fijarSeleccion({
+                        numeros: resultado.numeros_elegibles,
+                        participantes: resultado.participantes_elegibles,
+                      });
                       const reducida = matchMedia(
                         "(prefers-reduced-motion: reduce)",
                       ).matches;
@@ -382,7 +400,8 @@ export function Sorteo({
                       }
                       if (resultado?.es_ganadora) celebrar(p.id_premio_rifa);
                     } finally {
-                      animar(false);
+                      fijarSeleccion(undefined);
+                      extraer(false);
                       recargar();
                     }
                   }}
@@ -415,26 +434,35 @@ export function Sorteo({
         .slice()
         .reverse()
         .map((e) => (
-          <p key={String(e.id_extraccion)}>
-            {premios.find(
-              (p) =>
-                p.id_premio_rifa === e.id_premio_rifa &&
-                p.es_sorpresa &&
-                p.estado !== "sorteado",
-            )
-              ? "Premio sorpresa"
-              : premios.find((p) => p.id_premio_rifa === e.id_premio_rifa)
-                  ?.nombre}{" "}
-            ·{" "}
-            {[
-              "Primer número seleccionado",
-              "Segundo número seleccionado",
-              "Tercer número seleccionado",
-            ][Number(e.orden_extraccion) - 1] ??
-              "Número seleccionado " + e.orden_extraccion}{" "}
-            · {valor(e)} ·{" "}
-            {e.es_ganadora ? "Número ganador" : "Número no ganador"}
-          </p>
+          <div key={String(e.id_extraccion)}>
+            <p>
+              {premios.find(
+                (p) =>
+                  p.id_premio_rifa === e.id_premio_rifa &&
+                  p.es_sorpresa &&
+                  p.estado !== "sorteado",
+              )
+                ? "Premio sorpresa"
+                : premios.find((p) => p.id_premio_rifa === e.id_premio_rifa)
+                    ?.nombre}{" "}
+              ·{" "}
+              {[
+                "Primer número seleccionado",
+                "Segundo número seleccionado",
+                "Tercer número seleccionado",
+              ][Number(e.orden_extraccion) - 1] ??
+                "Número seleccionado " + e.orden_extraccion}{" "}
+              · {valor(e)} ·{" "}
+              {e.es_ganadora ? "Número ganador" : "Número no ganador"}
+            </p>
+            {Number(e.orden_extraccion) === 1 &&
+              Array.isArray(e.numeros_elegibles) && (
+                <details>
+                  <summary>Números elegibles al iniciar el premio</summary>
+                  <p>{e.numeros_elegibles.map((n) => numero(Number(n))).join(", ")}</p>
+                </details>
+              )}
+          </div>
         ))}
     </>
   );

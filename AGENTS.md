@@ -3,6 +3,7 @@
 ## Al iniciar una tarea por módulo
 
 1. Lee la petición actual, revisa `git status --short --branch` y conserva el trabajo local previo. Dos conversaciones pueden compartir los mismos archivos.
+   Para cada mejora nueva, crea una rama `codex/<nombre-de-la-mejora>` desde `main` actualizado con `origin/main` antes de editar. Las correcciones de una mejora en curso continúan en su propia rama.
 2. Ubica el módulo y sus dependencias en [ARQUITECTURA.md](ARQUITECTURA.md). Consulta sus reglas y criterios de aceptación en [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
 3. Revisa [PENDIENTES.md](PENDIENTES.md) y [CHANGELOG.md](CHANGELOG.md) para distinguir código local, comprobaciones previas y cambios publicados en Git. Comprueba el código vigente antes de reutilizar una conclusión anterior.
 4. Identifica los flujos afectados antes de editar. Un cambio en una venta puede repercutir en pagos, boletos, reportes y elegibilidad para el sorteo.
