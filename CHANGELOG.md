@@ -4,6 +4,9 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 29 de noviembre de 2026 · ajuste visual de la Mejora 07 | Acciones agrupadas por enlace y mensaje en difusión, con regeneración aparte. Selección de Yape, Plin y Otros en tarjetas horizontales. |
+| 29 de noviembre de 2026 · ajuste de la Mejora 07 | Un botón en Reglas del sorteo, confirmación modal de guardado y tarjetas de selección de pago más compactas. |
+| 29 de noviembre de 2026 · Mejora 07 local | Configuración por categorías con navegación adaptable, conservación de borradores y guardados originales. |
 | 29 de noviembre de 2026 · disponibilidad en modo oscuro | El botón para copiar el número de pago usa los colores de la tarjeta, con texto legible en ambos temas. |
 | 29 de noviembre de 2026 · disponibilidad en desarrollo | Vite reenvía la consulta pública de disponibilidad desde el origen local para que la vista previa funcione con el dominio de producción configurado en Supabase. |
 | 29 de noviembre de 2026 · Mejora 06 y migración 23 local | Disponibilidad pública con tarjetas de precio y ofertas aplicables, descuento en vivo, contador de premios pendientes e invitación según la admisión de nuevas ventas. |
@@ -22,6 +25,8 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 | `56e9dc9`, migraciones 1–10 | Base de rifas, participantes, reservas, ventas, abonos, resumen financiero, sorteos, boletos públicos, imágenes y edición de plantillas. |
 
 ## Evidencia de verificación
+
+Para la Mejora 07 pasaron 36 pruebas con PostgreSQL temporal y 12 recorridos de Edge con Supabase simulado. Se probaron los borradores, la validación entre categorías, los guardados, la difusión, los estados de la rifa y la distribución de los cinco paneles entre 320 y 1280 px. También pasaron ESLint y la compilación.
 
 Para la migración 22 pasaron 35 pruebas con PostgreSQL 17.12 temporal y dos conexiones, y 10 recorridos de Edge con Supabase simulado. Se comprobaron ambas modalidades, ventas simultáneas con la primera extracción, bloqueo entre rondas, reapertura, cobros del último premio, actualización con historial y regresiones de reservas. También pasaron ESLint y la compilación. La integración en el proyecto Supabase de pruebas queda pendiente.
 

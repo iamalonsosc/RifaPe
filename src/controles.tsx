@@ -17,6 +17,7 @@ export function Formulario({
   deshabilitado = false,
   ayuda,
   clase,
+  alCompletar,
 }: {
   children: ReactNode;
   guardar: (f: FormData) => Promise<unknown>;
@@ -25,6 +26,7 @@ export function Formulario({
   limpiar?: boolean;
   deshabilitado?: boolean;
   ayuda?: TemaAyuda;
+  alCompletar?: () => void;
 }) {
   const [ocupado, set] = useState(false),
     [aviso, msg] = useState("");
@@ -39,7 +41,8 @@ export function Formulario({
     try {
       await guardar(new FormData(form));
       if (limpiar) form.reset();
-      msg("Guardado.");
+      if (alCompletar) alCompletar();
+      else msg("Guardado.");
     } catch (err) {
       msg(err instanceof Error ? err.message : "Error al guardar");
     } finally {

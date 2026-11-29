@@ -1809,8 +1809,233 @@ summary[data-operacion="Ventas"] {
 .disponibilidad footer svg { margin:0 auto .5rem; }
 .config-publica fieldset { min-width:0; }
 .config-publica h3 { margin:1rem 0 .5rem; }
-.acciones-publicas p { overflow-wrap:anywhere; }
-.acciones-publicas > a,.acciones-publicas > button,.config-publica fieldset > button,.disponibilidad .catalogo-premios + button { margin:.5rem .5rem .25rem 0; }
+.disponibilidad .catalogo-premios + button { margin:.5rem .5rem .25rem 0; }
+
+.configuracion-rifa {
+  --configuracion-alerta: color-mix(in srgb, var(--ink) 65%, #df514b);
+  --configuracion-borde-alerta: color-mix(in srgb, var(--line) 75%, #df514b);
+  max-width: 1080px;
+  margin-top: 24px;
+}
+.configuracion-rifa [hidden] { display: none; }
+.configuracion-encabezado { margin-bottom: 18px; }
+.configuracion-encabezado h2 { margin: 0; font-size: clamp(1.35rem, 2.2vw, 1.65rem); }
+.configuracion-distribucion {
+  display: grid;
+  grid-template-columns: clamp(230px, 19vw, 265px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(14px, 2vw, 22px);
+}
+.configuracion-menu {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.configuracion-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+  transition: none;
+}
+.configuracion-menu button:hover { background: var(--bg); }
+.configuracion-menu button[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.configuracion-menu svg { flex: none; color: var(--accent); }
+.configuracion-menu strong, .configuracion-menu small { display: block; }
+.configuracion-menu small { color: var(--muted); font-weight: 450; }
+.configuracion-menu .configuracion-menu-peligro {
+  position: relative;
+  margin-top: 6px;
+}
+.configuracion-menu-peligro::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0 auto;
+  border-top: 1px solid var(--line);
+}
+.configuracion-menu .configuracion-menu-peligro svg, .configuracion-peligro h4 {
+  color: var(--configuracion-alerta);
+}
+.configuracion-contenido section { margin: 0; box-shadow: none; }
+.configuracion-contenido h3, .configuracion-contenido h2 { margin-top: 0; }
+.configuracion-editor > form > fieldset,
+.configuracion-reglas > fieldset,
+.configuracion-contenido .config-publica fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.configuracion-editor > form > fieldset { padding: 0; }
+.configuracion-editor > form > fieldset > .accion-form { justify-self: end; }
+.configuracion-alcance { margin: 0; font-size: .85rem; }
+.configuracion-campos, .configuracion-precio {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.configuracion-campos {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.configuracion-precio {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.configuracion-precio > :last-child { grid-column: 1 / -1; }
+.configuracion-imagen {
+  padding: 14px;
+  margin-top: 18px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+}
+.configuracion-imagen input::file-selector-button {
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 6px;
+  margin-inline-end: 9px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.configuracion-imagen .foto { margin-block: 12px 0; }
+.configuracion-reglas > fieldset { padding: 0; }
+.configuracion-reglas > fieldset > section > p:last-child { margin-bottom: 0; }
+.configuracion-incorporacion,
+.configuracion-informacion-visible,
+.configuracion-peligro > div + div {
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.configuracion-visibilidad {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px 14px;
+}
+.configuracion-rifa .interruptor { flex-direction: row-reverse; gap: 10px; }
+.configuracion-rifa .interruptor input { flex-shrink: 0; }
+.configuracion-visibilidad .interruptor + .interruptor { border-top: 0; }
+.config-publica .configuracion-difusion-grupo h3 { margin: 0 0 10px; }
+.configuracion-difusion-grupo + .configuracion-difusion-grupo { margin-top: 10px; }
+.configuracion-url {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.configuracion-enlaces {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  gap: 12px;
+  max-width: 480px;
+}
+.configuracion-enlaces > :is(button, a),
+.configuracion-regenerar > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-align: start;
+}
+.configuracion-enlaces svg, .configuracion-regenerar svg { flex: none; }
+.configuracion-enlaces .boton-evento:hover { border-color: var(--accent); }
+.configuracion-regenerar {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.configuracion-rifa .editor-pago,
+.configuracion-rifa .ofertas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px 16px;
+  margin: 0 0 12px;
+}
+.configuracion-rifa .editor-pago legend,
+.configuracion-rifa .ofertas legend { padding-inline: 6px; font-weight: 700; }
+.configuracion-rifa .opcion-pago:hover { border-color: var(--pago-acento); }
+.configuracion-rifa .editor-pago { container: opciones-de-pago / inline-size; }
+.configuracion-rifa .editor-pago .opciones-pago {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 540px;
+  margin: 0;
+}
+.configuracion-rifa .opciones-pago .opcion-pago {
+  flex-direction: row;
+  min-height: 44px;
+  padding: 6px 10px;
+  gap: 8px;
+}
+.configuracion-rifa .opcion-pago .logo-pago {
+  width: 28px;
+  height: 28px;
+}
+.configuracion-rifa .opcion-pago input { margin-inline-start: auto; }
+@container opciones-de-pago (max-width: 400px) {
+  .configuracion-rifa .editor-pago .opciones-pago { grid-template-columns: minmax(0, 1fr); }
+}
+.configuracion-rifa .editor-pago .tarjeta-pago { width: min(100%, 360px); }
+.configuracion-rifa .ofertas > div {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.configuracion-rifa .ofertas > div > label { flex: 1 1 120px; }
+.configuracion-rifa .ofertas > div > span { flex-basis: 100%; color: var(--muted); }
+.configuracion-rifa .ofertas > button { justify-self: start; }
+.configuracion-contenido .configuracion-peligro { border-color: var(--configuracion-borde-alerta); }
+.configuracion-peligro > div > button,
+.configuracion-peligro .principal {
+  color: var(--configuracion-alerta);
+  border-color: var(--configuracion-borde-alerta);
+  background: var(--panel);
+}
+.configuracion-peligro > div > button:hover,
+.configuracion-peligro .principal:hover {
+  border-color: var(--configuracion-alerta);
+  background: color-mix(in srgb, var(--panel) 92%, #df514b);
+}
+.configuracion-peligro [role="dialog"] { margin-top: 12px; }
+.configuracion-confirmacion {
+  margin: auto;
+  width: min(380px, calc(100% - 32px));
+  padding: 20px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.configuracion-confirmacion::backdrop { background: #0008; }
+.configuracion-confirmacion form { display: flex; justify-content: end; margin-top: 16px; }
+@media (max-width: 780px) {
+  .configuracion-distribucion { grid-template-columns: minmax(0, 1fr); }
+  .configuracion-menu {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+    gap: 6px;
+  }
+  .configuracion-menu small { display: none; }
+  .configuracion-menu .configuracion-menu-peligro {
+    margin-top: 0;
+    border-inline-start-color: var(--configuracion-borde-alerta);
+  }
+  .configuracion-menu-peligro::before { display: none; }
+}
+@media (max-width: 540px) {
+  .configuracion-precio { grid-template-columns: minmax(0, 1fr); }
+}
 
 .editor-pago { min-width: 0; }
 .editor-pago legend, .titulo-pago { font-weight: 700; }

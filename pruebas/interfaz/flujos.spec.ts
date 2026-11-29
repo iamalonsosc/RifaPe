@@ -37,6 +37,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   let asignacion = "";
   let incluir = false;
   let enlaceActivo = false, mostrarPremios = true;
+  let mostrarFoto = true, mostrarPrecio = true, mostrarFecha = true;
   let tokenDisponibilidad = usuario;
   let creada = false;
   let abonado = 0;
@@ -70,6 +71,9 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
       expect(cambio.p_rifa).toBe(rifaid);
       enlaceActivo = cambio.p_habilitada ?? enlaceActivo;
       mostrarPremios = cambio.p_premios ?? mostrarPremios;
+      mostrarFoto = cambio.p_foto ?? mostrarFoto;
+      mostrarPrecio = cambio.p_precio ?? mostrarPrecio;
+      mostrarFecha = cambio.p_fecha ?? mostrarFecha;
       if (cambio.p_regenerar) tokenDisponibilidad = rifaid;
     }
     if (ruta.endsWith("/iniciar_sorteo")) iniciado = true;
@@ -300,6 +304,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
       data = [{ id_venta: "parcial", saldo: 20 - abonado }];
     if (ruta.endsWith("/confirmar_pago"))
       abonado += route.request().postDataJSON().p_importe;
+    if (ruta.endsWith("/oferta_rifa") && creada)
+      data = [{ cantidad: 3, precio: 12, activa: true }];
     if (ruta.endsWith("/guardar_rifa_ofertas")) {
       expect(route.request().postDataJSON().p_ofertas).toEqual([
         { cantidad: 3, precio: 12, activa: true },
@@ -317,7 +323,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
           incluir_numeros_sin_pagar: incluir,
           disponibilidad_habilitada: enlaceActivo,
           mostrar_premios_publicos: mostrarPremios,
-          mostrar_foto_publica: true, mostrar_precio_publico: true, mostrar_fecha_publica: true,
+          mostrar_foto_publica: mostrarFoto, mostrar_precio_publico: mostrarPrecio, mostrar_fecha_publica: mostrarFecha,
           token_disponibilidad: tokenDisponibilidad,
           nombre: "Rifa de prueba",
           precio_numero: 5,
@@ -365,10 +371,20 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     page.getByRole("heading", { name: "Rifa de prueba" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Configuración", exact: true }).click();
+  await page.getByRole("button", { name: /^Enlace y difusión/ }).click();
   const opcion = page.getByRole("switch", { name: "Incluir Números sin pagar" });
   await page.getByLabel("Habilitar enlace público").click();
   await expect(page.getByLabel("Habilitar enlace público")).toBeChecked();
   await expect(page.getByRole("link",{name:"Vista previa"})).toHaveAttribute("href",new RegExp("/disponibilidad/"+usuario+"$"));
+  await page.context().route("**/functions/v1/consultar-disponibilidad", (route) =>
+    route.fulfill({ json: { nombre: "Rifa de prueba", estado: "activa", numeros: [7, 9], premios: [] } }),
+  );
+  const [vistaPrevia] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("link", { name: "Vista previa" }).click(),
+  ]);
+  await expect(vistaPrevia.getByRole("heading", { name: "Rifa de prueba" })).toBeVisible();
+  await vistaPrevia.close();
   const compartir = page.getByRole("link",{name:"Compartir por WhatsApp"});
   const enlaceCompartido = new URL((await compartir.getAttribute("href"))!);
   expect(enlaceCompartido.host).toBe("web.whatsapp.com");
@@ -380,6 +396,13 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await page.getByLabel("Mostrar premios",{exact:true}).click();
   await expect(page.getByLabel("Mostrar premios",{exact:true})).not.toBeChecked();
   await expect(compartir).not.toHaveAttribute("href",/premios/);
+  for (const etiqueta of ["Mostrar fotografía de la rifa", "Mostrar precio por número", "Mostrar fecha y hora del sorteo"]) {
+    const visibilidad = page.getByLabel(etiqueta, { exact: true });
+    await visibilidad.click();
+    await expect(visibilidad).not.toBeChecked();
+    await visibilidad.click();
+    await expect(visibilidad).toBeChecked();
+  }
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button", {name:"Copiar enlace"}).click();
   await expect(page.getByRole("status").filter({hasText:"Enlace copiado."})).toBeVisible();
@@ -393,15 +416,25 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect(page.getByRole("link",{name:"Vista previa"})).toHaveAttribute("href",new RegExp("/disponibilidad/"+rifaid+"$"));
   await page.getByLabel("Habilitar enlace público").click();
   await expect(page.getByRole("link",{name:"Vista previa"})).toHaveCount(0);
+  await page.getByRole("button", { name: /^Reglas del sorteo/ }).click();
   await expect(opcion).not.toBeChecked();
   await opcion.check();
-  await page.getByRole("button", { name: "Guardar participación" }).click();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await page
+    .getByRole("dialog", { name: "Guardado con éxito" })
+    .getByRole("button", { name: "Aceptar" })
+    .click();
   await expect.poll(() => incluir).toBe(true);
   await page.getByRole("button", { name: "Premios", exact: true }).click();
   await page.getByRole("button", { name: "Configuración", exact: true }).click();
+  await page.getByRole("button", { name: /^Reglas del sorteo/ }).click();
   await expect(opcion).toBeChecked();
   await opcion.uncheck();
-  await page.getByRole("button", { name: "Guardar participación" }).click();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await page
+    .getByRole("dialog", { name: "Guardado con éxito" })
+    .getByRole("button", { name: "Aceptar" })
+    .click();
   await expect.poll(() => incluir).toBe(false);
   await page.getByRole("button", { name: "Premios", exact: true }).click();
   const alta = page
