@@ -32,8 +32,9 @@ En **SQL Editor → New query**, pega y ejecuta **un archivo completo a la vez**
 | 20 | 20261125000400_metodo_pago_rifa.sql | Configuración de pago por rifa y saldo del boleto público |
 | 21 | 20261126000100_reservas_despues_sorteo.sql | Cobro y cancelación de reservas conservadas después del sorteo |
 | 22 | 20261129000100_incorporacion_ventas_sorteo.sql | Modalidad de incorporación de ventas y conjunto persistente de participantes por premio |
+| 23 | 20261129000200_precios_disponibilidad.sql | Precios, ofertas, premios pendientes y admisión en disponibilidad pública |
 
-Aplica las migraciones pendientes en orden hasta la 22. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
+Aplica las migraciones pendientes en orden hasta la 23. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
 
 Para WhatsApp abre un boleto, personaliza el mensaje y prepara la imagen. El selector del dispositivo permite elegir WhatsApp si admite archivos. También puedes descargar el PNG y adjuntarlo al mensaje preparado.
 
@@ -65,7 +66,7 @@ supabase functions deploy consultar-boleto --no-verify-jwt
 supabase functions deploy consultar-disponibilidad --no-verify-jwt
 ```
 
-Configura el secreto `ORIGEN_APLICACION` con el origen exacto, sin barra final. Para pruebas locales de la página pública usa `http://localhost:5173` como origen en un proyecto de desarrollo.
+Configura el secreto `ORIGEN_APLICACION` con el origen exacto, sin barra final. En desarrollo, Vite reenvía la consulta de disponibilidad al Supabase de `VITE_SUPABASE_URL` desde el mismo origen local. Para probar directamente las demás funciones públicas, configura el origen local exacto en un proyecto de desarrollo.
 
 Las dos funciones validan el UUID y comparten un límite de 60 consultas por minuto y por clave de origen. Cada una llama exclusivamente a su propia consulta SQL. Comprueba el comportamiento del encabezado del proxy en el despliegue. Si el proxy agrupa varias conexiones bajo una IP, compartirán el límite. El boleto conserva los datos históricos de emisión y se presenta con la plantilla vigente de la rifa. El destino de transmisión se consulta en el momento. Los boletos anulados solo muestran su estado.
 
@@ -188,3 +189,9 @@ En el entorno de pruebas, aplica la migración 20 después de la 19 y después i
 5. En el último premio, comprueba el mensaje de cierre de nuevas ventas al iniciar la primera extracción en modo inmediato o al presentarlo en modo siguiente. Usa **Cerrar cobros** y **Reabrir cobros** para comprobar que una operación existente aún admite abonos cuando corresponde. Finaliza una rifa con **Mantener reservas después del sorteo** activado y verifica el cobro y la cancelación de las reservas conservadas.
 
 La validación de la administradora en el entorno de pruebas es requisito para fusionar a `main` o publicar en producción.
+
+### Validar precios y ofertas en disponibilidad pública
+
+1. En un Supabase de pruebas, aplica la [migración 23](supabase/migrations/20261129000200_precios_disponibilidad.sql) después de la 22 y abre el frontend actualizado. La Edge Function `consultar-disponibilidad` existente usa la misma RPC.
+2. Habilita el enlace, los precios y los premios de una rifa de pruebas. Configura un precio de S/ 10, una oferta de 3 números por S/ 25, una tarifa en vivo de S/ 5 y dos premios, uno de tres extracciones. Comprueba ambas tarjetas en móvil y escritorio, en claro y oscuro.
+3. Inicia el sorteo. Comprueba la tarifa de S/ 5 y el descuento del 50 %. El paquete desaparece y los premios pendientes se actualizan tras completar todas las rondas del premio. En la modalidad «A partir del siguiente premio», verifica que la invitación desaparezca al presentar el último premio, aunque queden números libres. Finaliza la rifa y verifica el estado y el catálogo.

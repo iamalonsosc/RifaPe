@@ -1726,7 +1726,62 @@ summary[data-operacion="Ventas"] {
 }
 .portada-rifa { width: 100%; max-height: 380px; object-fit: contain; background: var(--soft); border-radius: 14px; }
 .cabecera-rifa, .disponibilidad footer { text-align: center; padding: 1rem; overflow-wrap: anywhere; }
-.cabecera-rifa strong, .cifras-publicas strong, .cifras-publicas small, .progreso-publico progress { display: block; }
+.precios-publicos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+  margin: .25rem 0 1.25rem;
+}
+.disponibilidad .precio-publico {
+  display: grid;
+  align-content: center;
+  gap: .45rem;
+  min-height: 8.25rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.precio-publico h2, .precio-publico p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 500;
+}
+.precio-publico strong {
+  font-size: clamp(1.5rem, 1.38rem + .6vw, 1.75rem);
+  font-weight: 750;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.disponibilidad .precio-publico-en-vivo { border-color: var(--accent); }
+.precio-publico-en-vivo h2, .precio-publico-en-vivo strong { color: var(--accent); }
+.precio-publico-en-vivo h2 { text-transform: uppercase; }
+.precio-publico-en-vivo strong { font-size: clamp(1.75rem, 1.63rem + .6vw, 2rem); }
+.disponibilidad { --oferta-publica: #2159a8; }
+:root[data-tema="oscuro"] .disponibilidad { --oferta-publica: #8cbcff; }
+.disponibilidad .oferta-publica { border-color: var(--oferta-publica); }
+.oferta-publica h2, .oferta-publica strong { color: var(--oferta-publica); }
+.oferta-publica h2 { text-transform: uppercase; }
+.oferta-publica ul { margin: 0; padding: 0; list-style: none; }
+.oferta-publica li + li { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.oferta-publica .oferta-publica-cantidad { margin-top: .25rem; color: var(--ink); }
+.premios-pendientes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  margin: 0 0 1.25rem;
+  padding: .7rem 1rem;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.premios-pendientes svg { flex-shrink: 0; }
+.premios-pendientes p { margin: 0; color: var(--ink); }
+.cifras-publicas strong, .cifras-publicas small, .progreso-publico progress { display: block; }
 .cifras-publicas { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .4rem; }
 .cifras-publicas div, .disponibilidad footer {
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .8rem .2rem; text-align: center;
@@ -1772,6 +1827,14 @@ summary[data-operacion="Ventas"] {
 .identidad-pago { display: flex; align-items: center; justify-content: center; gap: .65rem; max-width: 100%; }
 .logo-pago, .boleto img.logo-pago { width: 48px; height: 48px; object-fit: contain; flex: none; border-radius: 8px; }
 .tarjeta-pago .referencia-pago { max-width: 100%; font-size: clamp(1.5rem,5vw,2.4rem); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.disponibilidad .tarjeta-pago > button {
+  background: #fff;
+  color: var(--pago-tinta);
+  border-color: var(--pago-acento);
+  text-align: center;
+}
+.disponibilidad .tarjeta-pago > button:hover { background: var(--pago-fondo); }
+.disponibilidad .tarjeta-pago > button:focus-visible { outline-color: var(--pago-tinta); }
 .boleto .franja-pago { grid-column: 1/-1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; padding: 12px 24px; margin: 0; border-radius: 0; text-shadow: none; }
 .boleto .franja-pago .referencia-pago { font-size: 32px; }
 .boleto:has(.franja-pago) { grid-template-rows: minmax(400px, auto) auto; }

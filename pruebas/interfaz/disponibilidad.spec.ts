@@ -1,5 +1,122 @@
 import { test, expect } from "@playwright/test";
 
+test("Precios, ofertas y premios pendientes en ambos temas y durante el sorteo", async ({ page }) => {
+  const datos = {
+    nombre: "Gran rifa navideña",
+    estado: "activa",
+    precio: 10 as number | undefined,
+    precio_normal: 10 as number | undefined,
+    precio_vigente: 10 as number | undefined,
+    precio_en_vivo: undefined as number | undefined,
+    descuento_en_vivo: undefined as number | undefined,
+    ofertas: [
+      { cantidad: 2, precio: 18, ahorro: 2, descuento: 10 },
+      { cantidad: 3, precio: 25, ahorro: 5, descuento: 16.67 },
+    ],
+    admite_nuevas_ventas: true,
+    premios_pendientes: undefined as number | undefined,
+    numeros: [1, -2, 3, 4],
+    premios: [{ orden: 1, nombre: "Canasta navideña" }, { orden: 2, nombre: "Premio sorpresa" }],
+  };
+  await page.route("**/functions/v1/consultar-disponibilidad", (route) =>
+    route.fulfill({ json: datos }),
+  );
+  await page.addInitScript(() => localStorage.setItem("temaDisponibilidad", "claro"));
+  await page.clock.install();
+  await page.goto("/disponibilidad/31f29e51-292a-41a2-8695-a9cd43bc2a9e");
+  const tarjeta = page.locator(".precio-publico").first();
+  const importe = tarjeta.locator("strong");
+  const ofertas = page.locator(".oferta-publica");
+  const pendientes = page.locator(".premios-pendientes");
+  const contacto = page.getByText(/Para adquirir un número/);
+  await expect(importe).toHaveText(/S\/\s*10\.00/);
+  await expect(tarjeta.getByText("1 oportunidad de ganar")).toBeVisible();
+  await expect(ofertas.getByRole("heading", { name: "Ofertas especiales" })).toBeVisible();
+  await expect(ofertas.getByRole("listitem")).toHaveCount(2);
+  const paquete = ofertas.getByRole("listitem").filter({ hasText: "3 números" });
+  await expect(paquete.locator("strong")).toHaveText(/S\/\s*25\.00/);
+  await expect(paquete).toContainText(/Ahorras S\/\s*5\.00 \(16[,.]67\s*%\)/);
+
+  for (const tema of ["claro", "oscuro"]) {
+    await expect(page.locator("html")).toHaveAttribute("data-tema", tema);
+    await expect(tarjeta).toHaveCSS("background-color", tema === "claro" ? "rgb(255, 253, 247)" : "rgb(28, 44, 35)");
+    await expect(ofertas.locator("strong").first()).toHaveCSS("color", tema === "claro" ? "rgb(33, 89, 168)" : "rgb(140, 188, 255)");
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      const tamano = await importe.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+      expect(tamano).toBeGreaterThanOrEqual(width < 768 ? 24 : 26);
+      expect(tamano).toBeLessThanOrEqual(28);
+      expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
+      const principal = (await tarjeta.boundingBox())!;
+      const oferta = (await ofertas.boundingBox())!;
+      expect(principal.width).toBeCloseTo(oferta.width, 1);
+      if (width === 320) {
+        expect(oferta.y).toBeGreaterThanOrEqual(principal.y + principal.height);
+      } else {
+        expect(oferta.y).toBe(principal.y);
+        expect(oferta.height).toBe(principal.height);
+      }
+    }
+    if (tema === "claro") await page.getByRole("button", { name: "Usar tema oscuro" }).click();
+  }
+
+  const ofertasActivas = datos.ofertas;
+  datos.ofertas = [];
+  await page.clock.fastForward(10100);
+  await expect(ofertas).toHaveCount(0);
+  expect((await tarjeta.boundingBox())!.width).toBe((await page.locator(".cifras-publicas").boundingBox())!.width);
+
+  datos.precio = datos.precio_normal = datos.precio_vigente = undefined;
+  await page.clock.fastForward(10100);
+  await expect(tarjeta).toHaveCount(0);
+
+  datos.estado = "en_sorteo";
+  datos.precio = datos.precio_normal = datos.precio_vigente = 10;
+  datos.admite_nuevas_ventas = false;
+  datos.premios_pendientes = 2;
+  datos.numeros = [-1, -2, -3, -4];
+  await page.clock.fastForward(10100);
+  await expect(page.getByText("Sorteo en vivo", { exact: true })).toBeVisible();
+  await expect(importe).toHaveText(/S\/\s*10\.00/);
+  await expect(contacto).toHaveCount(0);
+  await expect(pendientes).toHaveText("2 premios por sortear");
+  await expect(tarjeta.locator("del")).toHaveCount(0);
+
+  datos.precio = datos.precio_vigente = datos.precio_en_vivo = 5;
+  datos.descuento_en_vivo = 50;
+  datos.admite_nuevas_ventas = true;
+  datos.ofertas = ofertasActivas;
+  datos.numeros[0] = 1;
+  await page.clock.fastForward(10100);
+  await expect(importe).toHaveText(/S\/\s*5\.00/);
+  await expect(tarjeta.getByRole("heading", { name: "Precio en vivo" })).toBeVisible();
+  await expect(tarjeta.getByText("Por número", { exact: true })).toBeVisible();
+  await expect(importe).toHaveCSS("color", "rgb(165, 216, 171)");
+  await expect(tarjeta.locator("del")).toHaveText(/S\/\s*10\.00/);
+  await expect(tarjeta).toContainText(/50\s*% de descuento/);
+  await expect(ofertas).toHaveCount(0);
+  await expect(pendientes).toContainText("¡Todavía puedes participar!");
+  await expect(contacto).toBeVisible();
+  await expect(page.getByText("Canasta navideña")).toBeVisible();
+
+  datos.premios_pendientes = 1;
+  datos.admite_nuevas_ventas = false;
+  await page.clock.fastForward(10100);
+  await expect(pendientes).toHaveText("1 premio por sortear");
+  await expect(contacto).toHaveCount(0);
+  await expect(page.locator('.numeros-publicos [title="Disponible"]')).toHaveText("001");
+
+  datos.estado = "terminada";
+  datos.precio = 10;
+  await page.clock.fastForward(10100);
+  await expect(page.getByText(/Esta rifa ha finalizado/)).toBeVisible();
+  await expect(tarjeta).toHaveCount(0);
+  await expect(ofertas).toHaveCount(0);
+  await expect(pendientes).toHaveCount(0);
+  await expect(contacto).toHaveCount(0);
+  await expect(page.getByText("Canasta navideña")).toBeVisible();
+});
+
 test("Consulta anónima, actualización, filtros y catálogo responsive", async ({
   page,
 }) => {
@@ -10,7 +127,7 @@ test("Consulta anónima, actualización, filtros y catálogo responsive", async 
     sorpresa: i === 0,
   }));
   const datos = {
-    metodo_pago: {tipo:"Plin",nombre:"Plin",referencia:"987654321"},
+    metodo_pago: {tipo:"Yape",nombre:"Yape",referencia:"987654321"},
     nombre: "Rifa de noviembre",
     estado: "activa",
     numeros: Array.from({ length: 220 }, (_, i) => (i === 6 || i === 7 ? -(i+1) : i + 1)),
@@ -25,6 +142,7 @@ test("Consulta anónima, actualización, filtros y catálogo responsive", async 
     "**/functions/v1/consultar-disponibilidad",
     async (route) => {
       consultas++;
+      expect(new URL(route.request().url()).origin).toBe(new URL(page.url()).origin);
       expect(route.request().postDataJSON()).toEqual({ token });
       await route.fulfill({ status, json: status === 200 ? datos : null });
     },
@@ -38,7 +156,12 @@ test("Consulta anónima, actualización, filtros y catálogo responsive", async 
     /noindex/,
   );
   await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
-  await page.getByRole("button",{name:"Copiar número de pago"}).click();
+  const copiarPago = page.getByRole("button", { name: "Copiar número de pago" });
+  await expect(copiarPago).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(copiarPago).toHaveCSS("color", "rgb(89, 21, 114)");
+  await copiarPago.hover();
+  await expect(copiarPago).toHaveCSS("background-color", "rgb(244, 231, 250)");
+  await copiarPago.click();
   await expect(page.getByRole("status")).toHaveText("Número de pago copiado correctamente");
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe("987654321");
   await page.clock.fastForward(3100);
@@ -52,6 +175,8 @@ test("Consulta anónima, actualización, filtros y catálogo responsive", async 
   await tema.click();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-tema",siguiente);
+  await expect(copiarPago).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(copiarPago).toHaveCSS("color", "rgb(89, 21, 114)");
   await expect(icono).toHaveCSS("color","rgb(213, 220, 149)");
   await expect(grid.locator('[title="Reservado"]')).toHaveText("007");
   await expect(grid.locator(".comprado")).toHaveText("008");

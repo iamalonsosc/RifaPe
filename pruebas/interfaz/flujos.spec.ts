@@ -803,6 +803,7 @@ test("Boleto público, QR, destino y descargas PNG/PDF", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Boleto especial" }),
   ).toBeVisible();
+  await expect(page.getByText(/Precio por número|Precio en vivo|Oferta especial/i)).toHaveCount(0);
   await expect(page.getByAltText("Fotografía de Rifa de prueba")).toBeVisible();
   await expect(page.getByText("Y MÁS PREMIOS")).toBeVisible();
   await expect(page.getByAltText("QR de consulta del boleto")).toBeVisible();

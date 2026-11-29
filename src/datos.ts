@@ -1,7 +1,18 @@
 import { createClient } from "@supabase/supabase-js";
 const url = import.meta.env.VITE_SUPABASE_URL,
   clave = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const db = url && clave ? createClient(url, clave) : null;
+const consultaDisponibilidad = "/functions/v1/consultar-disponibilidad";
+const opcionesLocales = import.meta.env.DEV && url ? {
+  global: {
+    fetch: (solicitud: RequestInfo | URL, opciones?: RequestInit) => {
+      const destino = solicitud === new URL(consultaDisponibilidad, url).href
+        ? consultaDisponibilidad
+        : solicitud;
+      return fetch(destino, opciones);
+    },
+  },
+} : undefined;
+export const db = url && clave ? createClient(url, clave, opcionesLocales) : null;
 export type Fila = { [campo: string]: string | number | boolean | null };
 export type TipoMetodoPago = "Yape" | "Plin" | "Otros";
 export interface MetodoPago {

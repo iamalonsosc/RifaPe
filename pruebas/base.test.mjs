@@ -1959,7 +1959,7 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
       assert.deepEqual((await leer()).premios,[]);
       await q("select guardar_rifa('Actualizada',15,2,'2027-02-03T18:00:00Z','numero',null,'https://example.invalid/rifa.png',$1)",[id]);
       const datos = await leer();
-      assert.deepEqual(Object.keys(datos).sort(),["comprados_emitidos","estado","fecha","foto","nombre","numeros","precio","premios","reservados"]);
+      assert.deepEqual(Object.keys(datos).sort(),["admite_nuevas_ventas","comprados_emitidos","estado","fecha","foto","nombre","numeros","ofertas","precio","precio_normal","precio_vigente","premios","reservados"]);
       assert.equal(datos.nombre,"Actualizada");
       assert.equal(datos.precio,15);
       assert.equal(datos.foto,"https://example.invalid/rifa.png");
@@ -1994,7 +1994,7 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
       await pago(venta,15);
       const boleto=await uno("select token_grupo from vw_comprobantes where id_rifa=$1",[id]);
       await q("select configurar_disponibilidad($1,null,false,false,false,false)",[id]);
-      assert.deepEqual(Object.keys(await leer()).sort(),["comprados_emitidos","estado","nombre","numeros","reservados"]);
+      assert.deepEqual(Object.keys(await leer()).sort(),["admite_nuevas_ventas","comprados_emitidos","estado","nombre","numeros","reservados"]);
       assert.equal((await leer(boleto,"consultar_boleto")).premios_publicos.length,49);
       await q("select cancelar_venta($1,'Solicitud')",[venta]);
       assert.deepEqual((await leer()).numeros,[1,2]);
@@ -2008,7 +2008,7 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
         await q("reset role");
         await q("update rifa set estado=$2 where id_rifa=$1",[id,estado]);
         await q("set role authenticated");
-        assert.deepEqual(await leer(),{nombre:"Actualizada",estado});
+        assert.deepEqual(await leer(),{nombre:"Actualizada",estado,admite_nuevas_ventas:false});
       }
       const nuevo=await uno("select configurar_disponibilidad($1,p_regenerar=>true)",[id]);
       assert.equal(await leer(),null);
@@ -2016,6 +2016,7 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
       await q("select configurar_disponibilidad($1,false)",[id]);
       assert.equal(await leer(nuevo),null);
       assert.equal((await leer(segundo)).numeros.length,50);
+      await assert.rejects(q("select consultar_disponibilidad($1)",[segundo]), /permission denied/);
       await q("select set_config('request.jwt.claim.sub',$1,false)",[randomUUID()]);
       try { await assert.rejects(q("select configurar_disponibilidad($1,true)",[id])); }
       finally { await q("select set_config('request.jwt.claim.sub',$1,false)",[admin]); }
@@ -2026,6 +2027,96 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
         await assert.rejects(q("select consultar_disponibilidad($1)",[segundo]));
         await assert.rejects(q("update rifa set disponibilidad_habilitada=true where id_rifa=$1",[id]));
       } finally { await q("reset role"); await q("set role authenticated"); }
+    });
+    await t.test("Precios públicos, ofertas aplicables y admisión durante el sorteo", async () => {
+      const id = await uno(`select guardar_rifa_ofertas('Precios públicos',10,12,now(),'numero',null,null,null,$1)`, [JSON.stringify([
+        { cantidad: 2, precio: 19, activa: true },
+        { cantidad: 3, precio: 25, activa: true },
+        { cantidad: 5, precio: 48, activa: true },
+        { cantidad: 6, precio: 40, activa: false },
+        { cantidad: 13, precio: 80, activa: true },
+      ])]);
+      const token = await uno("select configurar_disponibilidad($1,true)", [id]);
+      const leer = async () => {
+        await q("reset role");
+        await q("set role service_role");
+        try { return await uno("select consultar_disponibilidad($1)", [token]); }
+        finally { await q("reset role"); await q("set role authenticated"); }
+      };
+      await q("reset role");
+      await q("insert into oferta_rifa(id_rifa,cantidad,precio) values($1,7,70)", [id]);
+      await q("set role authenticated");
+
+      const activa = await leer();
+      assert.equal(activa.admite_nuevas_ventas, true);
+      assert.equal(activa.precio, activa.precio_vigente);
+      assert.equal(activa.precio_normal, 10);
+      assert.equal(activa.precio_en_vivo, undefined);
+      assert.deepEqual(activa.ofertas, [
+        { cantidad: 2, precio: 19, ahorro: 1, descuento: 5 },
+        { cantidad: 3, precio: 25, ahorro: 5, descuento: 16.67 },
+      ]);
+      assert.deepEqual((await uno("select cotizar_compra($1,3)", [id])).ofertas, [
+        { cantidad: 3, precio: 25, veces: 1 },
+      ]);
+      await q("select configurar_disponibilidad($1,p_precio=>false)", [id]);
+      assert.equal((await leer()).ofertas, undefined);
+      await q("select configurar_disponibilidad($1,p_precio=>true)", [id]);
+
+      const numeros = (await q("select id_numero_rifa from numero_rifa where id_rifa=$1 order by numero", [id])).map(n => n.id_numero_rifa);
+      const venta = await vender(numeros.slice(0, 5), id);
+      await pago(venta, 44);
+      await q("select guardar_premio($1,'Tres extracciones',1,3,false)", [id]);
+      await q("select guardar_premio($1,'Último premio',2,1,true)", [id]);
+      const [{ id_premio_rifa: primero }, { id_premio_rifa: ultimo }] = await q(
+        "select id_premio_rifa from premio_rifa where id_rifa=$1 order by orden_sorteo", [id],
+      );
+      await q("select configurar_ventas_sorteo($1,true,9)", [id]);
+      await q("select iniciar_sorteo($1)", [id]);
+      const vivo = await leer();
+      assert.equal(vivo.admite_nuevas_ventas, true);
+      assert.equal(vivo.precio, 9);
+      assert.equal(vivo.precio_normal, 10);
+      assert.equal(vivo.precio_vigente, 9);
+      assert.equal(vivo.precio_en_vivo, 9);
+      assert.equal(vivo.descuento_en_vivo, 10);
+      assert.equal(vivo.premios_pendientes, 2);
+      assert.equal(vivo.ofertas, undefined);
+      assert.deepEqual(await uno("select cotizar_compra($1,3)", [id]), { total: 27, ofertas: [] });
+
+      await q("select cambiar_apertura_ventas($1,false)", [id]);
+      const cerrado = await leer();
+      assert.equal(cerrado.admite_nuevas_ventas, false);
+      assert.equal(cerrado.precio_vigente, 10);
+      assert.equal(cerrado.precio_en_vivo, undefined);
+      assert.equal(cerrado.descuento_en_vivo, undefined);
+      await q("select cambiar_apertura_ventas($1,true)", [id]);
+      await q("select configurar_disponibilidad($1,p_premios=>false)", [id]);
+      assert.equal((await leer()).premios_pendientes, undefined);
+      assert.equal((await leer()).admite_nuevas_ventas, true);
+      await q("select configurar_disponibilidad($1,p_premios=>true)", [id]);
+
+      for (let ronda = 1; ronda <= 3; ronda++) {
+        await q("select extraer_numero_sorteo($1,$2,$3,$4)", [id, primero, ronda, randomUUID()]);
+        assert.equal((await leer()).premios_pendientes, ronda === 3 ? 1 : 2);
+      }
+      assert.equal((await leer()).admite_nuevas_ventas, true);
+      await q("select abrir_participantes_premio($1,$2)", [id, ultimo]);
+      const sinAdmision = await leer();
+      assert.equal(sinAdmision.admite_nuevas_ventas, false);
+      assert.equal(sinAdmision.premios_pendientes, 1);
+      assert.ok(sinAdmision.numeros.includes(12));
+      await assert.rejects(vender([numeros[11]], id), /No quedan premios/);
+      await q("select extraer_numero_sorteo($1,$2,1,$3)", [id, ultimo, randomUUID()]);
+      assert.equal((await leer()).premios_pendientes, 0);
+      await q("select finalizar_sorteo($1)", [id]);
+      const finalizada = await leer();
+      assert.equal(finalizada.estado, "terminada");
+      assert.equal(finalizada.precio, 10);
+      assert.equal(finalizada.precio_vigente, undefined);
+      assert.equal(finalizada.premios_pendientes, undefined);
+      assert.equal(finalizada.admite_nuevas_ventas, false);
+      assert.equal(finalizada.premios.length, 2);
     });
     await t.test("Métodos por rifa, QR vigente, saldo y contrato anterior", async () => {
       const guardar = (id, metodo) => uno(
