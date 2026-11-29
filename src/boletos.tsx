@@ -1,5 +1,6 @@
 import { TarjetaPago, mensajeMetodo, metodoDe } from "./metodo-pago";
 import { CatalogoPremios } from './catalogo-premios';
+import { Info, Search, Send } from "lucide-react";
 import { copiarMensaje, enlaceWhatsApp } from "./whatsapp";
 import {
   PlataformaBoleto,
@@ -17,12 +18,14 @@ import {
 } from "react";
 import QRCode from "qrcode";
 import { Campo, Formulario, Accion } from "./controles";
+import { normalizar } from "./seleccion-persona";
 import {
   db,
   campo,
   filas,
   rpc,
   type Persona,
+  fecha as formatoFecha,
   soles,
   type Premio,
   numero,
@@ -846,6 +849,49 @@ type Comprobante = {
   estados_numeros: Ticket["estados_numeros"];
   datos_emision_historicos: Ticket;
 };
+type Emision = {
+  id_persona: string;
+  id_venta: string | null;
+  id_reserva: string | null;
+  estado: string;
+  fecha_emision: string;
+  datos_emision_historicos: Pick<Ticket, "numero">;
+};
+function emisionesParaEnvio(emisiones: Emision[]) {
+  const fechas = new Map<string, number>();
+  for (const emision of emisiones) {
+    if (emision.estado !== "emitido" || (!emision.id_venta && !emision.id_reserva)) continue;
+    const origen = emision.id_venta ? "pagada" : "reservado";
+    const clave = `${emision.id_persona}:${emision.datos_emision_historicos.numero}:${origen}`;
+    const fecha = Date.parse(emision.fecha_emision);
+    if (fecha > (fechas.get(clave) ?? -Infinity)) fechas.set(clave, fecha);
+  }
+  return fechas;
+}
+
+function ultimaEmisionParaEnvio(b: Comprobante, fechas: Map<string, number>) {
+  if (b.estado !== "emitido" || !b.numeros.length) return undefined;
+  const estados = new Map(
+    b.estados_numeros?.map((n) => [n.numero, n.estado_numero]),
+  );
+  let ultima = -Infinity;
+  for (const n of b.numeros) {
+    const fecha = fechas.get(`${b.id_persona}:${n}:${estados.get(n)}`);
+    if (fecha === undefined) return undefined;
+    ultima = Math.max(ultima, fecha);
+  }
+  return ultima;
+}
+
+const tiempoRelativo = new Intl.RelativeTimeFormat("es-PE", { numeric: "auto" });
+function fechaEmisionEnvio(fecha: number, fechaLocal: string) {
+  const minutos = Math.max(0, Math.floor((Date.now() - fecha) / 60_000));
+  if (minutos < 1) return "Hace un momento";
+  if (minutos < 60) return tiempoRelativo.format(-minutos, "minute");
+  if (minutos < 1440) return tiempoRelativo.format(-Math.floor(minutos / 60), "hour");
+  return fechaLocal;
+}
+
 async function descargarLote(boletos: Ticket[]) {
   const [{ zipSync }, { toBlob }] = await Promise.all([
     import("fflate"),
@@ -1026,68 +1072,98 @@ export function Boletos({
 }) {
   const [tpl, plantilla] = useState<Visual>(),
     [c, transmision] = useState<Fila>(),
-    [bs, boletos] = useState<Comprobante[]>([]),
+    [telefonos, guardarTelefonos] = useState(new Map<string, Persona["telefono"]>()),
+    [bs, boletos] = useState<(Comprobante & { ultimaEmision?: number })[]>(),
     [err, error] = useState(""),
+    [errEnvio, errorEnvio] = useState(""),
     [seleccion, abrir] = useState(""),
+    [busqueda, buscar] = useState(""),
     [modo, modalidad] = useState("");
+  const idRifa = r.id_rifa;
   useEffect(() => {
     let vivo = true;
     async function cargar() {
-      const f: [string, string] = ["id_rifa", r.id_rifa];
-      const [t, c, b, contactos] = await Promise.all([
+      const f: [string, string] = ["id_rifa", idRifa];
+      const [t, c] = await Promise.all([
         filas<Visual>("plantilla_boleto", f),
         filas<Fila>("configuracion_transmision", f),
-        filas<Comprobante>("vw_comprobantes_operacion", f, "token_grupo"),
-        filas<Persona>("persona", undefined, "id_persona"),
       ]);
-      const telefonos = new Map(
-        contactos.map((p) => [p.id_persona, p.telefono]),
-      );
       if (vivo) {
         plantilla(t[0]);
         transmision(c[0]);
-        modalidad(String(c[0].modalidad));
+        modalidad(String(c[0]?.modalidad ?? ""));
+        error("");
+      }
+    }
+    void cargar().catch((e) => {
+      if (vivo) error(e.message);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [idRifa, version]);
+  useEffect(() => {
+    const consultados = new Set<string>();
+    let vivo = true,
+      pendiente = false,
+      timer: ReturnType<typeof setTimeout>;
+    async function cargar() {
+      if (pendiente || document.hidden) return;
+      clearTimeout(timer);
+      pendiente = true;
+      try {
+        const f: [string, string] = ["id_rifa", idRifa];
+        const [b, emisiones] = await Promise.all([
+          filas<Comprobante>("vw_comprobantes_operacion", f, "token_grupo"),
+          filas<Emision>("vw_boletos_rifa", f, "id_boleto"),
+        ]);
+        if (!vivo) return;
+        const fechas = emisionesParaEnvio(emisiones);
+        const comprobantes = b.filter((x) => typeof x.id_persona === "string");
+        if (comprobantes.some((x) => !consultados.has(x.id_persona))) {
+          const personas = await filas<Persona>("persona", undefined, "id_persona");
+          if (!vivo) return;
+          comprobantes.forEach((x) => consultados.add(x.id_persona));
+          guardarTelefonos(new Map(personas.map((p) => [p.id_persona, p.telefono])));
+        }
         boletos(
-          b
-            .flatMap((x) => {
-              const id = x.id_persona;
-              if (typeof id !== "string") return [];
-              const historico = x.datos_emision_historicos;
-              return [
-                {
-                  ...x,
-                  id_persona: id,
-                  datos_emision_historicos: {
-                    ...historico,
-                    ...informacionRifa(r, premios),
-                    telefono: telefonos.get(id),
-                    plantilla: t[0] ?? historico.plantilla,
-                  },
-                },
-              ];
-            })
+          comprobantes
+            .map((x) => ({ ...x, ultimaEmision: ultimaEmisionParaEnvio(x, fechas) }))
             .sort(
               (a, b) =>
                 a.datos_emision_historicos.numero -
                 b.datos_emision_historicos.numero,
             ),
         );
-        error("");
+        errorEnvio("");
+      } catch (e) {
+        if (vivo) errorEnvio((e as Error).message);
+      } finally {
+        pendiente = false;
+        if (vivo && !document.hidden) timer = setTimeout(cargar, 10000);
       }
     }
-    void cargar().catch((e) => error(e.message));
+    document.addEventListener("visibilitychange", cargar);
+    void cargar();
     return () => {
       vivo = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", cargar);
     };
-  }, [r, premios, version]);
+  }, [idRifa, version]);
   const destino =
     c?.modalidad === "tiktok" && c.usuario_tiktok
       ? "https://www.tiktok.com/@" + String(c.usuario_tiktok).replace(/^@/, "")
       : ["teams", "meet", "otro"].includes(String(c?.modalidad))
         ? String(c?.enlace_reunion || "")
         : undefined;
-  const tickets = bs.map((x) => ({
+  const informacion = informacionRifa(r, premios);
+  const tickets = (bs ?? []).map((x) => ({
     ...x.datos_emision_historicos,
+    ...informacion,
+    telefono: telefonos.get(x.id_persona),
+    plantilla: tpl ?? x.datos_emision_historicos.plantilla,
+    ultimaEmision: x.ultimaEmision,
     incluir_numeros_sin_pagar: r.incluir_numeros_sin_pagar,
     codigo: x.token_grupo,
     numeros: x.numeros,
@@ -1103,7 +1179,21 @@ export function Boletos({
     direccion:
       c?.modalidad === "presencial" ? String(c.direccion || "") : undefined,
   }));
-  const b = tickets.find((b) => b.codigo === seleccion);
+  const disponibles = tickets
+    .filter((t): t is typeof t & { ultimaEmision: number } => t.ultimaEmision !== undefined)
+    .sort((a, b) => b.ultimaEmision - a.ultimaEmision);
+  const termino = normalizar(busqueda);
+  const soloDigitos = /^[+\d\s().-]+$/.test(termino)
+    ? termino.replace(/\D/g, "")
+    : "";
+  const telefonoBuscado = /^51\d{9}$/.test(soloDigitos) ? soloDigitos.slice(2) : soloDigitos;
+  const resultados = disponibles.filter(
+    (t) =>
+      normalizar(t.participante).includes(termino) ||
+      (telefonoBuscado && t.telefono?.replace(/\D/g, "").includes(telefonoBuscado)) ||
+      (/^\d+$/.test(termino) && t.numeros.includes(Number(termino))),
+  );
+  const b = resultados.find((b) => b.codigo === seleccion);
   return (
     <>
       {err && <p role="alert">{err}</p>}
@@ -1217,29 +1307,88 @@ export function Boletos({
           </Formulario>
         </details>
       )}
-      <h2>Boletos emitidos</h2>
-      {!bs.length ? (
-        <p>
-          Puedes emitir los boletos desde una reserva o venta. Al completar el
-          pago se emiten automáticamente.
-        </p>
-      ) : (
-        <Campo titulo="Seleccionar boleto">
-          <select
-            value={seleccion}
-            onChange={(e) => {
-              abrir(e.target.value);
-            }}
-          >
-            <option value="">Elegir boleto</option>
-            {tickets.map((b) => (
-              <option key={b.codigo} value={b.codigo}>
-                {b.participante} · {b.numeros.length} números · {b.estado}
-              </option>
-            ))}
-          </select>
-        </Campo>
-      )}
+      <section className="envio-boletos" aria-labelledby="titulo-envio-boletos">
+        <header>
+          <h2 id="titulo-envio-boletos"><Send size={18} aria-hidden="true" /> Enviar boleto</h2>
+          <p>{r.nombre}</p>
+        </header>
+        <div className="envio-busqueda">
+          <Search size={17} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Buscar boleto"
+            placeholder="Buscar nombre, número o teléfono…"
+            value={busqueda}
+            onChange={(e) => buscar(e.target.value)}
+          />
+        </div>
+        {errEnvio && <p role="alert">{errEnvio}</p>}
+        <div className="envio-resumen">
+          <p role="status">
+            {bs ? (
+              <>
+                {disponibles.length === 1
+                  ? "1 boleto disponible para envío."
+                  : `${disponibles.length} boletos disponibles para envío.`}
+                {termino && disponibles.length > 0 &&
+                  ` ${resultados.length === 1 ? "1 coincidencia." : `${resultados.length} coincidencias.`}`}
+              </>
+            ) : errEnvio ? "No se pudieron cargar los boletos." : "Cargando boletos…"}
+          </p>
+          {resultados.length > 1 && <span>Más recientes primero</span>}
+        </div>
+        {bs && !resultados.length && (
+          <p>
+            {disponibles.length
+              ? "No se encontraron boletos para esta búsqueda."
+              : "Aún no hay boletos emitidos para enviar."}
+          </p>
+        )}
+        {resultados.length > 0 && (
+          <ul className="envio-lista" aria-label="Boletos disponibles para envío">
+            {resultados.map((boleto) => {
+              const iniciales = boleto.participante.trim().split(/\s+/).slice(0, 2)
+                .map((parte) => [...parte][0]).join("").toLocaleUpperCase();
+              const estados = boleto.estados_numeros ?? [];
+              const reservado = estados.some((n) => n.estado_numero === "reservado");
+              const pagado = estados.some((n) => n.estado_numero === "pagada");
+              const emitido = new Date(boleto.ultimaEmision).toISOString();
+              const fechaLocal = formatoFecha(emitido);
+              return (
+                <li key={boleto.codigo}>
+                  <button type="button" className="envio-opcion" aria-pressed={b?.codigo === boleto.codigo}
+                    onClick={() => abrir(b?.codigo === boleto.codigo ? "" : boleto.codigo)}>
+                    <span className="envio-identidad">
+                      <span className="envio-iniciales" aria-hidden="true">{iniciales}</span>
+                      <span>
+                        <strong>{boleto.participante}</strong>
+                        {boleto.telefono && <small>{boleto.telefono}</small>}
+                      </span>
+                    </span>
+                    <span className="envio-estado" data-reservado={reservado}>
+                      {reservado ? (pagado ? "Incluye reserva" : "Reservado") : "Pagado"}
+                    </span>
+                    <span className="envio-numeros">
+                      {boleto.numeros.map((n) => <b key={n}>{numero(n)}</b>)}
+                    </span>
+                    {boleto.importes && <strong className="envio-importe">{soles(boleto.importes.total)}</strong>}
+                    <small className="envio-emision">
+                      <time dateTime={emitido} title={fechaLocal}>{fechaEmisionEnvio(boleto.ultimaEmision, fechaLocal)}</time>
+                      {" · Boleto emitido"}
+                    </small>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {b ? (
+          <a className="envio-accion" href="#boleto-seleccionado">Ver opciones de envío</a>
+        ) : (
+          <button type="button" className="envio-accion" disabled>Selecciona un boleto</button>
+        )}
+        <p className="envio-nota"><Info size={15} aria-hidden="true" /> Se incluyen ventas pagadas y reservas con boleto emitido vigente.</p>
+      </section>
       {tickets.some((t) => t.estado === "emitido") && (
         <Accion
           texto="Descargar boletos agrupados (ZIP)"
@@ -1249,12 +1398,12 @@ export function Boletos({
         />
       )}
       {b && (
-        <>
+        <div id="boleto-seleccionado" tabIndex={-1}>
           <Tarjeta b={b} />
           <a href={"/boleto/" + b.codigo} target="_blank" rel="noreferrer">
             Abrir consulta pública
           </a>
-        </>
+        </div>
       )}
     </>
   );

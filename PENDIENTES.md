@@ -4,6 +4,7 @@ Corte de revisión: 25 de noviembre de 2026. Este registro distingue tareas abie
 
 | Estado | Módulo | Siguiente comprobación o criterio de cierre |
 |---|---|---|
+| Pendiente de validación por la administradora | Selector de envío de boletos (Mejora 04) | Confirmar las tarjetas en una rifa de pruebas y comprobar en WhatsApp el mensaje y la imagen de una reserva emitida sin abonos y de un boleto emitido tras finalizar el sorteo. |
 | Pendiente de validación por la administradora | Incorporación de ventas en vivo (Mejora 02) | Validar en un Supabase de pruebas con dos ventanas, ambas modalidades, un premio de tres extracciones y los límites del último premio. Seguir el recorrido del [README.md](README.md). |
 | Pendiente de integración en destino | Método de pago por rifa | Aplicar la migración 20 al proyecto de pruebas identificado y verificar Auth, el mismo QR en un teléfono físico y la recepción del mensaje en WhatsApp. |
 | Pendiente de integración en destino | Disponibilidad pública | En Netlify y Supabase de pruebas, abrir y recargar el enlace de disponibilidad sin iniciar sesión, comprobar las fotos de Storage, Cron, la respuesta a la revocación y el aspecto de los emojis al recibir el mensaje desde WhatsApp Web y desde la aplicación móvil. Autorizar producción tras validar el recorrido del README. |

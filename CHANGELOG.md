@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 29 de noviembre de 2026 · Mejora 04 local | Selector de envío con tarjetas de ventas pagadas y reservas que ya tienen un boleto vigente, con búsqueda por participante, teléfono o número, conteo, orden por emisión y actualización automática. |
 | 29 de noviembre de 2026 · migración 22 local | Participación de nuevas ventas en vivo por rifa, bloqueo persistente por premio, confirmación de elegibilidad en la venta y consulta de candidatos iniciales en el historial de extracciones. |
 | 25 de noviembre de 2026 · migración 20 local | Métodos de pago por rifa con logos locales, franja descargable, saldo del boleto y copia de la referencia en las consultas públicas. |
 | 25 de noviembre de 2026 · interfaz local | El catálogo de disponibilidad y del boleto muestra un premio por fila en móvil, con la foto más grande junto al texto. En escritorio distribuye los premios en columnas según el espacio disponible. |

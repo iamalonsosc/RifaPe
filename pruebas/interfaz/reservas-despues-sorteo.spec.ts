@@ -19,6 +19,7 @@ for (const { ancho, tema } of [
     let mantener = false;
     let estado = "activa";
     let liberada = false;
+    let emitida = false;
     let primerAbono = 0;
     const pagos = [20];
     await page.context().route("https://pruebas.supabase.co/**", async (route) => {
@@ -30,6 +31,7 @@ for (const { ancho, tema } of [
       if (ruta === "perfil") data = [{ id_perfil: usuario }];
       if (ruta === "rifa") data = [{
         id_rifa: rifa, nombre: "Rifa con reservas", estado,
+        tipo_metodo_pago: "Yape", referencia_pago: "987654321",
         mantener_reservas_despues_sorteo: mantener,
         incluir_numeros_sin_pagar: false, precio_numero: 10,
         cantidad_numeros: 8, fecha_sorteo: fecha, regla_ganador: "numero",
@@ -39,8 +41,8 @@ for (const { ancho, tema } of [
         mantener = args.p_mantener;
       }
       if (ruta === "persona") data = [
-        { id_persona: "parcial", nombres: "Elena" },
-        { id_persona: "sin-abono", nombres: "Sol" },
+        { id_persona: "parcial", nombres: "Elena", telefono: "987654321" },
+        { id_persona: "sin-abono", nombres: "Sol", telefono: "991654321" },
         { id_persona: "primer-abono", nombres: "Luz" },
       ];
       if (ruta === "numero_rifa") data = Array.from({ length: 8 }, (_, i) => ({
@@ -71,7 +73,34 @@ for (const { ancho, tema } of [
       if (ruta === "vw_pagos_historicos") data = pagos.map((importe, i) => ({
         id_pago: i, id_venta: "cobro", importe, fecha_pago: fecha, medio_pago: "yape",
       }));
-      if (ruta === "vw_boletos_rifa" && !saldo) data = [{ id_venta: "cobro", estado: "emitido" }];
+      if (ruta === "configuracion_transmision") data = [{ modalidad: "presencial" }];
+      const comprobantes = [
+        { id: "parcial", nombre: "Elena", numeros: [1, 2, 3, 4, 5], estado: saldo ? "pendiente" : "pagada" },
+        ...(emitida && !liberada ? [{ id: "sin-abono", nombre: "Sol", numeros: [6], estado: "reservado" }] : []),
+        { id: "anulado", nombre: "Boleto anulado", numeros: [7], estado: "pagada" },
+        { id: "sin-emision", nombre: "Venta sin emisión", numeros: [8], estado: "pagada" },
+        { id: "cancelada", nombre: "Operación cancelada", numeros: [], estado: "cancelada" },
+      ];
+      const historico = (participante: string, numero: number) => ({
+        participante, numero, premio: "Canasta",
+        plantilla: { titulo: "Boleto", tema: "elegante", mostrar_qr: true },
+      });
+      if (ruta === "vw_comprobantes_operacion") data = comprobantes.map((b) => ({
+        id_persona: b.id, token_grupo: b.id, numeros: b.numeros,
+        estado: b.estado === "cancelada" ? "anulado" : "emitido", estado_rifa: estado,
+        estados_numeros: b.numeros.map((numero) => ({ numero, estado_numero: b.estado })),
+        importes: b.id === "sin-abono" ? { total: 10, saldo: 10 } :
+          b.id === "parcial" ? { total: 50, saldo } : null,
+        datos_emision_historicos: historico(b.nombre, b.numeros[0] ?? 9),
+      }));
+      if (ruta === "vw_boletos_rifa") data = [
+        ...(saldo ? [1] : [1, 2, 3, 4, 5]).map((n) => ({
+          id_boleto: String(n), id_venta: "cobro", id_persona: "parcial", id_detalle_venta: String(n),
+          estado: "emitido", fecha_emision: n === 1 ? fecha : "2026-11-30T15:00:00Z", datos_emision_historicos: historico("Elena", n),
+        })),
+        ...(emitida ? [{ id_boleto: "6", id_venta: null, id_reserva: "sin-abono", id_persona: "sin-abono", estado: liberada ? "anulado" : "emitido", fecha_emision: fecha, datos_emision_historicos: historico("Sol", 6) }] : []),
+        { id_boleto: "7", id_venta: "venta-anulada", id_persona: "anulado", estado: "anulado", fecha_emision: fecha, datos_emision_historicos: historico("Boleto anulado", 7) },
+      ];
       if (ruta === "confirmar_pago") {
         expect(args).toMatchObject({ p_venta: "cobro", p_importe: pagos.length === 1 ? 10 : 20 });
         expect(args.p_solicitud).toMatch(/^[0-9a-f-]{36}$/);
@@ -86,6 +115,10 @@ for (const { ancho, tema } of [
       if (ruta === "liberar_reserva") {
         expect(args).toEqual({ p_reserva: "sin-abono" });
         liberada = true;
+      }
+      if (ruta === "emitir_boletos_reserva") {
+        expect(args).toEqual({ p_reserva: "sin-abono" });
+        emitida = true;
       }
       if (ruta === "vw_historial_ganadores" && estado === "terminada") data = [
         { orden_sorteo: 1, premio: "Canasta", numero: 6, participante: "Sol" },
@@ -139,6 +172,30 @@ for (const { ancho, tema } of [
     await reserva.getByLabel("Importe del abono").fill("10");
     await reserva.getByRole("button", { name: "Registrar abono" }).click();
     await expect(reserva.locator("summary")).toContainText("20.00");
+    const envios = await page.context().newPage();
+    await envios.setViewportSize({ width: ancho, height: 844 });
+    await envios.clock.install();
+    await envios.goto("/");
+    await envios.getByText("Terminadas (1)", { exact: true }).click();
+    await envios.getByRole("button", { name: /Rifa con reservas/ }).click();
+    await envios.getByRole("button", { name: "Boletos", exact: true }).click();
+    await expect(envios.getByText("0 boletos disponibles para envío.")).toBeVisible();
+    await expect(envios.getByText("Aún no hay boletos emitidos para enviar.")).toBeVisible();
+    await expect(envios.getByRole("button", { name: "Selecciona un boleto" })).toBeDisabled();
+    const sol = page.locator("section").filter({ has: page.getByRole("heading", { name: "Sol", exact: true }) });
+    await sol.getByRole("button", { name: "Emitir boleto", exact: true }).click();
+    await expect.poll(() => emitida).toBe(true);
+    await envios.bringToFront();
+    await envios.clock.fastForward(10_000);
+    await expect(envios.getByText("1 boleto disponible para envío.")).toBeVisible();
+    const lista = envios.getByRole("list", { name: "Boletos disponibles para envío" });
+    const boletoSol = lista.getByRole("button", { name: /Sol/ });
+    await expect(boletoSol).toContainText("Reservado");
+    await expect(boletoSol).toContainText("006");
+    await boletoSol.click();
+    await envios.getByText("Compartir por WhatsApp", { exact: true }).click();
+    await expect(envios.getByRole("link", { name: "Abrir WhatsApp" })).toHaveAttribute("href", /phone=51991654321/);
+    await boletoSol.click();
     await reserva.getByRole("button", { name: "Pagar saldo completo" }).click();
     await reserva.getByRole("button", { name: "Registrar abono" }).click();
     const vendida = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: "Elena · Vendido" }) });
@@ -146,6 +203,22 @@ for (const { ancho, tema } of [
     await expect(vendida).toContainText("3 movimientos registrados");
     await expect(vendida).toContainText("Boleto vigente");
     await expect(page.getByRole("button", { name: "Número 1, vendido" })).toBeDisabled();
+    await envios.bringToFront();
+    await envios.clock.fastForward(10_000);
+    await expect(envios.getByText("2 boletos disponibles para envío.")).toBeVisible();
+    const boletoElena = lista.getByRole("button", { name: /Elena/ });
+    await expect(lista.getByRole("button").first()).toContainText("Elena");
+    await expect(boletoElena.locator(".envio-numeros b")).toHaveText(["001", "002", "003", "004", "005"]);
+    await expect(boletoElena).toContainText("Pagado");
+    await envios.getByRole("region", { name: "Enviar boleto" }).screenshot({ path: test.info().outputPath("selector-envio.png") });
+    await boletoElena.click();
+    await envios.getByText("Compartir por WhatsApp", { exact: true }).click();
+    const whatsapp = envios.getByRole("link", { name: "Abrir WhatsApp" });
+    await expect(whatsapp).toHaveAttribute("href", /^https:\/\/web\.whatsapp\.com\/send\?phone=51987654321&text=/);
+    const mensaje = new URL((await whatsapp.getAttribute("href"))!).searchParams.get("text");
+    expect(mensaje).toContain("/boleto/parcial");
+    expect(mensaje).toContain("001 · 002 · 003 · 004 · 005");
+    expect(await envios.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
 
     const sinPago = page.locator("section").filter({ has: page.getByRole("heading", { name: "Luz", exact: true }) });
     await sinPago.getByRole("button", { name: "Pagar saldo completo" }).click();
@@ -157,6 +230,10 @@ for (const { ancho, tema } of [
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Cancelar reserva", exact: true }).click();
     await expect(page.getByRole("button", { name: "Número 6, disponible" })).toBeDisabled();
+    await envios.bringToFront();
+    await envios.clock.fastForward(10_000);
+    await expect(boletoSol).toHaveCount(0);
+    await envios.close();
     await expect(page.getByRole("button", { name: "Registrar abono" })).toHaveCount(0);
     await sorteo.click();
     await expect(ganadora).toBeVisible();

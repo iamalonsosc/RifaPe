@@ -749,6 +749,148 @@ input {
   color: var(--muted);
   font-weight: 400;
 }
+.envio-boletos {
+  display: grid;
+  gap: 12px;
+  border-radius: 16px;
+  padding: clamp(12px, 3vw, 18px);
+}
+.envio-boletos header {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 6px;
+  padding: 0 0 16px;
+  color: var(--ink);
+}
+.envio-boletos h2,
+.envio-boletos p {
+  margin: 0;
+}
+.envio-boletos h2 {
+  font-size: 1.15rem;
+}
+.envio-boletos h2,
+.envio-nota,
+.envio-busqueda,
+.envio-identidad {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.envio-boletos header p {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.envio-boletos header p,
+.envio-resumen,
+.envio-busqueda,
+.envio-nota {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.envio-boletos svg {
+  flex: none;
+}
+.envio-busqueda input {
+  flex: 1;
+  border-radius: 99px;
+  padding-inline: 14px;
+}
+.envio-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.envio-lista {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  max-height: 34rem;
+  overflow: auto;
+}
+.envio-opcion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "identidad estado" "numeros importe" "fecha fecha";
+  align-items: center;
+  gap: 6px 10px;
+  border-radius: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.envio-opcion[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.envio-identidad {
+  grid-area: identidad;
+}
+.envio-identidad small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.envio-iniciales {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--soft);
+  font-weight: 700;
+}
+.envio-estado {
+  grid-area: estado;
+  justify-self: end;
+  border-radius: 99px;
+  padding: 2px 7px;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.envio-estado[data-reservado="true"] {
+  color: var(--ink);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.envio-numeros {
+  grid-area: numeros;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.envio-numeros b {
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+}
+.envio-importe {
+  grid-area: importe;
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+}
+.envio-emision {
+  grid-area: fecha;
+  color: var(--muted);
+  font-weight: 400;
+}
+.envio-accion {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  text-align: center;
+  font-weight: 650;
+}
 @media print {
   body:has(.boleto) .acciones,
   body:has(.boleto) aside {
