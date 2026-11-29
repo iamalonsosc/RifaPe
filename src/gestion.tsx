@@ -341,6 +341,7 @@ export function PanelRifa({
   const [tab, set] = useState("Premios"),
     [premios, guardar] = useState<Premio[]>([]),
     [err, error] = useState("");
+  const ayudaReservas = useId();
   useEffect(() => {
     let vivo = true;
     filas<Premio>("vw_premios_rifa", ["id_rifa", r.id_rifa], "orden_sorteo")
@@ -462,6 +463,38 @@ export function PanelRifa({
                 <p>Al activarlo, participan las ventas vigentes con o sin abonos y las reservas vigentes. Al desactivarlo, solo participan las ventas pagadas al 100 %.</p>
               </Formulario>
             </section>
+            <section>
+              <h3>Reservas y pagos</h3>
+              <Formulario
+                accion="Guardar configuración de reservas"
+                guardar={async (f) => {
+                  await rpc("configurar_reservas_despues_sorteo", {
+                    p_rifa: r.id_rifa,
+                    p_mantener: f.has("mantener"),
+                  });
+                  recargar();
+                }}
+              >
+                <div className="acciones">
+                  <label className="interruptor">
+                    <input
+                      key={String(r.mantener_reservas_despues_sorteo)}
+                      type="checkbox"
+                      role="switch"
+                      name="mantener"
+                      aria-describedby={ayudaReservas}
+                      defaultChecked={!!r.mantener_reservas_despues_sorteo}
+                    />{" "}
+                    Mantener reservas después del sorteo
+                  </label>
+                  <Ayuda tema="Mantener reservas" />
+                </div>
+                <p id={ayudaReservas}>
+                  Permite registrar abonos, completar pagos y cancelar reservas
+                  pendientes incluso después de finalizar la rifa.
+                </p>
+              </Formulario>
+            </section>
             <VentasEnVivo r={r} recargar={recargar} />
             <EditarRifa key={r.id_rifa + JSON.stringify(metodoDe(r))} r={r} alGuardar={recargar} />
             <Accion
@@ -481,6 +514,8 @@ export function PanelRifa({
             {r.estado === "anulada"
               ? "La rifa fue anulada. Puedes gestionar las devoluciones desde Números y ventas."
               : "La configuración quedó fijada al iniciar el sorteo."}
+            {r.estado === "terminada" && r.mantener_reservas_despues_sorteo &&
+              " Puedes cobrar o cancelar las reservas pendientes desde Números y ventas."}
           </p>
         )
       ) : tab === "Premios" ? (

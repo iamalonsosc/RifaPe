@@ -1,5 +1,5 @@
 import { Clock, CheckCircle2, CircleDollarSign } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Campo, Formulario } from "./controles";
 import { campo, fecha, soles, type Fila } from "./datos";
 const medios: Record<string, string> = {
@@ -13,6 +13,7 @@ export type DatosResumen = {
   cobrado: number;
   cancelada: boolean;
   anulada?: boolean;
+  reserva?: boolean;
   identidad: string;
   cantidad: number;
   movimientos: Fila[];
@@ -22,6 +23,7 @@ export function ResumenPagos({
   cobrado,
   cancelada,
   anulada,
+  reserva,
   identidad,
   cantidad,
   movimientos,
@@ -44,7 +46,14 @@ export function ResumenPagos({
       <p>{identidad}</p>
       <div className="indicadores-pago">
         {[
-          [cantidad > 1 ? "Total de la venta" : "Precio del boleto", total],
+          [
+            reserva
+              ? "Total de la reserva"
+              : cantidad > 1
+                ? "Total de la venta"
+                : "Precio del boleto",
+            total,
+          ],
           ["Total abonado", cobrado],
           ["Saldo pendiente", cancelada ? 0 : total - cobrado],
         ].map(([k, v]) => (
@@ -84,7 +93,9 @@ export function ResumenPagos({
         {cancelada
           ? anulada
             ? "Venta anulada"
-            : "Venta cancelada"
+            : reserva
+              ? "Reserva cancelada"
+              : "Venta cancelada"
           : cobrado === total
             ? "Pagado completamente"
             : cobrado
@@ -144,10 +155,12 @@ export function FormularioAbono({
     importe: number,
     medio: string,
     referencia: string,
+    solicitud: string,
   ) => Promise<void>;
 }) {
   const [valor, poner] = useState("0.00"),
     [tocado, tocar] = useState(false);
+  const solicitud = useRef<{ datos: string; id: string } | null>(null);
   const importe = Number(valor),
     valido =
       /^[0-9]+(?:[.][0-9]{1,2})?$/.test(valor) &&
@@ -166,7 +179,13 @@ export function FormularioAbono({
       limpiar
       guardar={async (f) => {
         if (!valido) throw Error("Revisa el importe.");
-        await guardar(importe, campo(f, "medio"), campo(f, "ref"));
+        const medio = campo(f, "medio");
+        const ref = campo(f, "ref");
+        const datos = JSON.stringify([importe, medio, ref]);
+        if (solicitud.current?.datos !== datos)
+          solicitud.current = { datos, id: crypto.randomUUID() };
+        await guardar(importe, medio, ref, solicitud.current.id);
+        solicitud.current = null;
         limpiar();
       }}
     >

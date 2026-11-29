@@ -20,6 +20,7 @@ export interface Rifa {
   mostrar_fecha_publica: boolean;
   mostrar_premios_publicos: boolean;
   incluir_numeros_sin_pagar?: boolean;
+  mantener_reservas_despues_sorteo?: boolean;
   permitir_ventas_sorteo?: boolean;
   ventas_abiertas?: boolean;
   precio_en_vivo?: number;
