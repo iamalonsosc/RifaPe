@@ -132,7 +132,9 @@ Las pruebas de PostgreSQL necesitan poder iniciar un proceso temporal, escribir 
 
 ### Envío individual a WhatsApp
 
-En Boletos selecciona el boleto emitido y abre **Compartir por WhatsApp**. El sistema usa el teléfono del participante; puedes corregir el destino para ese envío. Para guardarlo permanentemente, edita la ficha del participante. Prepara la imagen, descarga el PNG y abre el chat con el mensaje preparado. Adjunta el archivo antes de enviar. El enlace público del boleto mantiene privado el teléfono del cliente.
+En **Boletos → Enviar boleto**, busca por nombre, teléfono o cualquiera de los números del comprobante. Las tarjetas muestran ventas pagadas y reservas vigentes con boleto emitido, incluso reservas sin abonos. Se ordenan del más reciente al más antiguo. La lista se actualiza cada diez segundos mientras la pestaña está visible y al volver a ella.
+
+Selecciona el boleto y abre **Compartir por WhatsApp**. El sistema usa el teléfono del participante. Puedes corregir el destino para ese envío o editar la ficha del participante para guardarlo permanentemente. Prepara la imagen, descarga el PNG y abre el chat con el mensaje preparado. Adjunta el archivo antes de enviar. El enlace público del boleto mantiene privado el teléfono del cliente.
 
 En Android, iOS y escritorio, la opción nativa aparece si el navegador admite compartir ese archivo y el texto por HTTPS. El dispositivo determina las aplicaciones disponibles y la aplicación receptora puede descartar parte del texto. El chat directo funciona en WhatsApp Web o en la aplicación asociada por el dispositivo. [Ayuda de WhatsApp](https://faq.whatsapp.com/5913398998672934) · [Web Share API](https://www.w3.org/TR/web-share/)
 

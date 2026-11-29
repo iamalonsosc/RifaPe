@@ -171,14 +171,18 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
         id_persona: n === 25 ? "otra" : "alonso",
       }));
     if (ruta.endsWith("/vw_boletos_rifa") || ruta.endsWith("/vw_comprobantes_operacion"))
-      data = (ruta.endsWith("/vw_comprobantes_operacion") ? [7, 25] : numeros).map(
+      data = (ruta.endsWith("/vw_comprobantes_operacion") ? [7, 25] : [...numeros, 11]).map(
         (n) => ({
+          id_boleto: String(n),
+          id_venta: n === 30 ? "antigua" : "parcial",
           id_detalle_venta: String(n),
           id_persona: n === 25 ? "otra" : "alonso",
+          fecha_emision: n === 25 ? "2026-12-01T13:00:00Z" : "2026-12-01T12:00:00Z",
           token_publico: "prueba-" + n,
           token_grupo: "prueba-" + n,
           numeros: n === 7 ? [7, 9, 11] : [n],
-          estados_numeros: [{numero:7,estado_numero:"pagada"},{numero:9,estado_numero:"reservado"},{numero:11,estado_numero:"pendiente"}],
+          estados_numeros: (n === 7 ? [7, 9, 11] : [n]).map((numero) => ({ numero, estado_numero: "pagada" })),
+          importes: n === 7 ? { total: 15, saldo: 0 } : null,
           estado_rifa: "activa",
           estado: n === 30 ? "anulado" : "emitido",
           datos_emision_historicos: {
@@ -563,7 +567,26 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect.poll(() => usuarioTikTok).toBe("iamalonsosc");
   await page.getByText("Lugar y transmisión", { exact: true }).click();
-  await page.getByLabel("Seleccionar boleto").selectOption("prueba-7");
+  const selectorBoleto = page.getByRole("list", { name: "Boletos disponibles para envío" });
+  const tarjetas = selectorBoleto.getByRole("button");
+  const buscarBoleto = page.getByLabel("Buscar boleto", { exact: true });
+  await expect(page.getByText("2 boletos disponibles para envío.")).toBeVisible();
+  await expect(tarjetas).toHaveCount(2);
+  await expect(tarjetas.first()).toContainText("025");
+  await expect(tarjetas.last().locator(".envio-numeros b")).toHaveText(["007", "009", "011"]);
+  await expect(tarjetas.last()).toContainText("15.00");
+  await buscarBoleto.fill("ALONSO SANCHEZ");
+  await expect(tarjetas).toHaveCount(2);
+  await buscarBoleto.fill("Nombre inexistente");
+  await expect(page.getByText("No se encontraron boletos para esta búsqueda.")).toBeVisible();
+  for (const consulta of ["+51 991-111-111", "007", "9", "011"]) {
+    await buscarBoleto.fill(consulta);
+    await expect(tarjetas).toHaveCount(1);
+    await expect(tarjetas.first().locator(".envio-numeros b")).toHaveText(["007", "009", "011"]);
+  }
+  await tarjetas.first().click();
+  await expect(tarjetas.first()).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Ver opciones de envío" }).click();
   await page.getByText("Compartir por WhatsApp", { exact: true }).click();
   await expect(page.getByLabel("Teléfono para este envío")).toHaveValue(
     "991111111",
@@ -590,9 +613,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect.poll(()=>page.evaluate(async ()=>(await navigator.clipboard.readText()).replaceAll("\r\n","\n"))).toBe(mensaje);
   for (const contenido of [
     "🎟️", "📅", "Gracias Alonso", "💳 *MÉTODO DE PAGO*", "Aplicativo: Yape", "Número: 960421169",
-    "007 · ¡Gracias por participar!",
-    "009 · ¡Gracias por reservar!",
-    "011 · Tu boleto ha sido registrado correctamente.",
+    "¡Gracias por participar! Tu boleto ha sido emitido correctamente",
     "007 · 009",
 
     "Alonso",
@@ -700,6 +721,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     .screenshot({ path: test.info().outputPath("mezcla.png") });
   await expect(pantalla.locator(".salida-oficial")).toHaveText("007");
   await expect(observadora.locator(".transmision .bola")).toContainText("007 · Alonso");
+  await observadora.getByRole("button", { name: "Boletos", exact: true }).click();
+  await expect(observadora.getByRole("list", { name: "Boletos disponibles para envío" }).getByRole("button")).toHaveCount(2);
   await observadora.close();
   await page.reload();
   await page
