@@ -254,6 +254,7 @@ for (const inmediata of [true, false]) {
       await expect(page.locator("html")).toHaveAttribute("data-tema", "oscuro");
     }
     await abrir(page, "Configuración");
+    await page.getByRole("button", { name: /^Reglas del sorteo/ }).click();
     const modo = page.getByLabel(etiqueta, { exact: true });
     await expect(modo).toHaveValue("siguiente_premio");
     await page
@@ -267,11 +268,16 @@ for (const inmediata of [true, false]) {
     await page.keyboard.press("Escape");
     if (inmediata) {
       await modo.selectOption("inmediata");
-      await page.getByRole("button", { name: "Guardar incorporación" }).click();
+      await page.getByRole("button", { name: "Guardar cambios" }).click();
+      await page
+        .getByRole("dialog", { name: "Guardado con éxito" })
+        .getByRole("button", { name: "Aceptar" })
+        .click();
       await expect.poll(() => modalidad).toBe("inmediata");
     }
     await page.reload();
     await abrir(page, "Configuración");
+    await page.getByRole("button", { name: /^Reglas del sorteo/ }).click();
     await expect(modo).toHaveValue(
       inmediata ? "inmediata" : "siguiente_premio",
     );
@@ -396,8 +402,9 @@ for (const inmediata of [true, false]) {
     await nueva
       .getByRole("button", { name: "Configuración", exact: true })
       .click();
+    await nueva.getByRole("button", { name: /^Reglas del sorteo/ }).click();
     await expect(
-      nueva.getByRole("button", { name: "Guardar incorporación" }),
+      nueva.getByRole("button", { name: "Guardar cambios" }),
     ).toHaveCount(0);
     if (!inmediata) {
       await operaciones.reload();

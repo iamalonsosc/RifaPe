@@ -134,16 +134,22 @@ for (const { ancho, tema } of [
     await expect(page.locator("html")).toHaveAttribute("data-tema", tema);
     await page.getByRole("button", { name: /Rifa con reservas/ }).click();
     await page.getByRole("button", { name: "Configuración", exact: true }).click();
+    await page.getByRole("button", { name: /^Reglas del sorteo/ }).click();
     const interruptor = page.getByRole("switch", { name: opcion });
     await expect(interruptor).not.toBeChecked();
     await page.getByRole("button", { name: "Ayuda sobre Mantener reservas" }).click();
     await expect(page.getByRole("tooltip")).toContainText("fecha de vencimiento");
     await interruptor.check();
-    await page.getByRole("button", { name: "Guardar configuración de reservas" }).click();
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await page
+      .getByRole("dialog", { name: "Guardado con éxito" })
+      .getByRole("button", { name: "Aceptar" })
+      .click();
     await expect.poll(() => mantener).toBe(true);
     await page.reload();
     await page.getByRole("button", { name: /Rifa con reservas/ }).click();
     await page.getByRole("button", { name: "Configuración", exact: true }).click();
+    await page.getByRole("button", { name: /^Reglas del sorteo/ }).click();
     await expect(interruptor).toBeChecked();
     await expect(page.getByRole("switch", { name: "Incluir Números sin pagar" })).not.toBeChecked();
     await page.locator("section").filter({ has: page.getByRole("heading", { name: "Reservas y pagos" }) })

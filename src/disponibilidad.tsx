@@ -1,6 +1,16 @@
 import { TarjetaPago, metodoDe, mensajeMetodo } from "./metodo-pago";
 import { useEffect, useRef, useState } from "react";
-import { Globe, Ticket as Icono, Gift, Info } from "lucide-react";
+import {
+  ClipboardCopy,
+  Copy,
+  ExternalLink,
+  Globe,
+  Ticket as Icono,
+  Gift,
+  Info,
+  MessageCircle,
+  RefreshCw,
+} from "lucide-react";
 import { db, rpc, soles, fecha, numero, type Rifa, type Ticket } from "./datos";
 import { CatalogoPremios } from "./catalogo-premios";
 import { copiarTexto, copiarMensaje, enlaceWhatsApp } from "./whatsapp";
@@ -42,8 +52,9 @@ export function ConfiguracionPublica({
       (r.mostrar_premios_publicos ? " y los premios" : "") +
       " en el siguiente enlace:",
     url,
-    !["terminada","anulada"].includes(r.estado) && mensajeMetodo(metodoDe(r)),
-    !["terminada","anulada"].includes(r.estado) && "Para adquirir tus números, comunícate directamente con nosotros.",
+    !["terminada", "anulada"].includes(r.estado) && mensajeMetodo(metodoDe(r)),
+    !["terminada", "anulada"].includes(r.estado) &&
+      "Para adquirir tus números, comunícate directamente con nosotros.",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -70,7 +81,7 @@ export function ConfiguracionPublica({
     <section className="config-publica">
       <div className="fila">
         <h2>
-          <Globe size={20} /> Disponibilidad pública
+          <Globe size={20} aria-hidden="true" /> Disponibilidad pública
         </h2>
         <strong className={r.disponibilidad_habilitada ? "activo-publico" : ""}>
           {r.disponibilidad_habilitada ? "Habilitado" : "Deshabilitado"}
@@ -86,74 +97,93 @@ export function ConfiguracionPublica({
           />{" "}
           Habilitar enlace público
         </label>
-        <h3>Información visible</h3>
-        {opciones.map(([campo, parametro, titulo]) => (
-          <label className="interruptor" key={campo}>
-            <input
-              type="checkbox"
-              checked={!!r[campo]}
-              onChange={(e) => void cambiar(parametro, e.target.checked)}
-            />{" "}
-            {titulo}
-          </label>
-        ))}
-        {r.mostrar_premios_publicos && (
-          <p>
-            <Gift size={16} /> {cantidad}{" "}
-            {cantidad === 1 ? "premio visible" : "premios visibles"}
-          </p>
-        )}
         {r.disponibilidad_habilitada && (
-          <div className="acciones-publicas">
-            <h3>Enlace público de la rifa</h3>
-            <p>{url}</p>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await copiarTexto(url);
-                  avisar("Enlace copiado.");
-                } catch {
-                  avisar("Copia el enlace que aparece arriba.");
-                }
-              }}
-            >
-              Copiar enlace
-            </button>
-            <a
-              className="boton-evento"
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Vista previa
-            </a>
-            <a
-              className="boton-evento"
-              href={enlaceWhatsApp(mensaje)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Compartir por WhatsApp
-            </a>
-            <button onClick={() => void copiarMensaje(mensaje, avisar)}>
-              Copiar mensaje
-            </button>
-          </div>
+          <>
+            <div className="configuracion-difusion-grupo">
+              <h3>Enlace público de la rifa</h3>
+              <p className="configuracion-url">{url}</p>
+              <div className="configuracion-enlaces">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await copiarTexto(url);
+                      avisar("Enlace copiado.");
+                    } catch {
+                      avisar("Copia el enlace que aparece arriba.");
+                    }
+                  }}
+                >
+                  <Copy size={16} aria-hidden="true" /> Copiar enlace
+                </button>
+                <a
+                  className="boton-evento"
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink size={16} aria-hidden="true" /> Vista previa
+                </a>
+              </div>
+            </div>
+            <div className="configuracion-difusion-grupo">
+              <h3>Mensaje para compartir</h3>
+              <div className="configuracion-enlaces">
+                <a
+                  className="boton-evento"
+                  href={enlaceWhatsApp(mensaje)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle size={16} aria-hidden="true" /> Compartir por
+                  WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void copiarMensaje(mensaje, avisar)}
+                >
+                  <ClipboardCopy size={16} aria-hidden="true" /> Copiar mensaje
+                </button>
+              </div>
+            </div>
+          </>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            if (
-              confirm(
-                "¿Estás seguro de generar un nuevo enlace? Las personas que tengan el enlace anterior ya no podrán consultar la disponibilidad",
+        <div className="configuracion-informacion-visible">
+          <h3>Información visible</h3>
+          <div className="configuracion-visibilidad">
+            {opciones.map(([campo, parametro, titulo]) => (
+              <label className="interruptor" key={campo}>
+                <input
+                  type="checkbox"
+                  checked={!!r[campo]}
+                  onChange={(e) => void cambiar(parametro, e.target.checked)}
+                />{" "}
+                {titulo}
+              </label>
+            ))}
+          </div>
+          {r.mostrar_premios_publicos && (
+            <p>
+              <Gift size={16} /> {cantidad}{" "}
+              {cantidad === 1 ? "premio visible" : "premios visibles"}
+            </p>
+          )}
+        </div>
+        <div className="configuracion-regenerar">
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                confirm(
+                  "¿Estás seguro de generar un nuevo enlace? Las personas que tengan el enlace anterior ya no podrán consultar la disponibilidad",
+                )
               )
-            )
-              void cambiar("p_regenerar", true);
-          }}
-        >
-          Regenerar enlace
-        </button>
+                void cambiar("p_regenerar", true);
+            }}
+          >
+            <RefreshCw size={16} aria-hidden="true" /> Regenerar enlace
+          </button>
+        </div>
       </fieldset>
       <span role="status">{aviso}</span>
     </section>
