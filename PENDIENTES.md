@@ -1,9 +1,12 @@
 # Pendientes y límites de verificación
 
-Corte de revisión: 25 de noviembre de 2026. Este registro distingue tareas abiertas, límites históricos y propuestas que requieren una decisión del propietario.
+Corte de revisión: 30 de noviembre de 2026. Este registro distingue tareas abiertas, límites históricos y propuestas que requieren una decisión del propietario.
 
 | Estado | Módulo | Siguiente comprobación o criterio de cierre |
 |---|---|---|
+| Pendiente de validación en destino | Reportes y devoluciones (Mejora 05) | Aplicar las migraciones 24 y 25 en el Supabase de pruebas y repetir el recorrido del [README.md](README.md#validar-reportes-rentabilidad-y-devoluciones). Conciliar el XLSX con el balance del entorno y comprobar el rendimiento con el volumen real de movimientos. |
+| Pendiente de validación en destino | Rendimiento comercial (Mejora 05.1) | Aplicar la migración 26 después de la 25 en Supabase de pruebas y seguir el [recorrido comercial](README.md#validar-rendimiento-y-proyección-comercial). Contrastar el alcance histórico con las operaciones del entorno y revisar los tres bloques comerciales del XLSX. |
+| Límite de historial | Rentabilidad y devoluciones | Algunas reservas y bajas heredadas carecen de fechas o cotizaciones verificables. Los compromisos anteriores conservan su confirmación individual por pago, y los acuerdos explícitos nuevos permiten varios desembolsos. La aplicación conserva los movimientos realizados para auditoría. |
 | Pendiente de validación por la administradora | Configuración por categorías (Mejora 07) | Revisar los cinco paneles en una rifa del Supabase de pruebas y comprobar el guardado conjunto de reglas, la imagen en Storage, el enlace público y WhatsApp. |
 | Pendiente de validación por la administradora | Precios y ofertas (Mejora 06) | Aplicar la migración 23 en un Supabase de pruebas y validar el enlace público en ambos temas, la transición al sorteo y el cierre de admisión del último premio con el recorrido del [README.md](README.md#validar-precios-y-ofertas-en-disponibilidad-pública). |
 | Pendiente de validación por la administradora | Selector de envío de boletos (Mejora 04) | Confirmar las tarjetas en una rifa de pruebas y comprobar en WhatsApp el mensaje y la imagen de una reserva emitida sin abonos y de un boleto emitido tras finalizar el sorteo. |

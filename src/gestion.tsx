@@ -28,6 +28,7 @@ import {
 import { Operaciones } from "./operaciones";
 import { Boletos } from "./boletos";
 import { Sorteo } from "./sorteo";
+import type { CostoPremio } from "./finanzas";
 function VentasEnVivo({ r, children }: { r: Rifa; children: ReactNode }) {
   const [permitir, cambiar] = useState(!!r.permitir_ventas_sorteo);
   const [importe, precio] = useState(
@@ -473,18 +474,20 @@ export function EditarRifa({
   return categoria ? formulario : <section>{formulario}</section>;
 }
 
-function EditorPremio({
+export function EditorPremio({
   r,
   p,
   siguiente,
   premios,
   recargar,
+  costo,
 }: {
   r: Rifa;
   p?: Premio;
   siguiente: number;
   premios: Premio[];
   recargar: () => void;
+  costo?: { costo: number | null; fecha_adquisicion: string | null };
 }) {
   const sorpresaId = useId();
   const [destacar, cambiar] = useState(p?.prioridad != null);
@@ -500,11 +503,34 @@ function EditorPremio({
       ...premios.flatMap((x) => (x.prioridad ? [x.prioridad] : [])),
     ]),
   ).sort((a, b) => a - b);
+  const soloCosto = r.estado !== "activa";
+  const camposCosto = <>
+    <Campo titulo="Costo del premio (S/)">
+      <input type="number" min="0" max="9999999999.99" step="0.01" name="costo" defaultValue={costo?.costo ?? ""} />
+    </Campo>
+    <Campo titulo="Fecha de adquisición">
+      <input type="date" name="fecha_adquisicion" defaultValue={costo?.fecha_adquisicion ?? ""} />
+    </Campo>
+  </>;
+  if (soloCosto) return (
+    <Formulario guardar={async (f) => {
+      await rpc("guardar_costo_premio", {
+        p_rifa: r.id_rifa, p_premio: p?.id_premio_rifa,
+        p_costo: campo(f, "costo") === "" ? null : Number(campo(f, "costo")), p_fecha: campo(f, "fecha_adquisicion") || null,
+      });
+      recargar();
+    }}>
+      {camposCosto}
+    </Formulario>
+  );
   return (
     <Formulario
       limpiar={!p}
       guardar={async (f) => {
-        await rpc("guardar_premio_con_prioridad", {
+        const p_costo = campo(f, "costo") === "" ? null : Number(campo(f, "costo"));
+        const p_fecha = campo(f, "fecha_adquisicion") || null;
+        const conCosto = p_costo !== null || p_fecha !== null || costo?.costo != null || costo?.fecha_adquisicion != null;
+        await rpc(conCosto ? "guardar_premio_con_costo" : "guardar_premio_con_prioridad", {
           p_rifa: r.id_rifa,
           p_premio: p?.id_premio_rifa ?? null,
           p_nombre: campo(f, "nombre"),
@@ -514,6 +540,7 @@ function EditorPremio({
           p_extraccion: Number(f.get("extraccion")),
           p_sorpresa: f.has("sorpresa"),
           p_prioridad: destacar ? Number(f.get("prioridad")) : null,
+          ...(conCosto && { p_costo, p_fecha }),
         });
         recargar();
       }}
@@ -521,6 +548,7 @@ function EditorPremio({
       <Campo titulo="Nombre del premio">
         <input name="nombre" required defaultValue={p?.nombre} />
       </Campo>
+      {camposCosto}
       <Campo titulo="Descripción">
         <input name="desc" defaultValue={p?.descripcion || ""} />
       </Campo>
@@ -784,13 +812,17 @@ export function PanelRifa({
 }) {
   const [tab, set] = useState("Premios"),
     [premios, guardar] = useState<Premio[]>([]),
+    [costos, guardarCostos] = useState<CostoPremio[]>([]),
     [err, error] = useState("");
   useEffect(() => {
     let vivo = true;
-    filas<Premio>("vw_premios_rifa", ["id_rifa", r.id_rifa], "orden_sorteo")
-      .then((p) => {
+    Promise.all([
+      filas<Premio>("vw_premios_rifa", ["id_rifa", r.id_rifa], "orden_sorteo"),
+      filas<CostoPremio>("vw_costos_premio", ["id_rifa", r.id_rifa], "id_premio_rifa"),
+    ]).then(([p, costos]) => {
         if (vivo) {
           guardar(p);
+          guardarCostos(costos);
           error("");
         }
       })
@@ -877,47 +909,53 @@ export function PanelRifa({
       ) : tab === "Premios" ? (
         <>
           <h2>Premios en orden de sorteo</h2>
-          {premios.map((p) => (
-            <details key={p.id_premio_rifa}>
-              <summary>
-                {p.orden_sorteo}. {p.nombre} · número ganador en la selección{" "}
-                {p.numero_extraccion_ganadora}
-                {p.es_sorpresa ? " · Sorpresa" : ""}
-              </summary>
-              {(p.es_sorpresa || p.imagen_url) && (
-                <img
-                  className="foto"
-                  src={p.es_sorpresa ? "/regalo-sorpresa.svg" : p.imagen_url!}
-                  alt={p.es_sorpresa ? "Premio sorpresa" : p.nombre}
+          {premios.map((p) => {
+            const costo = costos.find((c) => c.id_premio_rifa === p.id_premio_rifa);
+            return (
+              <details key={p.id_premio_rifa}>
+                <summary>
+                  {p.orden_sorteo}. {p.nombre} · número ganador en la selección{" "}
+                  {p.numero_extraccion_ganadora}
+                  {p.es_sorpresa ? " · Sorpresa" : ""}
+                </summary>
+                {(p.es_sorpresa || p.imagen_url) && (
+                  <img
+                    className="foto"
+                    src={p.es_sorpresa ? "/regalo-sorpresa.svg" : p.imagen_url!}
+                    alt={p.es_sorpresa ? "Premio sorpresa" : p.nombre}
+                  />
+                )}
+                <p>{p.descripcion}</p>
+                <EditorPremio
+                  key={JSON.stringify([p, costo])}
+                  premios={premios}
+                  r={r}
+                  p={p}
+                  costo={costo}
+                  siguiente={1}
+                  recargar={recargar}
                 />
-              )}
-              <p>{p.descripcion}</p>
-              {r.estado === "activa" && (
-                <>
-                  <EditorPremio
-                    key={JSON.stringify(p)}
-                    premios={premios}
-                    r={r}
-                    p={p}
-                    siguiente={1}
-                    recargar={recargar}
-                  />
-                  <Accion
-                    texto="Eliminar premio"
-                    ejecutar={async () => {
-                      if (confirm("¿Eliminar este premio?")) {
-                        await rpc("eliminar_premio", {
-                          p_rifa: r.id_rifa,
-                          p_premio: p.id_premio_rifa,
-                        });
-                        recargar();
-                      }
-                    }}
-                  />
-                </>
-              )}
-            </details>
-          ))}
+                {r.estado === "activa" && (
+                  <>
+                    {costo && <p>El historial de costos de este premio debe conservarse.</p>}
+                    <Accion
+                      texto="Eliminar premio"
+                      deshabilitado={!!costo}
+                      ejecutar={async () => {
+                        if (confirm("¿Eliminar este premio?")) {
+                          await rpc("eliminar_premio", {
+                            p_rifa: r.id_rifa,
+                            p_premio: p.id_premio_rifa,
+                          });
+                          recargar();
+                        }
+                      }}
+                    />
+                  </>
+                )}
+              </details>
+            );
+          })}
           {r.estado === "activa" && (
             <section>
               <details>

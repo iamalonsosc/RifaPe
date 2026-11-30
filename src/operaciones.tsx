@@ -8,6 +8,8 @@ import { ResumenPagos, FormularioAbono } from "./pagos";
 import { Ayuda } from "./ayuda";
 import { useEffect, useState } from "react";
 import { Campo, Formulario, Accion } from "./controles";
+import { ConsultarDevolucion, DecisionDevolucion, Ventana } from "./controles-financieros";
+import { centimos, type CuentaDevolucion } from "./finanzas";
 import {
   campo,
   filas,
@@ -52,6 +54,8 @@ export function Operaciones({
     [dev, devoluciones] = useState<Fila[]>([]),
     [pagos, cobros] = useState<Fila[]>([]);
   const [ajustes, ponerAjustes] = useState<Fila[]>([]);
+  const [detalleDevolucion, abrirDevolucion] = useState("");
+  const [decision, decidir] = useState<{ cuenta: CuentaDevolucion; titulo: string; detalle: string; motivo?: string; detalles?: string[] }>();
   const [boletos, emisiones] = useState<Fila[]>([]),
     [lineas, cargarLineas] = useState<Fila[]>([]);
   const [comprador, seleccionar] = useState<Persona | null>(null);
@@ -672,6 +676,24 @@ export function Operaciones({
         const reservaConservada =
           gestionarReservasConservadas && !!v.id_reserva_origen;
         const cobrarReserva = reservaConservada && v.estado === "pendiente";
+        const anteriorPendiente = devVenta.filter((d) => d.estado === "pendiente")
+          .reduce((total, d) => total + centimos(Number(d.importe)), 0);
+        const anteriorDevuelto = devVenta.filter((d) => d.estado === "realizada")
+          .reduce((total, d) => total + centimos(Number(d.importe)), 0);
+        const disponible = centimos(bruto) - anteriorDevuelto - anteriorPendiente;
+        const abrirDecision = (motivo?: string, detalles?: string[]) => decidir({
+          titulo: cobrarReserva ? "Cancelar reserva" : "Anular venta",
+          detalle: [
+            nombreDe(v.id_persona), numerosVenta.join(", "),
+            "Importe original " + soles(Number(lineas.find((l) => l.id_venta === v.id_venta)?.total_original ?? v.total)),
+            "Recibido " + soles(bruto), "Devuelto " + soles(anteriorDevuelto / 100),
+            "Devolución pendiente " + soles(anteriorPendiente / 100), "Saldo de cobranza " + soles(saldo ?? 0),
+          ].join(" · "),
+          cuenta: { id: String(v.id_venta), bruto: centimos(bruto), devuelto: anteriorDevuelto, pendiente: anteriorPendiente,
+            disponible, comprometido: anteriorDevuelto + anteriorPendiente, anteriorPendiente, anteriorDevuelto, historial: [], desembolsos: [] },
+          motivo,
+          detalles,
+        });
         return (
           <details
             key={String(v.id_venta)}
@@ -785,10 +807,13 @@ export function Operaciones({
                     l.estado_detalle !== "cancelado",
                 )}
                 recargar={recargar}
+                confirmarBaja={disponible > 0 ? abrirDecision : undefined}
               />
             )}
             {((r.estado === "activa" && v.estado !== "cancelada") || cobrarReserva) && (
-              <Formulario
+              (disponible > 0 ? <button type="button" onClick={() => abrirDecision()}>
+                {cobrarReserva ? "Cancelar reserva" : "Anular venta"}
+              </button> : <Formulario
                 accion={cobrarReserva ? "Cancelar reserva" : "Cancelar venta"}
                 ayuda="Cancelar"
                 guardar={async (f) => {
@@ -803,8 +828,11 @@ export function Operaciones({
                 <Campo titulo="Motivo de cancelación">
                   <input name="motivo" required />
                 </Campo>
-              </Formulario>
+              </Formulario>)
             )}
+            {v.estado === "cancelada" && bruto > 0 && <button type="button" onClick={() => abrirDevolucion(String(v.id_venta))}>
+              Gestionar devoluciones
+            </button>}
             {dev
               .filter((d) =>
                 pagos.some(
@@ -831,6 +859,16 @@ export function Operaciones({
           </details>
         );
       })}
+      {decision && <Ventana titulo={decision.titulo} cerrar={() => decidir(undefined)}>
+        <p>{decision.detalle}</p>
+        <p>Al confirmar se liberarán los números y se anularán sus boletos.</p>
+        <DecisionDevolucion cuenta={decision.cuenta} cancelar motivoInicial={decision.motivo}
+          detalles={decision.detalles}
+          alGuardar={() => { decidir(undefined); recargar(); }} />
+      </Ventana>}
+      {detalleDevolucion && <Ventana titulo="Devoluciones de la operación" cerrar={() => abrirDevolucion("")}>
+        <ConsultarDevolucion id={detalleDevolucion} rifa={r.id_rifa} version={version} recargar={recargar} />
+      </Ventana>}
     </>
   );
 }

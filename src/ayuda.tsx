@@ -26,6 +26,14 @@ const explicaciones = {
     "Al liberar la reserva o cancelar la venta se anulan sus boletos y se liberan sus números. Los pagos anteriores conservan su historial.",
   "Sacar número":
     "El servidor elige entre los números habilitados para este premio y guarda la selección antes de mostrarla.",
+  "Recaudación teórica a precio normal":
+    "Importe de referencia si todos los números se vendieran individualmente al precio normal, sin ofertas ni descuentos.",
+  "Precio promedio de venta":
+    "Importe final acordado de las ventas vigentes dividido entre sus números vendidos.",
+  "Ganancia potencial comercial":
+    "Suma los ingresos netos, la cobranza vigente y las ventas simuladas. Resta la inversión registrada y las devoluciones pendientes.",
+  "Detalle por número":
+    "Los importes y modalidades de paquetes pueden distribuirse para el reporte. Cada pago o abono sigue vinculado a su operación.",
 };
 export type TemaAyuda = keyof typeof explicaciones;
 export function Ayuda({ tema }: { tema: keyof typeof explicaciones }) {

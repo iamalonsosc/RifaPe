@@ -4,6 +4,8 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 30 de noviembre de 2026 · Mejora 05 local | Reportes con cortes en Perú y seis hojas XLSX seleccionables. Costos privados de premios, gastos con historial, acuerdos de devolución explícitos y desembolsos parciales. Migraciones 24 y 25. |
+| 30 de noviembre de 2026 · Mejora 05.1 local | Rendimiento por modalidad, cotizaciones históricas, detalle por número y proyección con punto de equilibrio en Reportes. Se amplían tres hojas XLSX. Migración 26. |
 | 29 de noviembre de 2026 · ajuste visual de la Mejora 07 | Acciones agrupadas por enlace y mensaje en difusión, con regeneración aparte. Selección de Yape, Plin y Otros en tarjetas horizontales. |
 | 29 de noviembre de 2026 · ajuste de la Mejora 07 | Un botón en Reglas del sorteo, confirmación modal de guardado y tarjetas de selección de pago más compactas. |
 | 29 de noviembre de 2026 · Mejora 07 local | Configuración por categorías con navegación adaptable, conservación de borradores y guardados originales. |
@@ -25,6 +27,8 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 | `56e9dc9`, migraciones 1–10 | Base de rifas, participantes, reservas, ventas, abonos, resumen financiero, sorteos, boletos públicos, imágenes y edición de plantillas. |
 
 ## Evidencia de verificación
+
+Para la Mejora 05 pasaron 40 pruebas de Node con PostgreSQL 17 temporal y dos conexiones, y 14 recorridos de Edge con Supabase simulado. Se comprobaron permisos, fechas de corte, costos después del sorteo, historia de gastos, devolución concurrente y una rifa con 1006 pagos. Microsoft Excel 16 abrió las seis hojas de la descarga de prueba y conservó los importes numéricos, los ceros iniciales y los textos que comienzan por `=`. También pasaron ESLint y la compilación. La integración con el proyecto de pruebas queda pendiente.
 
 Para la Mejora 07 pasaron 36 pruebas con PostgreSQL temporal y 12 recorridos de Edge con Supabase simulado. Se probaron los borradores, la validación entre categorías, los guardados, la difusión, los estados de la rifa y la distribución de los cinco paneles entre 320 y 1280 px. También pasaron ESLint y la compilación.
 

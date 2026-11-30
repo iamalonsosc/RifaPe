@@ -142,10 +142,12 @@ export function CancelarNumeros({
   lineas,
   venta,
   recargar,
+  confirmarBaja,
 }: {
   lineas: Fila[];
   venta: string;
   recargar: () => void;
+  confirmarBaja?: (motivo: string, detalles: string[]) => void;
 }) {
   const [ids, elegir] = useState<string[]>([]);
   if (lineas.length < 2) return null;
@@ -163,6 +165,10 @@ export function CancelarNumeros({
             saldo: number;
             devolver: number;
           }>("ajustar_numeros_venta", args);
+          if (c.total === 0 && confirmarBaja) {
+            confirmarBaja(String(f.get("motivo")), ids);
+            return;
+          }
           if (
             !confirm(
               "Nuevo total " +

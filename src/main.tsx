@@ -1,11 +1,12 @@
 import { Disponibilidad } from './disponibilidad';
 import { createRoot } from "react-dom/client";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Ticket as Icono,
   LayoutDashboard,
   Users,
   Layers,
+  ChartColumn,
   Moon,
   Sun,
   LogOut,
@@ -15,6 +16,8 @@ import { Formulario, Campo } from "./controles";
 import { EditarRifa, PanelRifa, Participantes } from "./gestion";
 import { Publico } from "./boletos";
 import "./estilo.css";
+
+const Reportes = lazy(() => import("./reportes"));
 
 function Inicio() {
   const [sesion, setSesion] = useState<string | null | undefined>(undefined),
@@ -176,6 +179,7 @@ function Inicio() {
             [LayoutDashboard, "Resumen"],
             [Layers, "Rifas"],
             [Users, "Participantes"],
+            [ChartColumn, "Reportes"],
           ].map(([I, s]) => {
             const Comp = I as typeof Layers;
             return (
@@ -220,6 +224,10 @@ function Inicio() {
           </>
         ) : seccion === "Participantes" ? (
           <Participantes version={version} recargar={recargar} />
+        ) : seccion === "Reportes" ? (
+          <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
+            <Reportes rifas={ordenadas} version={version} recargar={recargar} />
+          </Suspense>
         ) : nuevo ? (
           <>
             <button onClick={() => crear(false)}>← Volver</button>
