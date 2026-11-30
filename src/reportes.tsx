@@ -1,0 +1,1734 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Download, TriangleAlert } from "lucide-react";
+import { Ayuda, type TemaAyuda } from "./ayuda";
+import { Campo, Formulario } from "./controles";
+import { DetalleDevolucion, Ventana } from "./controles-financieros";
+import {
+  campo,
+  fecha,
+  filas,
+  localPeru,
+  numero,
+  rpc,
+  soles,
+  type Premio,
+  type Rifa,
+} from "./datos";
+import { EditorPremio } from "./gestion";
+import {
+  calcularComercial,
+  descripcionOferta,
+  escenarios,
+  modalidadesComerciales,
+  simular,
+  type Asignacion,
+  type Comercial,
+} from "./comercial";
+import {
+  avisosComerciales,
+  detalleOperacion,
+  indicadoresComerciales,
+  seccionesPeriodo,
+  tablaComercialRifas,
+  tablaEscenarios,
+  tablaModalidades,
+  tablaNumerosComerciales,
+  tablaOfertas,
+  tablaOperacionesComerciales,
+  tablaParticipantesComerciales,
+} from "./tablas-comerciales";
+import {
+  calcularReporte,
+  estadosRifa,
+  type EstadoRifa,
+  type FuentesReportes,
+  type ReporteFinanciero,
+} from "./finanzas";
+import {
+  bajas,
+  estadoDevolucion,
+  ganadores,
+  hojasReporte,
+  indicadores,
+  modalidadDevolucion,
+  movimientosPeriodo,
+  pagos,
+  resumenPorRifa,
+  tablaCostos,
+  tablaGastos,
+  moneda,
+  porcentaje,
+  textoCelda,
+  type HojaReporte,
+  type Tabla,
+} from "./tablas-reportes";
+
+const pestanas = [
+  "Resumen",
+  "Participantes",
+  "Ventas y reservas",
+  "Pagos y abonos",
+  "Ganadores",
+  "Rentabilidad",
+] as const;
+const categorias = [
+  "Transporte",
+  "Publicidad",
+  "Impresiones",
+  "Embalaje",
+  "Comisiones",
+  "Otros",
+];
+const porPagina = 20;
+type GastoReporte = ReporteFinanciero["gastos"][number];
+
+function TablaReporte({
+  tabla,
+  etiqueta,
+  acciones,
+}: {
+  tabla: Tabla;
+  etiqueta: string;
+  acciones?: ReactNode[];
+}) {
+  const [pagina, ir] = useState(0);
+  const maxima = Math.max(0, Math.ceil(tabla.filas.length / porPagina) - 1);
+  const actual = Math.min(pagina, maxima);
+  const desde = actual * porPagina;
+  if (!tabla.filas.length)
+    return (
+      <p className="reporte-vacio">
+        No hay resultados para los filtros aplicados.
+      </p>
+    );
+  return (
+    <>
+      <div
+        className="reporte-tabla"
+        role="region"
+        aria-label={etiqueta}
+        tabIndex={0}
+      >
+        <table aria-label={etiqueta}>
+          <thead>
+            <tr>
+              {tabla.columnas.map((c) => (
+                <th key={c} scope="col">
+                  {c}
+                </th>
+              ))}
+              {acciones && <th scope="col">Acciones</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {tabla.filas.slice(desde, desde + porPagina).map((fila, i) => (
+              <tr key={desde + i}>
+                {fila.map((c, j) => (
+                  <td
+                    key={j}
+                    className={
+                      typeof c === "object" &&
+                      c?.tipo === "moneda" &&
+                      Number(c.valor) < 0
+                        ? "fin-perdida"
+                        : undefined
+                    }
+                  >
+                    {textoCelda(c)}
+                  </td>
+                ))}
+                {acciones && <td>{acciones[desde + i]}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {maxima > 0 && (
+        <div className="reporte-paginacion">
+          <button
+            type="button"
+            onClick={() => ir(actual - 1)}
+            disabled={actual === 0}
+          >
+            Anterior
+          </button>
+          <span>
+            {desde + 1}–{Math.min(desde + porPagina, tabla.filas.length)} de{" "}
+            {tabla.filas.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => ir(actual + 1)}
+            disabled={actual === maxima}
+          >
+            Siguiente
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ListaImportes({
+  filas,
+  ayudas = [],
+}: {
+  filas: ReturnType<typeof indicadores>;
+  ayudas?: TemaAyuda[];
+}) {
+  return (
+    <dl className="reporte-importes">
+      {filas.map(([nombre, importe]) => {
+        const tema = ayudas.find((t) => t === nombre);
+        return (
+          <div key={nombre}>
+            <dt>
+              {nombre} {tema && <Ayuda tema={tema} />}
+            </dt>
+            <dd
+              className={
+                typeof importe === "object" &&
+                importe?.tipo === "moneda" &&
+                Number(importe.valor) < 0
+                  ? "fin-perdida"
+                  : undefined
+              }
+            >
+              {textoCelda(importe)}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+function BarraImporte({
+  nombre,
+  valor,
+  max,
+}: {
+  nombre: string;
+  valor: number;
+  max: number;
+}) {
+  return (
+    <div className="barra-reporte">
+      <span>{nombre}</span>
+      <progress
+        className={valor < 0 ? "fin-perdida" : undefined}
+        value={Math.abs(valor)}
+        max={max}
+        aria-label={nombre}
+      />
+      <strong>{soles(valor / 100)}</strong>
+    </div>
+  );
+}
+
+function RendimientoComercial({
+  comercial,
+  conFechas,
+}: {
+  comercial: Comercial;
+  conFechas: boolean;
+}) {
+  const cerrada = comercial.rifas.length === 1 && comercial.rifas[0].cerrada;
+  const max = Math.max(
+    1,
+    ...comercial.actual.modalidades.map((m) => m.importe ?? 0),
+  );
+  return (
+    <section className="reporte-panel reporte-comercial">
+      <h2>Rendimiento comercial</h2>
+      <p>
+        Consulta cómo se vendieron los números de tu rifa y el impacto de los
+        precios y promociones aplicados.
+      </p>
+      {cerrada && <h3>Resultado comercial de la rifa</h3>}
+      <p>
+        Estado acumulado actual.{" "}
+        {conFechas && "Las altas del período se muestran debajo."}
+      </p>
+      <details>
+        <summary>Cómo se obtiene la referencia</summary>
+        <p>
+          Al cierre se usa el precio registrado en la auditoría, si está
+          disponible.
+        </p>
+        <p>
+          El valor teórico de los números libres mide su valor de referencia. La
+          diferencia con el importe vendido también puede incluir reservas,
+          variaciones históricas de precio o datos incompletos.
+        </p>
+      </details>
+      <ListaImportes
+        filas={indicadoresComerciales(comercial)}
+        ayudas={[
+          "Recaudación teórica a precio normal",
+          "Precio promedio de venta",
+        ]}
+      />
+      {avisosComerciales(comercial).map((aviso) => (
+        <p key={aviso}>{aviso}</p>
+      ))}
+      <h3>Importe acordado por modalidad</h3>
+      {comercial.actual.modalidades.map(
+        (m) =>
+          m.importe !== null && (
+            <BarraImporte
+              key={m.modalidad}
+              nombre={modalidadesComerciales[m.modalidad]}
+              valor={m.importe}
+              max={max}
+            />
+          ),
+      )}
+      <TablaReporte
+        etiqueta="Desglose por modalidad"
+        tabla={tablaModalidades(comercial.actual)}
+      />
+      <details open={comercial.actual.ofertas.length > 0}>
+        <summary>Ofertas vendidas</summary>
+        <TablaReporte
+          etiqueta="Ofertas vendidas"
+          tabla={tablaOfertas(comercial.actual, comercial.nombreRifa)}
+        />
+      </details>
+      <details open={cerrada || comercial.rifas.length > 1}>
+        <summary>Resultado comercial por rifa</summary>
+        <TablaReporte
+          etiqueta="Resultado comercial por rifa"
+          tabla={tablaComercialRifas(comercial)}
+        />
+      </details>
+      {conFechas && (
+        <details open>
+          <summary>Rendimiento comercial del período</summary>
+          <p>
+            Las altas se agrupan por fecha de registro y estado al corte. Los
+            cobros y devoluciones siguen las fechas de sus movimientos. El
+            inventario acumulado y las proyecciones corresponden a la consulta
+            actual.
+          </p>
+          {seccionesPeriodo(comercial).map(({ titulo, tabla }) => (
+            <div key={titulo}>
+              <h3>{titulo}</h3>
+              <TablaReporte etiqueta={titulo} tabla={tabla} />
+            </div>
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}
+
+function ProyeccionComercial({
+  rifa,
+  historico,
+}: {
+  rifa: Comercial["rifas"][number];
+  historico: boolean;
+}) {
+  const { fuente, balance, disponibles, estado } = rifa;
+  const lista = escenarios(rifa);
+  const [escenario, elegir] = useState("");
+  const [mixta, editar] = useState<Asignacion>({
+    normal: 0,
+    vivo: 0,
+    paquetes: [],
+  });
+  if (!fuente?.admite_ventas || disponibles <= 0 || !lista.length) return null;
+  const seleccionado = lista.find((e) => e.nombre === escenario) ?? lista[0];
+  const personalizada = escenario === "mixta";
+  const asignacion = personalizada
+    ? {
+        ...mixta,
+        paquetes: fuente.ofertas.map((_, i) => mixta.paquetes[i] ?? 0),
+      }
+    : seleccionado.asignacion;
+  const resultado = simular(rifa, asignacion);
+  return (
+    <section className="reporte-panel reporte-comercial">
+      <h2>Proyección comercial</h2>
+      <p>
+        Simula cuánto podrías recaudar y ganar si vendes los números que todavía
+        están disponibles.
+      </p>
+      <p>
+        {disponibles} números disponibles · Precio normal de referencia{" "}
+        {soles(fuente.precio_normal)}
+      </p>
+      <p>
+        Estimaciones con inventario y saldo actuales. La simulación se conserva
+        en esta vista.
+      </p>
+      {historico && (
+        <p role="status">
+          El filtro consulta un período anterior. La simulación usa
+          disponibilidad, tarifas y cobranza de la consulta actual.
+        </p>
+      )}
+      {balance.sinCosto > 0 && (
+        <p role="status">
+          Ganancia y punto de equilibrio provisionales. Hay premios sin costo
+          registrado.
+        </p>
+      )}
+      {estado === "activa" && fuente.precio_en_vivo !== null && (
+        <p>
+          La tarifa en vivo es una estimación condicionada al inicio y a la
+          admisión de ventas del sorteo. Una combinación con esta tarifa
+          representa ventas en momentos distintos.
+        </p>
+      )}
+      <div className="reporte-filtros">
+        <Campo titulo="Escenario comercial">
+          <select
+            value={personalizada ? "mixta" : seleccionado.nombre}
+            onChange={(e) => elegir(e.target.value)}
+          >
+            {lista.map((e) => (
+              <option key={e.nombre}>{e.nombre}</option>
+            ))}
+            <option value="mixta">
+              {estado === "activa"
+                ? "Venta mixta personalizada"
+                : "Cantidad personalizada en vivo"}
+            </option>
+          </select>
+        </Campo>
+        <button
+          type="button"
+          onClick={() => {
+            elegir("");
+            editar({ normal: 0, vivo: 0, paquetes: [] });
+          }}
+        >
+          Restablecer simulación
+        </button>
+      </div>
+      {personalizada && (
+        <div className="reporte-filtros">
+          {estado === "activa" && (
+            <Campo titulo="Números a precio normal">
+              <input
+                type="number"
+                min={0}
+                max={disponibles}
+                step={1}
+                value={mixta.normal}
+                onChange={(e) =>
+                  editar({ ...mixta, normal: Number(e.target.value) })
+                }
+              />
+            </Campo>
+          )}
+          {fuente.ofertas
+            .filter((o) => o.cantidad <= disponibles)
+            .map((o) => {
+              const i = fuente.ofertas.indexOf(o);
+              return (
+                <Campo
+                  key={o.cantidad}
+                  titulo={`Paquetes de ${descripcionOferta(o, soles)}`}
+                >
+                  <input
+                    type="number"
+                    min={0}
+                    max={Math.floor(disponibles / o.cantidad)}
+                    step={1}
+                    value={asignacion.paquetes[i]}
+                    onChange={(e) =>
+                      editar({
+                        ...mixta,
+                        paquetes: asignacion.paquetes.map((n, j) =>
+                          i === j ? Number(e.target.value) : n,
+                        ),
+                      })
+                    }
+                  />
+                </Campo>
+              );
+            })}
+          {fuente.precio_en_vivo !== null && (
+            <Campo titulo="Números a precio en vivo">
+              <input
+                type="number"
+                min={0}
+                max={disponibles}
+                step={1}
+                value={mixta.vivo}
+                onChange={(e) =>
+                  editar({ ...mixta, vivo: Number(e.target.value) })
+                }
+              />
+            </Campo>
+          )}
+        </div>
+      )}
+      {!resultado ? (
+        <p role="alert">
+          Usa cantidades enteras y reparte como máximo {disponibles} números
+          entre las modalidades disponibles.
+        </p>
+      ) : (
+        <>
+          {asignacion.paquetes.some(Boolean) && (
+            <p>
+              {fuente.ofertas
+                .flatMap((o, i) =>
+                  asignacion.paquetes[i]
+                    ? [
+                        `${asignacion.paquetes[i]} × (${descripcionOferta(o, soles)})`,
+                      ]
+                    : [],
+                )
+                .join(" · ")}
+              {asignacion.normal > 0 &&
+                ` · ${asignacion.normal} número(s) individual(es)`}
+            </p>
+          )}
+          <ListaImportes
+            ayudas={["Ganancia potencial comercial"]}
+            filas={[
+              ["Números asignados", resultado.numeros],
+              ["Pendientes de asignar", resultado.restantes],
+              ["Ventas normales simuladas", moneda(resultado.normales)],
+              ["Ofertas simuladas", moneda(resultado.ofertas)],
+              ["Ventas en vivo simuladas", moneda(resultado.enVivo)],
+              ["Descuentos simulados", moneda(resultado.descuento)],
+              ["Incremento simulado", moneda(resultado.incremento)],
+              ["Ventas futuras simuladas", moneda(resultado.futuras)],
+              ["Ingresos netos actuales", moneda(balance.neto)],
+              ["Saldo pendiente cobrable", moneda(balance.saldo)],
+              ["Inversión registrada", moneda(balance.inversion)],
+              ["Devoluciones pendientes", moneda(balance.pendienteDevolucion)],
+              ["Ingresos potenciales", moneda(resultado.ingresos)],
+              ["Ganancia potencial comercial", moneda(resultado.ganancia)],
+              ["Margen potencial", porcentaje(resultado.margen)],
+            ]}
+          />
+        </>
+      )}
+      <h3>Punto de equilibrio comercial</h3>
+      <ListaImportes
+        filas={[
+          ["Inversión registrada", moneda(balance.inversion)],
+          ["Ingresos netos ajustados", moneda(seleccionado.ajustado)],
+          [
+            "Importe pendiente para recuperar la inversión",
+            moneda(seleccionado.faltante),
+          ],
+        ]}
+      />
+      {seleccionado.faltante === 0 && (
+        <p>Inversión recuperada según los costos registrados.</p>
+      )}
+      <TablaReporte
+        etiqueta="Comparación de escenarios y punto de equilibrio"
+        tabla={tablaEscenarios([rifa])}
+      />
+    </section>
+  );
+}
+
+function Graficos({ reporte }: { reporte: ReporteFinanciero }) {
+  const b = reporte.total;
+  const escala = Math.max(Math.abs(b.neto), b.inversion, 1);
+  const mayorGanancia = reporte.resumen.reduce(
+    (max, r) => Math.max(max, Math.abs(r.balance.ganancia)),
+    1,
+  );
+  return (
+    <div className="reporte-graficos">
+      <section className="reporte-panel">
+        <h3>Ingresos e inversión</h3>
+        {[
+          ["Ingresos netos", b.neto],
+          ["Inversión", b.inversion],
+        ].map(([label, valor]) => (
+          <BarraImporte
+            key={label}
+            nombre={String(label)}
+            valor={Number(valor)}
+            max={escala}
+          />
+        ))}
+      </section>
+      <section className="reporte-panel">
+        <h3>Cobranza por rifa</h3>
+        {reporte.resumen.map((r) => {
+          const cobrado = Math.max(0, r.balance.comprometido - r.balance.saldo);
+          const max = Math.max(1, cobrado + r.balance.saldo);
+          return (
+            <div className="barra-reporte" key={r.id_rifa}>
+              <span>{r.nombre}</span>
+              <progress
+                value={cobrado}
+                max={max}
+                aria-label={`Cobranza vigente de ${r.nombre}`}
+              />
+              <strong>
+                {r.balance.comprometido
+                  ? new Intl.NumberFormat("es-PE", {
+                      style: "percent",
+                      maximumFractionDigits: 1,
+                    }).format(cobrado / max)
+                  : "Sin operaciones"}
+              </strong>
+              <small>
+                {soles(cobrado / 100)} cobrados · {soles(r.balance.saldo / 100)}{" "}
+                pendientes
+              </small>
+            </div>
+          );
+        })}
+      </section>
+      <section className="reporte-panel">
+        <h3>Ganancia actual por rifa</h3>
+        {reporte.resumen.map((r) => (
+          <div className="barra-reporte" key={r.id_rifa}>
+            <span>{r.nombre}</span>
+            <progress
+              className={r.balance.ganancia < 0 ? "fin-perdida" : undefined}
+              value={Math.abs(r.balance.ganancia)}
+              max={mayorGanancia}
+              aria-label={`Ganancia de ${r.nombre}`}
+            />
+            <strong
+              className={r.balance.ganancia < 0 ? "fin-perdida" : undefined}
+            >
+              {soles(r.balance.ganancia / 100)}
+            </strong>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Exportar({
+  reporte,
+  comercial,
+  conFechas,
+  filtros,
+  rifa,
+  cerrar,
+}: {
+  reporte: ReporteFinanciero;
+  comercial: Comercial;
+  conFechas: boolean;
+  filtros: string;
+  rifa: string;
+  cerrar: () => void;
+}) {
+  const [hojas, poner] = useState<readonly HojaReporte[]>(hojasReporte);
+  return (
+    <Ventana titulo="Exportar Excel" cerrar={cerrar}>
+      <p>{filtros}</p>
+      <div className="acciones">
+        <button type="button" onClick={() => poner(hojasReporte)}>
+          Seleccionar todas
+        </button>
+        <button type="button" onClick={() => poner([])}>
+          Deseleccionar todas
+        </button>
+      </div>
+      <Formulario
+        accion="Descargar XLSX"
+        deshabilitado={!hojas.length}
+        alCompletar={cerrar}
+        guardar={async () => {
+          const { descargarExcel } = await import("./excel-reportes");
+          descargarExcel(
+            reporte,
+            hojasReporte.filter((h) => hojas.includes(h)),
+            filtros,
+            rifa,
+            comercial,
+            conFechas,
+          );
+        }}
+      >
+        {hojasReporte.map((h) => (
+          <label key={h} className="check-financiero">
+            <input
+              type="checkbox"
+              checked={hojas.includes(h)}
+              onChange={(e) =>
+                poner(
+                  e.target.checked
+                    ? [...hojas, h]
+                    : hojas.filter((x) => x !== h),
+                )
+              }
+            />
+            {h}
+          </label>
+        ))}
+        {!hojas.length && <p role="status">Selecciona al menos una hoja.</p>}
+      </Formulario>
+    </Ventana>
+  );
+}
+
+function EditorGasto({
+  accion,
+  gasto,
+  rifas,
+  rifa,
+  guardar,
+}: {
+  accion: "registro" | "edicion" | "anulacion";
+  gasto?: GastoReporte;
+  rifas: Rifa[];
+  rifa: string;
+  guardar: () => void;
+}) {
+  const solicitud = useRef<string | null>(null);
+  return (
+    <Formulario
+      accion={accion === "anulacion" ? "Confirmar anulación" : "Guardar gasto"}
+      alCompletar={guardar}
+      guardar={async (f) => {
+        solicitud.current ??= crypto.randomUUID();
+        await rpc("gestionar_gasto_rifa", {
+          p_rifa: gasto?.id_rifa ?? campo(f, "rifa"),
+          p_gasto: gasto?.id_gasto ?? null,
+          p_accion: accion,
+          p_categoria: campo(f, "categoria") || null,
+          p_concepto: campo(f, "concepto") || null,
+          p_importe: campo(f, "importe") ? Number(campo(f, "importe")) : null,
+          p_fecha: campo(f, "fecha") || null,
+          p_observaciones: campo(f, "observaciones") || null,
+          p_motivo: campo(f, "motivo") || null,
+          p_revision: gasto?.revision ?? null,
+          p_solicitud: solicitud.current,
+        });
+      }}
+    >
+      {accion === "anulacion" ? (
+        <p>
+          Confirma la anulación de {gasto?.concepto} por{" "}
+          {soles(gasto?.importe ?? 0)}.
+        </p>
+      ) : (
+        <>
+          <Campo titulo="Rifa">
+            <select
+              name="rifa"
+              required
+              disabled={!!gasto}
+              defaultValue={gasto?.id_rifa ?? rifa}
+            >
+              <option value="">Selecciona una rifa</option>
+              {rifas.map((r) => (
+                <option key={r.id_rifa} value={r.id_rifa}>
+                  {r.nombre}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo titulo="Categoría">
+            <select
+              name="categoria"
+              required
+              defaultValue={gasto?.categoria ?? ""}
+            >
+              <option value="">Selecciona una categoría</option>
+              {categorias.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </Campo>
+          <Campo titulo="Concepto">
+            <input required name="concepto" defaultValue={gasto?.concepto} />
+          </Campo>
+          <Campo titulo="Importe (S/)">
+            <input
+              required
+              name="importe"
+              type="number"
+              min="0.01"
+              max="9999999999.99"
+              step="0.01"
+              defaultValue={gasto?.importe}
+            />
+          </Campo>
+          <Campo titulo="Fecha del gasto">
+            <input
+              required
+              name="fecha"
+              type="date"
+              defaultValue={
+                gasto?.fecha ?? localPeru(new Date().toISOString()).slice(0, 10)
+              }
+            />
+          </Campo>
+          <Campo titulo="Observaciones">
+            <textarea
+              name="observaciones"
+              defaultValue={gasto?.observaciones ?? ""}
+            />
+          </Campo>
+        </>
+      )}
+      {accion !== "registro" && (
+        <Campo
+          titulo={
+            accion === "edicion" ? "Motivo de edición" : "Motivo de anulación"
+          }
+        >
+          <input required name="motivo" />
+        </Campo>
+      )}
+    </Formulario>
+  );
+}
+
+function PremioDesdeReporte({
+  rifa,
+  id,
+  costo,
+  recargar,
+}: {
+  rifa: Rifa;
+  id: string;
+  costo: { costo: number | null; fecha_adquisicion: string | null };
+  recargar: () => void;
+}) {
+  const [premios, poner] = useState<Premio[]>();
+  const [error, avisar] = useState("");
+  useEffect(() => {
+    let vivo = true;
+    filas<Premio>("vw_premios_rifa", ["id_rifa", rifa.id_rifa], "orden_sorteo")
+      .then((p) => {
+        if (vivo) poner(p);
+      })
+      .catch((e: Error) => {
+        if (vivo) avisar(e.message);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [rifa.id_rifa]);
+  const premio = premios?.find((p) => p.id_premio_rifa === id);
+  if (error) return <p role="alert">{error}</p>;
+  if (!premios) return <p role="status">Consultando premio…</p>;
+  if (!premio)
+    return <p role="alert">El premio ya no está disponible para edición.</p>;
+  return (
+    <EditorPremio
+      r={rifa}
+      premios={premios}
+      p={premio}
+      costo={costo}
+      siguiente={1}
+      recargar={recargar}
+    />
+  );
+}
+
+export default function Reportes({
+  rifas,
+  version,
+  recargar,
+}: {
+  rifas: Rifa[];
+  version: number;
+  recargar: () => void;
+}) {
+  const [rifa, elegirRifa] = useState("");
+  const [estado, elegirEstado] = useState<EstadoRifa | "">("");
+  const [desde, ponerDesde] = useState("");
+  const [hasta, ponerHasta] = useState("");
+  const [pestana, elegirPestana] =
+    useState<(typeof pestanas)[number]>("Resumen");
+  const [consulta, ponerConsulta] = useState<{
+    clave: string;
+    datos?: FuentesReportes;
+    error?: string;
+  }>();
+  const [busqueda, buscar] = useState("");
+  const [estadoPago, filtrarPago] = useState("");
+  const [estadoOperacion, filtrarOperacion] = useState("");
+  const [modalidad, filtrarModalidad] = useState("");
+  const [porNumero, cambiarVista] = useState(false);
+  const [tipoPago, filtrarMovimiento] = useState("");
+  const [dialogo, mostrar] = useState<
+    | { tipo: "exportar" }
+    | {
+        tipo: "gasto";
+        accion: "registro" | "edicion" | "anulacion";
+        gasto?: GastoReporte;
+      }
+    | { tipo: "historial"; gasto: GastoReporte }
+    | { tipo: "premio"; id: string }
+    | { tipo: "devolucion"; id: string }
+    | { tipo: "comercial"; id: string }
+    | { tipo: "participante"; clave: string; nombre: string }
+  >();
+  const clave = [rifa, estado, version].join("/");
+  const fechasInvalidas = !!(desde && hasta && desde > hasta);
+  useEffect(() => {
+    let vigente = true;
+    rpc<FuentesReportes>("fuentes_reportes", {
+      p_rifa: rifa || null,
+      p_estado: estado || null,
+    })
+      .then((datos) => {
+        if (vigente) ponerConsulta({ clave, datos });
+      })
+      .catch((e: Error) => {
+        if (vigente) ponerConsulta({ clave, error: e.message });
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [rifa, estado, clave]);
+  const datos = consulta?.clave === clave ? consulta.datos : undefined;
+  const reporte = useMemo(
+    () =>
+      datos && !fechasInvalidas
+        ? calcularReporte(datos, { desde, hasta })
+        : undefined,
+    [datos, desde, hasta, fechasInvalidas],
+  );
+  const conFechas = Boolean(desde || hasta);
+  const comercial = useMemo(() => {
+    if (!datos || !reporte) return;
+    const actual = conFechas
+      ? calcularReporte(datos, { desde: "", hasta: "" })
+      : reporte;
+    return calcularComercial(reporte, actual, datos.comercial);
+  }, [datos, reporte, conFechas]);
+  const rifaProyeccion = comercial?.rifas.find((r) => r.id_rifa === rifa);
+  const operacionesFiltradas =
+    reporte?.operaciones.filter((o) => {
+      const d = comercial?.operaciones.get(o.id);
+      return (
+        (!estadoOperacion || o.estado === estadoOperacion) &&
+        (!modalidad ||
+          d?.modalidad === modalidad ||
+          d?.tramos.some((t) => t.modalidad === modalidad))
+      );
+    }) ?? [];
+  const seleccionado = rifas.find((r) => r.id_rifa === rifa);
+  const filtros = [
+    seleccionado?.nombre ?? "Todas las rifas",
+    estado ? estadosRifa[estado] : "Todos los estados",
+    desde ? "Desde " + desde : "Sin fecha inicial",
+    hasta ? "Hasta " + hasta : "Hasta hoy",
+  ].join(" · ");
+  const cerrar = () => mostrar(undefined);
+  const completar = () => {
+    cerrar();
+    recargar();
+  };
+
+  const filtrarPersonas = (r: ReporteFinanciero) =>
+    r.participaciones.filter((p) => {
+      const q = busqueda.trim().toLocaleLowerCase("es-PE");
+      return (
+        (!estadoPago || estadoPago === p.estado) &&
+        (!q ||
+          r.nombrePersona(p.id).toLocaleLowerCase("es-PE").includes(q) ||
+          r.telefono(p.id).includes(q) ||
+          p.historicos.some((n) => numero(n).includes(q)))
+      );
+    });
+  const descripcion = (
+    importe: number,
+    etiqueta: string,
+    nota: string,
+    tono?: string,
+  ) => (
+    <article className="reporte-indicador" key={etiqueta}>
+      <span>{etiqueta}</span>
+      <strong className={importe < 0 ? "fin-perdida" : tono}>
+        {soles(importe / 100)}
+      </strong>
+      <small>{nota}</small>
+    </article>
+  );
+  return (
+    <div className="reportes">
+      <div className="titulo">
+        <div>
+          <h1>Reportes</h1>
+          <p>
+            Consulta el rendimiento financiero y los resultados de tus rifas.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="principal"
+          disabled={!reporte}
+          onClick={() => mostrar({ tipo: "exportar" })}
+        >
+          <Download size={17} /> Exportar Excel
+        </button>
+      </div>
+      <div className="reporte-filtros">
+        <Campo titulo="Rifa">
+          <select
+            aria-label="Rifa"
+            value={rifa}
+            onChange={(e) => elegirRifa(e.target.value)}
+          >
+            <option value="">Todas las rifas</option>
+            {rifas.map((r) => (
+              <option value={r.id_rifa} key={r.id_rifa}>
+                {r.nombre}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo titulo="Estado">
+          <select
+            aria-label="Estado"
+            value={estado}
+            onChange={(e) => elegirEstado(e.target.value as EstadoRifa | "")}
+          >
+            <option value="">Todos los estados</option>
+            {Object.entries(estadosRifa).map(([valor, texto]) => (
+              <option key={valor} value={valor}>
+                {texto}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo titulo="Desde">
+          <input
+            type="date"
+            value={desde}
+            onChange={(e) => ponerDesde(e.target.value)}
+          />
+        </Campo>
+        <Campo titulo="Hasta">
+          <input
+            type="date"
+            value={hasta}
+            onChange={(e) => ponerHasta(e.target.value)}
+          />
+        </Campo>
+        <button
+          type="button"
+          onClick={() => {
+            elegirRifa("");
+            elegirEstado("");
+            ponerDesde("");
+            ponerHasta("");
+          }}
+        >
+          Limpiar filtros
+        </button>
+      </div>
+      {fechasInvalidas && (
+        <p role="alert">
+          La fecha inicial debe ser anterior o igual a la fecha final.
+        </p>
+      )}
+      {consulta?.clave === clave && consulta.error && (
+        <p role="alert">
+          {consulta.error}{" "}
+          <button type="button" onClick={recargar}>
+            Reintentar
+          </button>
+        </p>
+      )}
+      {consulta?.clave !== clave && <p role="status">Consultando reportes…</p>}
+      {reporte && datos && comercial && (
+        <>
+          <div className="reporte-indicadores">
+            {descripcion(
+              reporte.total.comprometido,
+              "Total comprometido",
+              "Operaciones vigentes al corte",
+            )}
+            {descripcion(
+              reporte.total.neto,
+              "Ingresos netos cobrados",
+              "Pagos menos devoluciones realizadas",
+              "fin-positivo",
+            )}
+            {descripcion(
+              reporte.total.saldo,
+              "Saldo pendiente de cobranza",
+              "Deuda vigente al corte",
+              "fin-pendiente",
+            )}
+            {descripcion(
+              reporte.total.inversion,
+              "Inversión registrada",
+              "Premios y gastos",
+            )}
+            {descripcion(
+              reporte.total.ganancia,
+              "Ganancia actual",
+              reporte.total.sinCosto
+                ? "Provisional · costos incompletos"
+                : "Según el dinero cobrado",
+              "fin-positivo",
+            )}
+            {descripcion(
+              reporte.total.proyectada,
+              "Ganancia proyectada por cobranza",
+              "Tras cobrar deudas y cumplir devoluciones",
+              "fin-positivo",
+            )}
+          </div>
+          {reporte.advertencias.length > 0 && (
+            <div className="reporte-avisos">
+              {reporte.advertencias.map((aviso) => (
+                <p key={aviso}>
+                  <TriangleAlert size={16} aria-hidden="true" />
+                  {aviso}
+                </p>
+              ))}
+            </div>
+          )}
+          <nav
+            className="pestanas reporte-pestanas"
+            aria-label="Secciones de reportes"
+          >
+            {pestanas.map((p) => (
+              <button
+                type="button"
+                key={p}
+                aria-pressed={pestana === p}
+                onClick={() => elegirPestana(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </nav>
+
+          {pestana === "Resumen" && (
+            <>
+              <section className="reporte-panel">
+                <h2>Movimientos del período</h2>
+                <p>
+                  Las tarjetas muestran el balance acumulado hasta la fecha
+                  final. Esta sección muestra los movimientos del rango elegido.
+                </p>
+                <ListaImportes filas={movimientosPeriodo(reporte.periodo)} />
+                <h3>Resumen acumulado por rifa</h3>
+                <TablaReporte
+                  tabla={resumenPorRifa(reporte)}
+                  etiqueta="Resumen acumulado por rifa"
+                />
+              </section>
+              <section className="reporte-panel">
+                <h2>Estadísticas</h2>
+                <dl className="reporte-estadisticas">
+                  {[
+                    ["Rifas", reporte.resumen.length],
+                    ["Personas únicas", reporte.personas],
+                    [
+                      "Números",
+                      reporte.resumen.reduce(
+                        (n, r) => n + r.cantidad_numeros,
+                        0,
+                      ),
+                    ],
+                    [
+                      "Vendidos",
+                      reporte.resumen.reduce((n, r) => n + r.vendidos, 0),
+                    ],
+                    [
+                      "Reservados",
+                      reporte.resumen.reduce((n, r) => n + r.reservados, 0),
+                    ],
+                    [
+                      "Disponibles",
+                      reporte.resumen.reduce((n, r) => n + r.disponibles, 0),
+                    ],
+                    [
+                      "Cancelaciones del período",
+                      reporte.resumen.reduce((n, r) => n + r.canceladas, 0),
+                    ],
+                    [
+                      "Anulaciones del período",
+                      reporte.resumen.reduce((n, r) => n + r.anuladas, 0),
+                    ],
+                    [
+                      "Premios",
+                      reporte.resumen.reduce((n, r) => n + r.totalPremios, 0),
+                    ],
+                    [
+                      "Sorteados",
+                      reporte.resumen.reduce((n, r) => n + r.sorteados, 0),
+                    ],
+                    [
+                      "Pendientes",
+                      reporte.resumen.reduce(
+                        (n, r) => n + r.totalPremios - r.sorteados,
+                        0,
+                      ),
+                    ],
+                  ].map(([nombre, cifra]) => (
+                    <div key={nombre}>
+                      <dt>{nombre}</dt>
+                      <dd>{cifra}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+              {reporte.resumen.length > 0 && <Graficos reporte={reporte} />}
+              <RendimientoComercial
+                comercial={comercial}
+                conFechas={conFechas}
+              />
+            </>
+          )}
+          {pestana === "Participantes" && (
+            <section className="reporte-panel">
+              <h2>Participantes</h2>
+              <p>
+                {reporte.personas} personas únicas ·{" "}
+                {reporte.participaciones.length} participaciones acumuladas
+              </p>
+              <div className="reporte-filtros">
+                <Campo titulo="Nombre, teléfono o número">
+                  <input
+                    type="search"
+                    value={busqueda}
+                    onChange={(e) => buscar(e.target.value)}
+                  />
+                </Campo>
+                <Campo titulo="Estado de pago">
+                  <select
+                    value={estadoPago}
+                    onChange={(e) => filtrarPago(e.target.value)}
+                  >
+                    <option value="">Todos</option>
+                    {[
+                      "Pagado",
+                      "Pago parcial",
+                      "Sin pagos",
+                      "Sin saldo vigente",
+                    ].map((e) => (
+                      <option key={e}>{e}</option>
+                    ))}
+                  </select>
+                </Campo>
+              </div>
+              <TablaReporte
+                key={busqueda + estadoPago}
+                tabla={tablaParticipantesComerciales(
+                  reporte,
+                  comercial,
+                  filtrarPersonas(reporte),
+                )}
+                etiqueta="Participantes por rifa"
+                acciones={filtrarPersonas(reporte).map((p) => (
+                  <button
+                    key={p.idRifa + "/" + p.id}
+                    type="button"
+                    onClick={() =>
+                      mostrar({
+                        tipo: "participante",
+                        clave: p.idRifa + "/" + p.id,
+                        nombre: reporte.nombrePersona(p.id),
+                      })
+                    }
+                  >
+                    Ver operaciones
+                  </button>
+                ))}
+              />
+            </section>
+          )}
+          {pestana === "Ventas y reservas" && (
+            <section className="reporte-panel">
+              <h2>Ventas y reservas</h2>
+              <div className="reporte-filtros">
+                <Campo titulo="Estado de la operación">
+                  <select
+                    value={estadoOperacion}
+                    onChange={(e) => filtrarOperacion(e.target.value)}
+                  >
+                    <option value="">Todas</option>
+                    {[
+                      "Vendida",
+                      "Reservada",
+                      "Cancelada",
+                      "Anulada",
+                      "Vencida",
+                      "Convertida",
+                    ].map((e) => (
+                      <option key={e}>{e}</option>
+                    ))}
+                  </select>
+                </Campo>
+                <Campo titulo="Modalidad comercial">
+                  <select
+                    value={modalidad}
+                    onChange={(e) => filtrarModalidad(e.target.value)}
+                  >
+                    <option value="">Todas</option>
+                    {Object.entries(modalidadesComerciales).map(
+                      ([clave, nombre]) => (
+                        <option key={clave} value={clave}>
+                          {nombre}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </Campo>
+              </div>
+              <nav
+                className="pestanas reporte-pestanas"
+                aria-label="Vista de ventas y reservas"
+              >
+                <button
+                  type="button"
+                  aria-pressed={!porNumero}
+                  onClick={() => cambiarVista(false)}
+                >
+                  Vista por operación
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={porNumero}
+                  onClick={() => cambiarVista(true)}
+                >
+                  Detalle por número
+                </button>
+              </nav>
+              {porNumero && (
+                <p>
+                  Distribución de importes por número{" "}
+                  <Ayuda tema="Detalle por número" />
+                </p>
+              )}
+              <TablaReporte
+                key={[estadoOperacion, modalidad, porNumero].join("/")}
+                tabla={
+                  porNumero
+                    ? tablaNumerosComerciales(
+                        reporte,
+                        comercial,
+                        operacionesFiltradas,
+                        modalidad,
+                      )
+                    : tablaOperacionesComerciales(
+                        reporte,
+                        comercial,
+                        operacionesFiltradas,
+                      )
+                }
+                etiqueta={
+                  porNumero
+                    ? "Detalle individual por número"
+                    : "Historial de ventas y reservas"
+                }
+                acciones={
+                  porNumero
+                    ? undefined
+                    : operacionesFiltradas.map((o) => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onClick={() =>
+                            mostrar({ tipo: "comercial", id: o.id })
+                          }
+                        >
+                          Ver cotización
+                        </button>
+                      ))
+                }
+              />
+              <h3>Cancelaciones y anulaciones del período</h3>
+              <TablaReporte
+                tabla={bajas(reporte)}
+                etiqueta="Cancelaciones y anulaciones"
+              />
+            </section>
+          )}
+          {pestana === "Pagos y abonos" && (
+            <section className="reporte-panel">
+              <h2>Pagos y abonos</h2>
+              <Campo titulo="Tipo de movimiento">
+                <select
+                  value={tipoPago}
+                  onChange={(e) => filtrarMovimiento(e.target.value)}
+                >
+                  <option value="">Todos</option>
+                  {["Pago", "Abono", "Devolución realizada"].map((e) => (
+                    <option key={e}>{e}</option>
+                  ))}
+                </select>
+              </Campo>
+              <TablaReporte
+                key={tipoPago}
+                tabla={pagos(
+                  reporte,
+                  reporte.movimientos.filter(
+                    (m) => !tipoPago || m.tipo === tipoPago,
+                  ),
+                )}
+                etiqueta="Movimientos de dinero"
+              />
+              <h3>Devoluciones pendientes al corte</h3>
+              <p>
+                {soles(reporte.total.pendienteDevolucion / 100)} comprometidos
+                por devolver.
+              </p>
+              {(() => {
+                const pendientes = [...reporte.cuentas.values()].filter(
+                  (c) => c.pendiente,
+                );
+                return (
+                  <TablaReporte
+                    etiqueta="Devoluciones pendientes"
+                    tabla={{
+                      columnas: [
+                        "Rifa",
+                        "Participante",
+                        "Modalidad",
+                        "Estado",
+                        "Pendiente",
+                      ],
+                      filas: pendientes.map((c) => {
+                        const op = reporte.operacionesPorId.get(c.id)!;
+                        return [
+                          reporte.nombreRifa(op.idRifa),
+                          reporte.nombrePersona(op.idPersona),
+                          modalidadDevolucion(c),
+                          estadoDevolucion(c),
+                          { tipo: "moneda", valor: c.pendiente / 100 },
+                        ];
+                      }),
+                    }}
+                    acciones={pendientes.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() =>
+                          mostrar({ tipo: "devolucion", id: c.id })
+                        }
+                      >
+                        Gestionar
+                      </button>
+                    ))}
+                  />
+                );
+              })()}
+            </section>
+          )}
+          {pestana === "Ganadores" && (
+            <section className="reporte-panel">
+              <h2>Ganadores y extracciones</h2>
+              <TablaReporte
+                tabla={ganadores(reporte)}
+                etiqueta="Resultados de los sorteos"
+              />
+            </section>
+          )}
+          {pestana === "Rentabilidad" && (
+            <>
+              <section className="reporte-panel">
+                <h2>Balance financiero al corte</h2>
+                <ListaImportes filas={indicadores(reporte.total)} />
+              </section>
+              {rifaProyeccion && (
+                <ProyeccionComercial
+                  key={rifa + "/" + version}
+                  rifa={rifaProyeccion}
+                  historico={reporte.historico}
+                />
+              )}
+              {!rifa &&
+                comercial.rifas.some(
+                  (r) => r.fuente?.admite_ventas && r.disponibles > 0,
+                ) && (
+                  <section className="reporte-panel">
+                    <h2>Proyección comercial</h2>
+                    <p>
+                      Selecciona una rifa para simular futuras ventas con su
+                      inventario y tarifas.
+                    </p>
+                  </section>
+                )}
+              <section className="reporte-panel">
+                <h2>Costos de premios</h2>
+                <TablaReporte
+                  tabla={tablaCostos(reporte)}
+                  etiqueta="Costos de premios"
+                  acciones={reporte.premios.map((p) =>
+                    datos.premios.some(
+                      (v) => v.id_premio_rifa === p.id_premio_rifa,
+                    ) ? (
+                      <button
+                        key={p.id_premio_rifa}
+                        type="button"
+                        onClick={() =>
+                          mostrar({ tipo: "premio", id: p.id_premio_rifa })
+                        }
+                      >
+                        Editar premio
+                      </button>
+                    ) : null,
+                  )}
+                />
+              </section>
+              <section className="reporte-panel">
+                <div className="titulo">
+                  <h2>Gastos adicionales al corte</h2>
+                  <button
+                    type="button"
+                    className="principal"
+                    disabled={!rifas.length}
+                    onClick={() =>
+                      mostrar({ tipo: "gasto", accion: "registro" })
+                    }
+                  >
+                    Registrar gasto
+                  </button>
+                </div>
+                <TablaReporte
+                  tabla={tablaGastos(reporte)}
+                  etiqueta="Gastos adicionales"
+                  acciones={reporte.gastos.map((g) => {
+                    const actual = g.historial.at(-1);
+                    return (
+                      <div key={g.id_gasto} className="acciones">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            mostrar({ tipo: "historial", gasto: g })
+                          }
+                        >
+                          Historial
+                        </button>
+                        {actual?.nuevo.estado === "activo" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                mostrar({
+                                  tipo: "gasto",
+                                  accion: "edicion",
+                                  gasto: {
+                                    ...g,
+                                    ...actual.nuevo,
+                                    revision: actual.id_revision,
+                                  },
+                                })
+                              }
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                mostrar({
+                                  tipo: "gasto",
+                                  accion: "anulacion",
+                                  gasto: {
+                                    ...g,
+                                    ...actual.nuevo,
+                                    revision: actual.id_revision,
+                                  },
+                                })
+                              }
+                            >
+                              Anular
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                />
+              </section>
+            </>
+          )}
+          {dialogo?.tipo === "exportar" && (
+            <Exportar
+              reporte={reporte}
+              comercial={comercial}
+              conFechas={conFechas}
+              filtros={filtros}
+              rifa={seleccionado?.nombre ?? "General"}
+              cerrar={cerrar}
+            />
+          )}
+          {dialogo?.tipo === "comercial" &&
+            (() => {
+              const d = comercial.operaciones.get(dialogo.id);
+              if (!d) return null;
+              return (
+                <Ventana titulo="Cotización de la operación" cerrar={cerrar}>
+                  <p>
+                    {reporte.nombrePersona(d.op.idPersona)} ·{" "}
+                    {reporte.nombreRifa(d.op.idRifa)}
+                  </p>
+                  <ListaImportes filas={detalleOperacion(d)} />
+                  {d.numeros.length < d.op.numeros.length && (
+                    <details>
+                      <summary>
+                        Cotización original antes de los ajustes
+                      </summary>
+                      <ListaImportes
+                        filas={detalleOperacion(comercial.original(d.op))}
+                      />
+                    </details>
+                  )}
+                </Ventana>
+              );
+            })()}
+          {dialogo?.tipo === "participante" && (
+            <Ventana
+              titulo={`Operaciones de ${dialogo.nombre}`}
+              cerrar={cerrar}
+            >
+              <TablaReporte
+                etiqueta="Operaciones del participante"
+                tabla={tablaOperacionesComerciales(
+                  reporte,
+                  comercial,
+                  (comercial.participantes.get(dialogo.clave) ?? []).map(
+                    (d) => d.op,
+                  ),
+                  true,
+                )}
+              />
+            </Ventana>
+          )}
+          {dialogo?.tipo === "gasto" && (
+            <Ventana
+              titulo={
+                dialogo.accion === "registro"
+                  ? "Registrar gasto"
+                  : dialogo.accion === "edicion"
+                    ? "Editar gasto"
+                    : "Anular gasto"
+              }
+              cerrar={cerrar}
+            >
+              <EditorGasto
+                accion={dialogo.accion}
+                gasto={dialogo.gasto}
+                rifa={rifa}
+                rifas={rifas}
+                guardar={completar}
+              />
+            </Ventana>
+          )}
+          {dialogo?.tipo === "historial" && (
+            <Ventana titulo="Historial del gasto" cerrar={cerrar}>
+              <ol className="reporte-historial">
+                {dialogo.gasto.historial.map((h) => (
+                  <li key={h.id_revision}>
+                    <strong>
+                      {h.accion === "registro"
+                        ? "Registro"
+                        : h.accion === "edicion"
+                          ? "Edición"
+                          : "Anulación"}
+                    </strong>
+                    <p>
+                      {fecha(h.fecha_registro)} · {datos.administradora} (
+                      {h.id_perfil})
+                    </p>
+                    {h.motivo && <p>Motivo {h.motivo}</p>}
+                    {h.anterior && (
+                      <p>
+                        Antes · {h.anterior.concepto} · {h.anterior.categoria} ·{" "}
+                        {soles(h.anterior.importe)} · {h.anterior.fecha} ·{" "}
+                        {h.anterior.estado} · {h.anterior.observaciones}
+                      </p>
+                    )}
+                    <p>
+                      {h.anterior ? "Después · " : ""}
+                      {h.nuevo.concepto} · {h.nuevo.categoria} ·{" "}
+                      {soles(h.nuevo.importe)} · {h.nuevo.fecha} ·{" "}
+                      {h.nuevo.estado} · {h.nuevo.observaciones}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </Ventana>
+          )}
+          {dialogo?.tipo === "premio" &&
+            (() => {
+              const premio = datos.premios.find(
+                (p) => p.id_premio_rifa === dialogo.id,
+              );
+              const r = rifas.find((r) => r.id_rifa === premio?.id_rifa);
+              const costo = [...datos.costos]
+                .reverse()
+                .find((c) => c.id_premio_rifa === dialogo.id);
+              return (
+                premio &&
+                r && (
+                  <Ventana titulo={`Editar ${premio.nombre}`} cerrar={cerrar}>
+                    <PremioDesdeReporte
+                      rifa={r}
+                      id={dialogo.id}
+                      costo={costo ?? { costo: null, fecha_adquisicion: null }}
+                      recargar={completar}
+                    />
+                  </Ventana>
+                )
+              );
+            })()}
+          {dialogo?.tipo === "devolucion" && (
+            <Ventana titulo="Devoluciones de la operación" cerrar={cerrar}>
+              <GestionDevolucionReporte
+                datos={datos}
+                id={dialogo.id}
+                completar={completar}
+              />
+            </Ventana>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function GestionDevolucionReporte({
+  datos,
+  id,
+  completar,
+}: {
+  datos: FuentesReportes;
+  id: string;
+  completar: () => void;
+}) {
+  const cuenta = useMemo(
+    () => calcularReporte(datos, { desde: "", hasta: "" }).cuentas.get(id),
+    [datos, id],
+  );
+  if (!cuenta)
+    return <p role="status">No se encontró la cuenta de devolución.</p>;
+  return (
+    <>
+      {datos.ventas.some(
+        (v) => v.id_venta === id && v.estado === "cancelada",
+      ) && <DetalleDevolucion cuenta={cuenta} recargar={completar} />}
+      {datos.devoluciones
+        .filter((d) => d.id_venta === id && d.estado === "pendiente")
+        .map((d) => (
+          <Formulario
+            key={d.id_devolucion}
+            accion="Confirmar devolución anterior"
+            guardar={() =>
+              rpc("confirmar_devolucion", { p_devolucion: d.id_devolucion })
+            }
+            alCompletar={completar}
+          >
+            <label className="check-financiero">
+              <input type="checkbox" required />
+              Ya devolví {soles(d.importe)}. {d.motivo}
+            </label>
+          </Formulario>
+        ))}
+    </>
+  );
+}

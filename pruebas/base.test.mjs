@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { randomUUID, randomInt } from "node:crypto";
 import EmbeddedPostgres from "embedded-postgres";
 import { probarActualizacionSorteo, probarIncorporacionSorteo } from "./incorporacion-sorteo.mjs";
+import { probarReportes } from "./reportes.mjs";
 
 test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
   const pg = new EmbeddedPostgres({
@@ -2171,6 +2172,7 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
       finally { await q("set role authenticated"); }
     });
     await probarIncorporacionSorteo(t, { q, uno, otra });
+    await probarReportes(t, { q, uno, otra, admin, pago, vender });
     await t.test("RLS y privilegios", async () => {
       const temporal = await uno("select guardar_persona('Temporal')");
       await q("select guardar_persona('Editada',null,'123456789',$1)", [

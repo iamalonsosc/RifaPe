@@ -2211,3 +2211,125 @@ summary[data-operacion="Ventas"] {
 .pago-compacto-inline.pago-compacto-yape {
   color: #652074;
 }
+.reportes {
+  min-width: 0;
+  --fin-positivo: #1d6740;
+  --fin-pendiente: #87500d;
+  --fin-perdida: #a12d29;
+}
+[data-tema="oscuro"] .reportes {
+  --fin-positivo: #81d8a2;
+  --fin-pendiente: #f2bb70;
+  --fin-perdida: #ff9993;
+}
+.reportes > .titulo { margin-bottom: 1.25rem; align-items: flex-start; flex-wrap: wrap; }
+.reportes > .titulo > button { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; }
+.reportes h1, .reportes h2, .reportes h3 { margin-top: 0; }
+.reportes .titulo h1, .reportes .titulo h2 { margin-bottom: .35rem; }
+.reportes .titulo p, .reporte-panel > p { color: var(--muted); margin: .25rem 0 1rem; }
+.reporte-filtros {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1.4fr) repeat(3, minmax(8rem, 1fr)) auto;
+  gap: .65rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.reporte-panel .reporte-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 42rem; }
+.reporte-panel > label { max-width: 24rem; margin-bottom: 1rem; }
+.reporte-filtros label, .reporte-filtros :is(input,select) { min-width: 0; width: 100%; margin: 0; }
+.reporte-indicadores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .7rem;
+  margin-bottom: 1rem;
+}
+.reporte-indicador, .reporte-panel {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  min-width: 0;
+  padding: .95rem 1rem;
+}
+.reporte-indicador { display: grid; align-content: start; gap: .4rem; margin: 0; }
+.reporte-indicador > span, .reporte-indicador > small { color: var(--muted); }
+.reporte-indicador strong { font-size: clamp(1.1rem, 2.2vw, 1.55rem); overflow-wrap: anywhere; }
+.fin-positivo { color: var(--fin-positivo); }
+.fin-pendiente { color: var(--fin-pendiente); }
+.fin-perdida { color: var(--fin-perdida); }
+.reporte-avisos {
+  border-inline-start: 3px solid var(--fin-pendiente);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--fin-pendiente);
+  margin-bottom: 1rem;
+  padding: .55rem .8rem;
+}
+.reporte-avisos p { display: flex; align-items: flex-start; gap: .5rem; margin: .35rem 0; }
+.reporte-avisos svg { flex: 0 0 auto; margin-top: .1rem; }
+.reporte-pestanas { flex-wrap: wrap; margin: .9rem 0; }
+.reporte-pestanas button { background: var(--panel); }
+.reporte-pestanas [aria-pressed="true"] { background: var(--soft); color: var(--fin-positivo); }
+.reporte-panel { margin-bottom: .85rem; }
+.reporte-panel h3 { margin: 1rem 0 .5rem; }
+.reporte-panel h3:first-child { margin-top: 0; }
+.reporte-tabla { max-width: 100%; overflow-x: auto; }
+.reporte-tabla table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.reporte-tabla th, .reporte-tabla td { padding: .65rem .6rem; text-align: left; border-bottom: 1px solid var(--line); min-width: 6.5rem; }
+.reporte-tabla th { background: var(--soft); }
+.reporte-paginacion { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding-top: .8rem; }
+.reporte-importes { margin: 0; }
+.reporte-importes div { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
+.reporte-importes dd { margin: 0; font-weight: 700; text-align: end; }
+.reporte-comercial .reporte-importes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  column-gap: 1.25rem;
+}
+.reporte-comercial details { margin: .75rem 0; }
+.reporte-comercial summary { cursor: pointer; font-weight: 650; }
+.reporte-comercial details[open] > summary { margin-bottom: .5rem; }
+.reporte-estadisticas { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1rem; margin: 0; }
+.reporte-estadisticas dt { color: var(--muted); font-size: .86rem; }
+.reporte-estadisticas dd { margin: .25rem 0 0; font-size: 1.1rem; font-weight: 700; }
+.reporte-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .8rem; }
+.barra-reporte { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(3rem, 2fr) auto; gap: .35rem .65rem; align-items: center; margin-bottom: .55rem; }
+.barra-reporte progress { appearance: none; width: 100%; height: .65rem; border: 0; border-radius: 4px; overflow: hidden; background: var(--soft); }
+.barra-reporte progress::-webkit-progress-bar { background: var(--soft); }
+.barra-reporte progress::-webkit-progress-value { background: var(--fin-positivo); }
+.barra-reporte progress::-moz-progress-bar { background: var(--fin-positivo); }
+.barra-reporte progress.fin-perdida::-webkit-progress-value { background: var(--fin-perdida); }
+.barra-reporte progress.fin-perdida::-moz-progress-bar { background: var(--fin-perdida); }
+.barra-reporte small { grid-column: 2 / -1; color: var(--muted); }
+.reporte-vacio { padding: .4rem 0; }
+.ventana-financiera {
+  width: min(36rem, calc(100% - 1.5rem));
+  margin: auto;
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.ventana-financiera::backdrop { background: rgb(0 0 0 / .6); }
+.ventana-financiera .titulo { gap: .5rem; margin-bottom: .75rem; }
+.ventana-financiera h2 { margin: 0; }
+.ventana-financiera .acciones { flex-wrap: wrap; }
+.ventana-financiera p { overflow-wrap: anywhere; }
+.check-financiero { display: flex; align-items: center; gap: .5rem; margin: .55rem 0; }
+.check-financiero input { width: auto; margin: 0; }
+.reporte-historial p { margin: .25rem 0; }
+.reporte-historial li { margin-bottom: .9rem; }
+@media (max-width: 1050px) {
+  .reporte-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reporte-filtros > button { justify-self: start; }
+}
+@media (max-width: 650px) {
+  .reporte-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reporte-estadisticas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reporte-indicador, .reporte-panel { padding: .75rem; }
+}
+@media (max-width: 380px) {
+  .reporte-filtros, .reporte-panel .reporte-filtros { grid-template-columns: 1fr; }
+}
