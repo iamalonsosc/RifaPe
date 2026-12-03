@@ -4,6 +4,7 @@ Corte de revisión: 30 de noviembre de 2026. Este registro distingue tareas abie
 
 | Estado | Módulo | Siguiente comprobación o criterio de cierre |
 |---|---|---|
+| Pendiente de validación alojada y aprobación | Etapa UI/UX 06 | Probar la migración 27 con Auth y PostgREST en un Supabase independiente, aplicar el recorrido de [vista previa de participantes](README.md#vista-previa-del-centro-de-participantes) y aprobar el módulo antes de la etapa 07. |
 | Pendiente de autorización y validación en destino | Cloudflare Pages | Publicar ambas Edge Functions y el frontend según el [README.md](README.md#5-desplegar-en-cloudflare-pages). Comprobar CORS y la apertura de boletos y enlaces previos en el dominio de Netlify y consultas nuevas en Cloudflare Pages. |
 | Pendiente de aprobación visual | Administración individual (UI/UX 03.2) | Revisar la cabecera expandida y plegada y las cinco pestañas en ambos temas con una rifa del entorno de pruebas. |
 | Pendiente de aprobación visual | Premios (UI/UX 04) | Revisar las tarjetas, la lista y el panel lateral en ambos temas con una rifa del entorno de pruebas. La prioridad en el boleto no identifica un premio principal. El orden se guarda un movimiento por transacción con la operación existente. |

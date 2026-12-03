@@ -11,7 +11,8 @@ El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa
 | 04 | Premios | Incorporada en `e408b01` |
 | 05 | Números, ventas e historial de operaciones | Implementación local en esta rama. La paginación está en `239ae14`. La aprobación visual y funcional sigue pendiente. |
 | 05.1 | Rediseño de operaciones y pagos | Implementada y validada localmente. Pendiente de aprobación visual y funcional. |
-| 06–11 | Participantes, reportes, logo Boleto ganador, páginas públicas, sorteo en vivo y validación integral | Pendientes. La etapa 06 requiere aprobación del usuario. |
+| 06 | Centro de gestión de participantes | Implementación local. Consulta y confirmación verificadas en PostgreSQL temporal. Validación en una vista previa de Supabase pendiente. |
+| 07–11 | Reportes, logo Boleto ganador, páginas públicas, sorteo en vivo y validación integral | Pendientes de autorización. |
 
 ## Etapa 05 · Números, ventas e historial
 
@@ -63,3 +64,43 @@ La paginación se incorporó en `239ae14`. Para el rediseño de la etapa 05 pasa
 El repositorio conserva el build general de Netlify para enlaces anteriores y documenta Cloudflare Pages como destino principal. La rama de rediseño es local. La rama de producción configurada en el panel de Netlify, la revisión que sirve cada sitio y el proyecto Supabase asignado a un entorno alojado de pruebas quedan por verificar.
 
 Con autorización para publicar la rama de pruebas, habilitar únicamente `feature/redisenio-ui-ux` en Branch Deploys, con valores específicos de esa rama para `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y `VITE_PUBLIC_BASE_URL`. Confirmar que la URL y la clave correspondan a un Supabase independiente con datos ficticios. Configurar Auth y el origen exacto de las Edge Functions de ese proyecto antes de probar boletos, pagos y reservas. Ver [Branch Deploys](https://docs.netlify.com/deploy/deploy-types/branch-deploys/) y [variables por contexto](https://docs.netlify.com/build/environment-variables/overview/).
+
+## Etapa 06 · Centro de gestión de participantes
+
+| Subetapa | Implementación |
+| --- | --- |
+| 06.1 Directorio | Indicadores globales, filtros combinables, búsqueda por nombres y teléfono, orden estable y paginación de 10, 20 o 50. Se conserva el contexto al volver del perfil. |
+| 06.2 Perfil | Resumen, rifas y números, pagos, premios y recordatorios. Operaciones largas expandibles, movimientos históricos y apertura directa del acordeón en Números y ventas. |
+| 06.3 Premios | Resultados oficiales unidos a la extracción ganadora y su titular congelado, con identificación, imagen o ilustración y premios sorpresa. Las actas que la base conserva tras anular una rifa se muestran con su estado. |
+| 06.4 Frecuencia | Clasificación derivada de rifas distintas con compras válidas. Números de una misma rifa y operaciones repetidas cuentan una sola vez para frecuencia. |
+| 06.5 WhatsApp | Apertura directa, felicitaciones por premio y uso del flujo de Boletos para compartir el comprobante elegido. |
+| 06.6 Coincidencias | Alta y edición, incluidas ventas y reservas, con consulta autorizada completa, revisión por nombre o teléfono y elección de la persona existente. |
+| 06.7 Cobros | Reservas sin abonos y reservas convertidas con saldo, filtros de pago, plazo y recordatorio, progreso e indicadores del conjunto filtrado. |
+| 06.8 Preparación | Tres plantillas editables, opciones de datos, vista previa, revalidación antes de copiar o abrir WhatsApp y declaración manual separada. |
+| 06.9 Historial | Mensaje y saldo fijados al confirmar. Consulta general e individual, advertencia en el día de Lima y reintento con el mismo UUID de solicitud. |
+| 06.10 Validación | Suite de regresión y nuevos casos de interfaz con Supabase simulado. Migración y pruebas de autorización, cambios de saldo e idempotencia con PostgreSQL temporal. Quedan la vista previa de Supabase y la aprobación visual y funcional. |
+
+### Datos y decisiones
+
+- [El directorio](../src/datos-participantes.ts) pagina las fuentes autorizadas en lotes de 500 con orden estable. Construye los indicadores con proyecciones compactas, sin una consulta por participante. La fecha de registro procede de `persona.fecha_creacion`. El análisis de escalabilidad local comprende 0, 1, 10, 68, 100, 500, 1 000 y 5 001 personas ficticias. Los boletos, fotografías de premios y movimientos detallados se consultan al abrir el perfil o su historial.
+- Los importes vigentes reutilizan `vw_pagos_pendientes` y `cotizar_reserva`. Una venta directa vigente se considera una compra aunque mantenga saldo. Una reserva conservada tras el sorteo que solo se ha convertido para cobrar un abono sigue tratándose como reserva hasta pagarla. Las compras de rifas anuladas quedan fuera de la frecuencia.
+- [La migración 27](../supabase/migrations/20261203000100_recordatorios_pago.sql) conserva la reserva como identificador de cobranza durante toda su vida y registra la venta vinculada si existía al confirmar. `vw_cobros_reserva` es de lectura con las políticas de las tablas de origen. `recordatorio_pago` permite la lectura por RLS a la administradora propietaria. Las altas pasan por la RPC autenticada `confirmar_recordatorio_pago`, que valida propietaria, operación y saldo vigente con el bloqueo de la rifa. La fecha de confirmación se genera en PostgreSQL.
+- El borrador tras abrir WhatsApp queda en la sesión de la pestaña y asociado a la cuenta para permitir reintentos tras una recarga. El historial se consulta en la base al abrir Participantes. Los mensajes completos se consultan a demanda. La confirmación indica el envío declarado por la administradora.
+- La autenticación y PostgREST de un proyecto Supabase alojado siguen pendientes de validación. Cloudflare Pages y el sitio legado de Netlify conservan su configuración en el repositorio. Para probar una vista previa independiente, seguir el [recorrido del README](../README.md#vista-previa-del-centro-de-participantes).
+
+### Archivos entregados
+
+| Área | Archivos |
+| --- | --- |
+| Centro nuevo | `src/participantes.tsx`, `src/participantes.css`, `src/formulario-persona.tsx`, `src/datos-participantes.ts`, `src/controles-participantes.tsx`, `src/cobros-participantes.tsx`, `src/datos-cobros.ts`, `src/paginacion.tsx` |
+| Integración con flujos existentes | `src/main.tsx`, `src/gestion.tsx`, `src/operaciones.tsx`, `src/seleccion-persona.tsx`, `src/datos.ts`, `src/boletos.tsx`, `src/whatsapp.ts` |
+| Base de datos y pruebas | `supabase/migrations/20261203000100_recordatorios_pago.sql`, `pruebas/base.test.mjs`, `pruebas/recordatorios.mjs`, `pruebas/interfaz/participantes.spec.ts`, `pruebas/interfaz/flujos.spec.ts` |
+| Documentación | `docs/REDISENIO_UI_UX.md`, `ARQUITECTURA.md`, `FUNCIONALIDADES.md`, `CHANGELOG.md`, `PENDIENTES.md`, `README.md` |
+
+Se reutilizan `Campo`, `Formulario`, el diálogo nativo `Ventana`, la navegación de administración, el acordeón de operaciones, las tarjetas de rifa, el selector de envío de Boletos y los estilos de paginación de la etapa 05.
+
+### Evidencia local y pendientes
+
+Pasaron 51 pruebas con `npm test`, incluidas RLS, rechazo de altas directas, dos confirmaciones concurrentes de la misma solicitud, cambio de saldo, conversión y conservación del historial tras pagar. La suite de Edge ejecutó 62 recorridos con Supabase simulado, incluidos 17 del centro de participantes. Se probaron tamaños de 320, 768 y 1280 px, tema claro y oscuro, navegación por teclado y directorios de hasta 5 001 personas. El recorrido general de boletos, ZIP y sorteo pasó con los selectores actualizados para la interfaz de participantes. También pasaron la compilación y ESLint con los worktrees y resultados de prueba excluidos.
+
+Los recorridos en Edge interceptan Auth y las consultas HTTP. PostgreSQL temporal ejecuta las migraciones y persiste filas de prueba durante la suite. La integración de Auth y PostgREST en Supabase alojado, el envío con un teléfono de pruebas y la aprobación visual y funcional siguen pendientes. La etapa 07 requiere autorización.

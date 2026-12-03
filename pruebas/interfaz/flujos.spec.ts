@@ -803,8 +803,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     .getByRole("button", { name: "Participantes", exact: true }).click();
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
-    await expect(page.getByText("2 participantes registrados")).toBeVisible();
-    await expect(page.locator(".directorio .persona-fila")).toHaveCount(2);
+    await expect(page.getByText("Participantes registrados", { exact: true }).locator("..")).toContainText("2");
+    await expect(page.locator(".centro-persona")).toHaveCount(2);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -812,14 +812,13 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     ).toBe(true);
   }
   await page.getByLabel("Buscar por nombre o teléfono").fill("Ana");
-  await expect(page.locator(".directorio .persona-fila")).toHaveCount(1);
+  await expect(page.locator(".centro-persona")).toHaveCount(1);
   await page.getByRole("button", { name: "Consultar a Ana Ruiz" }).click();
-  const ficha = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Ana Ruiz" }) });
-  await ficha.getByRole("button", { name: "Editar" }).click();
+  await expect(page.getByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
+  await page.getByRole("button", { name: "Editar datos" }).click();
+  const ficha = page.getByRole("dialog", { name: "Editar participante" });
   await expect(ficha.getByLabel("Teléfono")).toHaveValue("987654321");
-  await expect(ficha.getByRole("button", { name: "Eliminar" })).toBeVisible();
+  await expect(ficha.getByRole("button", { name: "Eliminar participante" })).toBeVisible();
 });
 test("Boleto público, QR, destino y descargas PNG/PDF", async ({ page }) => {
   const destino = "https://teams.microsoft.com/meet/?p=" + "abcdef".repeat(40);
