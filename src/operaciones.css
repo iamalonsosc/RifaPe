@@ -1,16 +1,12 @@
 .modulo-operaciones {
   --numero-vendido: #e3ece6;
   --tinta-vendido: #294638;
-  --numero-reservado: #ffedc9;
-  --tinta-reservado: #654607;
   min-width: 0;
 }
 
 [data-tema="oscuro"] .modulo-operaciones {
   --numero-vendido: #2c4438;
   --tinta-vendido: #d6e8dc;
-  --numero-reservado: #4b391d;
-  --tinta-reservado: #f7d592;
 }
 
 .punto-venta {
@@ -58,6 +54,15 @@
 .indicadores-inventario dt {
   font-size: 0.78rem;
   color: var(--muted);
+}
+
+.indicadores-inventario [data-estado="reservado"] {
+  background: var(--reserva-fondo);
+  color: var(--reserva-tinta);
+}
+
+.indicadores-inventario [data-estado="reservado"] dt {
+  color: inherit;
 }
 
 .indicadores-inventario dd {
@@ -133,6 +138,13 @@
   gap: 0.25rem;
 }
 
+.leyenda-inventario [data-estado="reservado"] {
+  padding-inline: 0.35rem;
+  border-radius: 0.3rem;
+  background: var(--reserva-fondo);
+  color: var(--reserva-tinta);
+}
+
 .modulo-operaciones .cuadricula-operaciones {
   grid-template-columns: repeat(auto-fill, minmax(min(3rem, 100%), 1fr));
   gap: 0.35rem;
@@ -167,8 +179,8 @@
 }
 
 .modulo-operaciones .cuadricula-operaciones [data-estado="reservado"] {
-  background: var(--numero-reservado);
-  color: var(--tinta-reservado);
+  background: var(--reserva-fondo);
+  color: var(--reserva-tinta);
 }
 
 .modulo-operaciones .cuadricula-operaciones :is([data-estado="vendido"], [data-estado="reservado"]):disabled {
@@ -299,6 +311,48 @@
 
 .resultado-operacion p {
   margin: 0.25rem 0;
+}
+
+.notificacion-venta {
+  position: fixed;
+  inset-inline-end: max(0.75rem, env(safe-area-inset-right));
+  inset-block-end: max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 10;
+}
+
+.notificacion-venta[data-visible="true"] {
+  display: flex;
+  align-items: start;
+  gap: 0.6rem;
+  max-inline-size: min(25rem, calc(100vw - 1.5rem));
+  padding: 0.6rem 0.7rem 0.6rem 0.85rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  box-shadow: var(--sombra-menu);
+  color: var(--accent);
+}
+
+.notificacion-venta strong {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2rem;
+}
+
+.notificacion-venta button {
+  display: grid;
+  place-items: center;
+  padding: 0.35rem;
+  color: inherit;
+}
+
+.notificacion-venta ul {
+  max-block-size: min(35dvh, 12rem);
+  margin: 0.15rem 0;
+  padding-inline-start: 1.4rem;
+  overflow: auto;
+  color: var(--ink);
 }
 
 .modulo-operaciones .operacion-historica {

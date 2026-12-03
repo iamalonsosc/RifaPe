@@ -16,6 +16,8 @@
   --line: #cedbd3;
   --accent: #126945;
   --soft: #e6f3ec;
+  --reserva-fondo: #ffedc9;
+  --reserva-tinta: #654607;
   --borde-control: #879e91;
   --foco: #168653;
   --principal-hover: #116842;
@@ -50,6 +52,8 @@
   --line: #3e5648;
   --accent: var(--menta);
   --soft: #254133;
+  --reserva-fondo: #4b391d;
+  --reserva-tinta: #f7d592;
   --borde-control: #718d7b;
   --foco: var(--menta);
   --peligro-texto: #ffb5b5;

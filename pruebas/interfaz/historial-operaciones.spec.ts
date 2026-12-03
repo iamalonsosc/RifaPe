@@ -381,10 +381,17 @@ test("Recuperar la carga y conservar la selección mientras se registra una vent
   await expect(resumen.getByText("14 números seleccionados")).toBeVisible();
   await expect(resumen.getByText("Lucía Pérez")).toBeVisible();
   expect(ventas).toBe(1);
+  await page.clock.install();
   await registrar.click();
-  await expect(page.getByText(/Venta registrada\./)).toBeVisible();
+  const aviso = page.locator(".notificacion-venta");
+  await expect(aviso.getByRole("status")).toHaveText("Venta registrada.");
+  await expect(aviso).toHaveCSS("position", "fixed");
+  await expect(aviso.getByRole("button", { name: "Cerrar notificación de venta" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(categoria(page, "Ventas · 1")).toBeVisible();
   expect(ventas).toBe(2);
+  await page.clock.fastForward(8000);
+  await expect(aviso.getByRole("status")).toBeEmpty();
 });
 
 test("Consultar el desglose histórico y el progreso de una venta pagada", async ({ page }) => {

@@ -1,7 +1,7 @@
 import { TarjetaPago, mensajeMetodo, metodoDe } from "./metodo-pago";
 import { enlaceBoleto } from "./enlaces-publicos";
 import { CatalogoPremios } from './catalogo-premios';
-import { Info, Search, Send } from "lucide-react";
+import { CircleCheck, Clock, Info, Search, Send } from "lucide-react";
 import { copiarMensaje, enlaceWhatsApp } from "./whatsapp";
 import {
   PlataformaBoleto,
@@ -1351,6 +1351,7 @@ export function Boletos({
               const iniciales = boleto.participante.trim().split(/\s+/).slice(0, 2)
                 .map((parte) => [...parte][0]).join("").toLocaleUpperCase();
               const estados = boleto.estados_numeros ?? [];
+              const estadoPorNumero = new Map(estados.map((n) => [n.numero, n.estado_numero]));
               const reservado = estados.some((n) => n.estado_numero === "reservado");
               const pagado = estados.some((n) => n.estado_numero === "pagada");
               const emitido = new Date(boleto.ultimaEmision).toISOString();
@@ -1367,10 +1368,19 @@ export function Boletos({
                       </span>
                     </span>
                     <span className="envio-estado" data-reservado={reservado}>
+                      {reservado ? <Clock size={14} aria-hidden /> : <CircleCheck size={14} aria-hidden />}
                       {reservado ? (pagado ? "Incluye reserva" : "Reservado") : "Pagado"}
                     </span>
                     <span className="envio-numeros">
-                      {boleto.numeros.map((n) => <b key={n}>{numero(n)}</b>)}
+                      {boleto.numeros.map((n) => {
+                        const estado = estadoPorNumero.get(n);
+                        return (
+                          <b key={n} data-estado={estado}
+                            title={estado === "reservado" ? "Reservado" : estado === "pagada" ? "Pagado" : undefined}>
+                            {numero(n)}
+                          </b>
+                        );
+                      })}
                     </span>
                     {boleto.importes && <strong className="envio-importe">{soles(boleto.importes.total)}</strong>}
                     <small className="envio-emision">

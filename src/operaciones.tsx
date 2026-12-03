@@ -19,6 +19,7 @@ import {
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
   X,
 } from "lucide-react";
 import { Campo, Formulario, Accion } from "./controles";
@@ -403,9 +404,12 @@ export function Operaciones({
     const guardado = localStorage.getItem(claveTamanoHistorial) ?? "";
     return tamanosHistorial.includes(guardado) ? guardado : tamanosHistorial[0];
   });
-  const [participacionVenta, confirmarParticipacion] = useState<
-    ParticipacionVenta[]
-  >([]);
+  const [ventaGuardada, confirmarVenta] = useState<ParticipacionVenta[] | null>(null);
+  useEffect(() => {
+    if (!ventaGuardada || ventaGuardada.length > 0) return;
+    const aviso = window.setTimeout(() => confirmarVenta(null), 8000);
+    return () => window.clearTimeout(aviso);
+  }, [ventaGuardada]);
   const [estadoVentas, actualizarVentas] = useState<{
     abiertas: boolean;
     puede_vender: boolean;
@@ -458,17 +462,18 @@ export function Operaciones({
     }
   }
   async function registrarVenta(args: Record<string, unknown>) {
+    confirmarVenta(null);
     if (r.estado !== "en_sorteo") {
       await ejecutar("registrar_venta_cotizada", args);
+      confirmarVenta([]);
       return;
     }
-    confirmarParticipacion([]);
     try {
       const participacion = await rpc<ParticipacionVenta[]>(
         "registrar_venta_en_vivo_cotizada",
         args,
       );
-      confirmarParticipacion(participacion);
+      confirmarVenta(participacion);
     } finally {
       recargar();
     }
@@ -599,17 +604,32 @@ export function Operaciones({
           El sorteo terminó. Puedes cobrar o cancelar las reservas pendientes.
         </p>
       )}
-      {(resultado || participacionVenta.length > 0) && (
+      {resultado && (
         <div className="aviso-operaciones resultado-operacion" role="status">
-          {resultado && <p>{resultado}</p>}
-          {!resultado && participacionVenta.length > 0 && <p>Venta registrada.</p>}
-          {participacionVenta.map(({ numero: valor, participacion }) => (
-            <p key={valor}>
-              El número {numero(valor)} {destinoParticipacion[participacion]}
-            </p>
-          ))}
+          <p>{resultado}</p>
         </div>
       )}
+      <div className="notificacion-venta" data-visible={ventaGuardada !== null}>
+        <div role="status">
+          {ventaGuardada && (
+            <>
+              <strong><CircleCheck size={18} aria-hidden /> Venta registrada.</strong>
+              {ventaGuardada.length > 0 && (
+                <ul tabIndex={0} aria-label="Participación en el sorteo">
+                  {ventaGuardada.map(({ numero: valor, participacion }) => (
+                    <li key={valor}>El número {numero(valor)} {destinoParticipacion[participacion]}</li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+        {ventaGuardada && (
+          <button type="button" aria-label="Cerrar notificación de venta" onClick={() => confirmarVenta(null)}>
+            <X size={17} aria-hidden />
+          </button>
+        )}
+      </div>
       <div className="punto-venta" data-asignacion={admiteVentas}>
         <InventarioOperaciones
           numeros={ns}
@@ -755,11 +775,8 @@ export function Operaciones({
                   }
                   elegir([]);
                   seleccionar(null);
-                  mostrarResultado(
-                    modo === "venta"
-                      ? "Venta registrada. Puedes registrar el abono y consultar el boleto en el historial."
-                      : "Reserva registrada. Puedes gestionarla en el historial.",
-                  );
+                  if (modo === "reserva")
+                    mostrarResultado("Reserva registrada. Puedes gestionarla en el historial.");
                 }}
               >
                 <Campo titulo="Operación">

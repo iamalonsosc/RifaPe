@@ -193,7 +193,7 @@ export function InventarioOperaciones({
         <li>
           <LockKeyhole size={13} aria-hidden /> Vendido
         </li>
-        <li>
+        <li data-estado="reservado">
           <Clock size={13} aria-hidden /> Reservado
         </li>
         <li>

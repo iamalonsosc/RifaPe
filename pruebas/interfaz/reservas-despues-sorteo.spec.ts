@@ -204,6 +204,16 @@ for (const { ancho, tema } of [
     const boletoSol = lista.getByRole("button", { name: /Sol/ });
     await expect(boletoSol).toContainText("Reservado");
     await expect(boletoSol).toContainText("006");
+    const colorReserva = await page.getByRole("button", { name: "Número 6, reservado" })
+      .evaluate((celda) => ({
+        fondo: getComputedStyle(celda).backgroundColor,
+        tinta: getComputedStyle(celda).color,
+      }));
+    const estadoReserva = boletoSol.getByText("Reservado", { exact: true });
+    await expect(estadoReserva).toHaveCSS("background-color", colorReserva.fondo);
+    await expect(estadoReserva).toHaveCSS("color", colorReserva.tinta);
+    await expect(estadoReserva.locator("svg")).toHaveCSS("color", colorReserva.tinta);
+    await expect(boletoSol.getByText("006", { exact: true })).toHaveCSS("background-color", colorReserva.fondo);
     await boletoSol.click();
     await envios.getByText("Compartir por WhatsApp", { exact: true }).click();
     await expect(envios.getByRole("link", { name: "Abrir WhatsApp" })).toHaveAttribute("href", /phone=51991654321/);
