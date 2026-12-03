@@ -6,7 +6,8 @@ import {
 } from "./ofertas";
 import { ResumenPagos, FormularioAbono } from "./pagos";
 import { Ayuda } from "./ayuda";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight } from "lucide-react";
 import { Campo, Formulario, Accion } from "./controles";
 import { ConsultarDevolucion, DecisionDevolucion, Ventana } from "./controles-financieros";
 import { centimos, type CuentaDevolucion } from "./finanzas";
@@ -24,7 +25,40 @@ import {
   type Persona,
   type Fila,
 } from "./datos";
-import { SeleccionPersona } from "./seleccion-persona";
+import { normalizar, SeleccionPersona } from "./seleccion-persona";
+
+const categoriasHistorial = ["Todas", "Ventas", "Reservas", "Cancelados", "Anulados"] as const;
+const tamanosHistorial = ["10", "20", "50"];
+const claveTamanoHistorial = "operacionesPorPagina";
+
+function agregarNumero(indice: Map<unknown, string[]>, id: unknown, valor: unknown) {
+  if (valor == null) return;
+  const numeros = indice.get(id) ?? [];
+  numeros.push(String(Number(valor)));
+  indice.set(id, numeros);
+}
+
+function fechaHistorial(valor: unknown) {
+  const texto = String(valor);
+  const milisegundos = Date.parse(texto);
+  if (Number.isNaN(milisegundos)) return -Infinity;
+  const fraccion = texto.match(/:\d{2}\.(\d+)/)?.[1] ?? "";
+  // PostgreSQL conserva microsegundos que Date.parse trunca.
+  return milisegundos * 1000 + Number(fraccion.padEnd(6, "0").slice(3, 6));
+}
+
+function paginasCercanas(actual: number, total: number) {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  const inicio = Math.max(2, Math.min(actual - 1, total - 3));
+  const fin = inicio + 2;
+  return [
+    1,
+    ...(inicio > 2 ? ["inicio"] : []),
+    inicio, inicio + 1, fin,
+    ...(fin < total - 1 ? ["fin"] : []),
+    total,
+  ];
+}
 type ParticipacionVenta = {
   numero: number;
   participacion: "actual" | "siguiente" | "sin_pago" | "excluido" | "sin_premio";
@@ -101,7 +135,9 @@ export function Operaciones({
           }
         },
       )
-      .catch((e) => error(e.message));
+      .catch((e) => {
+        if (vivo) error(e.message);
+      });
     return () => {
       vivo = false;
     };
@@ -141,7 +177,13 @@ export function Operaciones({
   }, [clavePrecio, sel.length, r.id_rifa]);
   const cotizacion = precio?.clave === clavePrecio ? precio.valor : undefined;
   const [vence, ponerVence] = useState(false);
-  const [pestana, verPestana] = useState("Todas");
+  const [pestana, verPestana] = useState<(typeof categoriasHistorial)[number]>("Todas");
+  const [busquedaHistorial, buscarHistorial] = useState("");
+  const [paginaHistorial, paginarHistorial] = useState(1);
+  const [tamanoHistorial, cambiarTamanoHistorial] = useState(() => {
+    const guardado = localStorage.getItem(claveTamanoHistorial) ?? "";
+    return tamanosHistorial.includes(guardado) ? guardado : tamanosHistorial[0];
+  });
   const [participacionVenta, confirmarParticipacion] = useState<
     ParticipacionVenta[]
   >([]);
@@ -174,11 +216,12 @@ export function Operaciones({
   }, [r.id_rifa, r.estado, version]);
   const gestionarReservasConservadas =
     r.estado === "terminada" && r.mantener_reservas_despues_sorteo;
+  const personasPorId = useMemo(() => new Map(ps.map((p) => [p.id_persona, p])), [ps]);
   const abiertos =
       r.estado === "activa" ||
       (r.estado === "en_sorteo" && (estadoVentas?.abiertas ?? r.ventas_abiertas)),
     nombreDe = (id: unknown) => {
-      const p = ps.find((p) => p.id_persona === id);
+      const p = personasPorId.get(String(id));
       return p ? nombre(p) : "Participante";
     },
     visibles = ns.filter((n) => filtro === "todos" || filtro === n.estado);
@@ -207,45 +250,85 @@ export function Operaciones({
       recargar();
     }
   }
-  const operaciones = [
-    ...vs.map((v) => ({
-      fila: v,
-      tipo:
-        v.estado === "cancelada"
-          ? v.estado_antes_anulacion === "pagada" ||
-            (!v.estado_antes_anulacion &&
-              pagos.some((p) => p.id_venta === v.id_venta))
-            ? "Anulados"
-            : "Cancelados"
-          : gestionarReservasConservadas &&
-              v.estado === "pendiente" &&
-              v.id_reserva_origen
-            ? "Reservas"
-            : "Ventas",
-      fecha: String(v.fecha_cancelacion || v.fecha_venta),
-    })),
-    ...ajustes.map((fila) => ({
-      fila,
-      tipo: "Anulados",
-      fecha: String(fila.fecha),
-    })),
-    ...rs.map((b) => ({
-      fila: b,
-      tipo: ["liberada", "vencida"].includes(String(b.estado))
-        ? "Cancelados"
-        : "Reservas",
-      fecha: String(b.fecha_cambio || b.fecha_creacion),
-    })),
-  ].sort(
-    (a, b) =>
-      Date.parse(b.fecha) - Date.parse(a.fecha) ||
-      String(a.fila.id_venta || a.fila.id_reserva).localeCompare(
-        String(b.fila.id_venta || b.fila.id_reserva),
-      ),
-  );
-  const filtradas = operaciones.filter(
-    (o) => pestana === "Todas" || o.tipo === pestana,
-  );
+  const operaciones = useMemo(() => {
+    const ventasConPagos = new Set(pagos.map((p) => p.id_venta));
+    const numerosVenta = new Map<unknown, string[]>();
+    for (const detalle of lineas)
+      agregarNumero(numerosVenta, detalle.id_venta, detalle.numero);
+    const valorPorId = new Map(ns.map((n) => [n.id_numero_rifa, n.numero]));
+    const numerosReserva = new Map<unknown, string[]>();
+    for (const detalle of ds)
+      agregarNumero(
+        numerosReserva,
+        detalle.id_reserva,
+        valorPorId.get(String(detalle.id_numero_rifa)),
+      );
+
+    return [
+      ...vs.map((v) => ({
+        fila: v,
+        clave: "venta:" + v.id_venta,
+        numeros: numerosVenta.get(v.id_venta) ?? [],
+        tipo:
+          v.estado === "cancelada"
+            ? v.estado_antes_anulacion === "pagada" ||
+              (!v.estado_antes_anulacion && ventasConPagos.has(v.id_venta))
+              ? "Anulados"
+              : "Cancelados"
+            : gestionarReservasConservadas &&
+                v.estado === "pendiente" &&
+                v.id_reserva_origen
+              ? "Reservas"
+              : "Ventas",
+        fecha: fechaHistorial(v.fecha_cancelacion || v.fecha_venta),
+      })),
+      ...ajustes.map((fila) => ({
+        fila,
+        clave: "ajuste:" + fila.id_ajuste,
+        numeros: Array.isArray(fila.numeros_retirados)
+          ? fila.numeros_retirados.map((n) => String(Number(n)))
+          : [],
+        tipo: "Anulados",
+        fecha: fechaHistorial(fila.fecha),
+      })),
+      ...rs.map((b) => ({
+        fila: b,
+        clave: "reserva:" + b.id_reserva,
+        numeros: numerosReserva.get(b.id_reserva) ?? [],
+        tipo: ["liberada", "vencida"].includes(String(b.estado))
+          ? "Cancelados"
+          : "Reservas",
+        fecha: fechaHistorial(b.fecha_cambio || b.fecha_creacion),
+      })),
+    ].sort((a, b) => b.fecha - a.fecha || a.clave.localeCompare(b.clave));
+  }, [vs, rs, ajustes, pagos, gestionarReservasConservadas, ns, lineas, ds]);
+  const totales = useMemo(() => {
+    const cantidades = new Map<string, number>([["Todas", operaciones.length]]);
+    for (const { tipo } of operaciones)
+      cantidades.set(tipo, (cantidades.get(tipo) ?? 0) + 1);
+    return cantidades;
+  }, [operaciones]);
+  const filtradas = useMemo(() => {
+    const termino = normalizar(busquedaHistorial);
+    const numeroBuscado = /^\d+$/.test(termino) ? String(Number(termino)) : "";
+    const telefonoBuscado = /^[+\d().\s-]+$/.test(termino) ? termino.replace(/\D/g, "") : "";
+    return operaciones.filter(({ fila, tipo, numeros }) => {
+      if (pestana !== "Todas" && tipo !== pestana) return false;
+      if (!termino) return true;
+      const p = personasPorId.get(String(fila.id_persona));
+      return (
+        (!!p && normalizar(nombre(p)).includes(termino)) ||
+        (!!numeroBuscado && numeros.includes(numeroBuscado)) ||
+        (!!telefonoBuscado && !!p?.telefono?.replace(/\D/g, "").includes(telefonoBuscado))
+      );
+    });
+  }, [operaciones, pestana, busquedaHistorial, personasPorId]);
+  const porPagina = Number(tamanoHistorial);
+  const totalPaginas = Math.ceil(filtradas.length / porPagina);
+  const actual = Math.min(paginaHistorial, Math.max(1, totalPaginas));
+  if (actual !== paginaHistorial) paginarHistorial(actual);
+  const desde = (actual - 1) * porPagina;
+  const hasta = Math.min(desde + porPagina, filtradas.length);
   return (
     <>
       <h2>Números de la rifa</h2>
@@ -441,24 +524,50 @@ export function Operaciones({
       )}
       <h2>Historial de operaciones</h2>
       <nav className="filtros-operaciones" aria-label="Operaciones">
-        {["Todas", "Ventas", "Reservas", "Cancelados", "Anulados"].map((t) => (
+        {categoriasHistorial.map((t) => (
           <button
             key={t}
             aria-pressed={pestana === t}
-            onClick={() => verPestana(t)}
+            onClick={() => {
+              if (pestana === t) return;
+              verPestana(t);
+              paginarHistorial(1);
+            }}
           >
             {t} ·{" "}
-            {t === "Todas"
-              ? operaciones.length
-              : operaciones.filter((o) => o.tipo === t).length}
+            {totales.get(t) ?? 0}
           </button>
         ))}
       </nav>
-      {!filtradas.length && <p>Sin operaciones en esta sección.</p>}
-      {filtradas.map(({ fila: v, tipo }) => {
+      <div className="controles-historial">
+        <Campo titulo="Buscar operaciones">
+          <input
+            type="search"
+            placeholder="Nombre, número o teléfono"
+            value={busquedaHistorial}
+            onChange={(e) => {
+              buscarHistorial(e.target.value);
+              paginarHistorial(1);
+            }}
+          />
+        </Campo>
+        <Campo titulo="Operaciones por página">
+          <select value={tamanoHistorial} onChange={(e) => {
+            cambiarTamanoHistorial(e.target.value);
+            localStorage.setItem(claveTamanoHistorial, e.target.value);
+            paginarHistorial(1);
+          }}>
+            {tamanosHistorial.map((tamano) => <option key={tamano}>{tamano}</option>)}
+          </select>
+        </Campo>
+      </div>
+      {!filtradas.length && <p>{busquedaHistorial.trim()
+        ? "Sin operaciones que coincidan con la búsqueda."
+        : "Sin operaciones en esta sección."}</p>}
+      {filtradas.slice(desde, hasta).map(({ fila: v, tipo, clave }) => {
         if (v.id_ajuste)
           return (
-            <details key={String(v.id_ajuste)}>
+            <details key={clave}>
               <summary>
                 {nombreDe(v.id_persona)} · Anulación parcial ·{" "}
                 {fecha(String(v.fecha))}
@@ -494,7 +603,7 @@ export function Operaciones({
             .filter(Boolean)
             .join(" · ");
           return (
-            <section key={String(b.id_reserva)}>
+            <section key={clave}>
               <h3>{nombreDe(b.id_persona)}</h3>
               <p>
                 {numeros} ·{" "}
@@ -697,7 +806,7 @@ export function Operaciones({
         });
         return (
           <details
-            key={String(v.id_venta)}
+            key={clave}
             onToggle={(e) => {
               if (!e.currentTarget.open)
                 e.currentTarget
@@ -861,6 +970,39 @@ export function Operaciones({
           </details>
         );
       })}
+      <footer className="pie-historial">
+        <div className="estado-historial" role="status">
+          <span>{filtradas.length
+            ? `Mostrando ${desde + 1}–${hasta} de ${filtradas.length} ${filtradas.length === 1 ? "operación" : "operaciones"}.`
+            : "0 operaciones encontradas."}</span>
+          {totalPaginas > 0 && <span>Página {actual} de {totalPaginas}.</span>}
+        </div>
+        {totalPaginas > 1 && (
+          <nav className="paginas-historial" aria-label="Páginas del historial">
+            <button type="button" aria-label="Primera página" disabled={actual === 1} onClick={() => paginarHistorial(1)}>
+              <ChevronFirst aria-hidden="true" size={18} />
+            </button>
+            <button type="button" aria-label="Página anterior" disabled={actual === 1} onClick={() => paginarHistorial(actual - 1)}>
+              <ChevronLeft aria-hidden="true" size={18} />
+            </button>
+            {paginasCercanas(actual, totalPaginas).map((destino) =>
+              typeof destino === "number" ? (
+                <button type="button" key={destino} aria-label={`Página ${destino}`}
+                  aria-current={actual === destino ? "page" : undefined}
+                  onClick={() => paginarHistorial(destino)}>
+                  {destino}
+                </button>
+              ) : <span key={destino} aria-hidden="true">…</span>,
+            )}
+            <button type="button" aria-label="Página siguiente" disabled={actual === totalPaginas} onClick={() => paginarHistorial(actual + 1)}>
+              <ChevronRight aria-hidden="true" size={18} />
+            </button>
+            <button type="button" aria-label="Última página" disabled={actual === totalPaginas} onClick={() => paginarHistorial(totalPaginas)}>
+              <ChevronLast aria-hidden="true" size={18} />
+            </button>
+          </nav>
+        )}
+      </footer>
       {decision && <Ventana titulo={decision.titulo} cerrar={() => decidir(undefined)}>
         <p>{decision.detalle}</p>
         <p>Al confirmar se liberarán los números y se anularán sus boletos.</p>

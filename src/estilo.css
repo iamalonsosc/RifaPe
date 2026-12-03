@@ -1613,6 +1613,44 @@ input {
   background: var(--accent);
   color: var(--panel);
 }
+.controles-historial,
+.pie-historial,
+.estado-historial,
+.paginas-historial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.controles-historial {
+  align-items: end;
+  margin-block: 0.75rem;
+}
+.controles-historial label:first-child {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+.pie-historial {
+  justify-content: space-between;
+  margin-block: 1rem;
+}
+.estado-historial {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.paginas-historial button {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.35rem;
+}
+.paginas-historial [aria-current="page"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--panel);
+  font-weight: 700;
+}
 .catalogo-premios {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
