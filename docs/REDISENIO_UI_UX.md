@@ -15,6 +15,7 @@ El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa
 ## Etapa 05 · Números, ventas e historial
 
 - Las ventas confirmadas muestran un aviso flotante y descartable. Si hay información de participación en vivo, el aviso conserva el detalle hasta cerrarlo. En Boletos, el estado, el icono y los números reservados usan el mismo ámbar del inventario en ambos temas.
+- Los indicadores, la leyenda y la cuadrícula comparten la paleta de estados. Gris identifica disponibles, azul pizarra vendidos, ámbar reservados y verde seleccionados. El indicador verde cuenta la selección actual. Sus números siguen disponibles hasta confirmar la operación.
 
 - El inventario y el resumen de asignación ocupan dos columnas en escritorio. El resumen se mantiene visible al desplazar la cuadrícula mientras el panel muestra contenido breve. Los formularios se desplazan con la página. En móvil y tablet la vista es vertical. Un acceso junto a la cuadrícula muestra la cantidad seleccionada y el total cotizado, y lleva al resumen sin cubrir los campos.
 - El inventario muestra total, disponibilidad, ventas y reservas. La búsqueda admite el número con sus ceros iniciales. Los filtros indican cuántas selecciones quedan fuera del resultado o en otra página. La densidad compacta o ampliada se guarda en el navegador. Cada página monta hasta 100 celdas y las celdas se memoizan. La selección manual admite retirar un número o limpiar toda la selección. La asignación aleatoria queda como una posible mejora futura.

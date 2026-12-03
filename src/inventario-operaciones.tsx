@@ -109,6 +109,10 @@ export function InventarioOperaciones({
             <dd>{cantidades.get(id) ?? 0}</dd>
           </div>
         ))}
+        <div data-estado="seleccionado">
+          <dt>Seleccionados</dt>
+          <dd>{seleccion.size}</dd>
+        </div>
       </dl>
       {!cantidades.get("disponible") && (
         <p className="aviso-operaciones">
@@ -189,14 +193,14 @@ export function InventarioOperaciones({
         )}
       </div>
       <ul className="leyenda-inventario" aria-label="Leyenda de números">
-        <li>Disponible</li>
-        <li>
+        <li data-estado="disponible">Disponible</li>
+        <li data-estado="vendido">
           <LockKeyhole size={13} aria-hidden /> Vendido
         </li>
         <li data-estado="reservado">
           <Clock size={13} aria-hidden /> Reservado
         </li>
-        <li>
+        <li data-estado="seleccionado">
           <Check size={13} aria-hidden /> Seleccionado
         </li>
       </ul>

@@ -292,6 +292,28 @@ for (const { cantidad, ancho, tema } of [
     await expect(grid.getByRole("button", { name: "Número 1, vendido", exact: true })).toBeDisabled();
     await expect(grid.getByRole("button", { name: "Número 2, reservado", exact: true })).toBeDisabled();
     await grid.getByRole("button", { name: "Número 3, disponible", exact: true }).press("Enter");
+    const fondos = new Set<string>();
+    for (const [estado, etiqueta, n, estadoCelda] of [
+      ["disponible", "Disponible", 4, "disponible"],
+      ["vendido", "Vendido", 1, "vendido"],
+      ["reservado", "Reservado", 2, "reservado"],
+      ["seleccionado", "Seleccionado", 3, "disponible"],
+    ] as const) {
+      const leyenda = page.getByRole("list", { name: "Leyenda de números" }).getByText(etiqueta, { exact: true });
+      const { fondo, tinta } = await leyenda.evaluate((elemento) => {
+        const estilo = getComputedStyle(elemento);
+        return { fondo: estilo.backgroundColor, tinta: estilo.color };
+      });
+      fondos.add(fondo);
+      const celda = grid.getByRole("button", { name: `Número ${n}, ${estadoCelda}`, exact: true });
+      await expect(celda).toHaveCSS("background-color", fondo);
+      await expect(celda).toHaveCSS("color", tinta);
+      await expect(page.locator(`.indicadores-inventario [data-estado="${estado}"]`)).toHaveCSS("background-color", fondo);
+    }
+    expect(fondos.size).toBe(4);
+    const seleccionados = page.locator('.indicadores-inventario [data-estado="seleccionado"] dd');
+    await expect(seleccionados).toHaveText("1");
+    await expect(page.locator('.indicadores-inventario [data-estado="disponible"] dd')).toHaveText(String(cantidad - 2));
     await expect(resumen.getByText("Total a pagar", { exact: true })).toBeVisible();
     await expect(resumen.locator(".total-operacion")).toContainText("10.00");
     await expect(resumen.getByText("Descuento total")).toHaveCount(0);
@@ -320,6 +342,7 @@ for (const { cantidad, ancho, tema } of [
       await expect(page.getByText("Seleccionados en otras páginas: 4.")).toBeVisible();
     }
     await resumen.getByRole("button", { name: "Limpiar selección" }).click();
+    await expect(seleccionados).toHaveText("0");
     await expect(resumen.getByText("Selecciona números disponibles para cotizar una venta o reserva.")).toBeVisible();
     const tamano = page.getByRole("combobox", { name: "Tamaño de la cuadrícula" });
     await tamano.selectOption("ampliada");
