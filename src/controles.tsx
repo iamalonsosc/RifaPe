@@ -16,6 +16,7 @@ export function Formulario({
   limpiar = false,
   deshabilitado = false,
   peligro = false,
+  secundario = false,
   ayuda,
   clase,
   alCompletar,
@@ -30,6 +31,7 @@ export function Formulario({
   limpiar?: boolean;
   deshabilitado?: boolean;
   peligro?: boolean;
+  secundario?: boolean;
   ayuda?: TemaAyuda;
   alCompletar?: () => void;
   cancelar?: () => void;
@@ -65,8 +67,22 @@ export function Formulario({
       <fieldset disabled={ocupado}>
         {children}
         <span className="accion-form">
-          {cancelar && <button type="button" onClick={cancelar}>{textoCancelar}</button>}
-          <button disabled={deshabilitado} className={peligro ? "principal peligro" : "principal"} type="submit">
+          {cancelar && (
+            <button type="button" onClick={cancelar}>
+              {textoCancelar}
+            </button>
+          )}
+          <button
+            disabled={deshabilitado}
+            className={
+              peligro
+                ? "principal peligro"
+                : secundario
+                  ? undefined
+                  : "principal"
+            }
+            type="submit"
+          >
             {ocupado ? "Procesando…" : accion}
           </button>
           {ayuda && <Ayuda tema={ayuda} />}

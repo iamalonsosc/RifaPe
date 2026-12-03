@@ -73,6 +73,7 @@ export interface Persona {
   nombres: string;
   apellidos: string | null;
   telefono: string | null;
+  fecha_creacion?: string;
 }
 export interface Numero {
   id_numero_rifa: string;
@@ -134,13 +135,16 @@ export async function filas<T>(
   tabla: string,
   filtro?: [string, string],
   orden?: string,
+  columnas = "*",
+  filtros: [string, string][] = [],
 ): Promise<T[]> {
   if (!db) throw Error("Configura las variables de Supabase.");
   const resultado: T[] = [];
   for (let desde = 0; ; desde += 500) {
-    let consulta = db.from(tabla).select("*");
+    let consulta = db.from(tabla).select(columnas);
+    for (const condicion of filtros) consulta = consulta.eq(...condicion);
     if (filtro) consulta = consulta.eq(...filtro);
-    if (orden) consulta = consulta.order(orden);
+    if (orden) for (const columna of orden.split(",")) consulta = consulta.order(columna);
     const { data, error } = await consulta.range(desde, desde + 499);
     if (error) throw Error(error.message);
     resultado.push(...(data as T[]));

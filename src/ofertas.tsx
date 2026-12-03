@@ -81,22 +81,30 @@ export function EditorOfertas({
 export function ResumenCompra({
   base,
   cantidad,
-  seleccion,
   ofertas,
   cotizacion,
+  errorCotizacion,
 }: {
   base: number;
   cantidad: number;
-  seleccion: number[];
   ofertas: Oferta[];
   cotizacion?: Cotizacion;
+  errorCotizacion?: string;
 }) {
-  const proxima = ofertas.find((o) => o.cantidad > cantidad);
+  const subtotal = Math.round(base * 100) * cantidad;
+  const ahorro = cotizacion ? subtotal - Math.round(cotizacion.total * 100) : 0;
+  const unidades = cotizacion
+    ? cantidad -
+      cotizacion.ofertas.reduce(
+        (n, oferta) => n + oferta.cantidad * oferta.veces,
+        0,
+      )
+    : 0;
   return (
     <div className="cotizacion">
       {ofertas.length > 0 && (
-        <>
-          <h4>Ofertas disponibles</h4>
+        <details className="ofertas-disponibles">
+          <summary>Ofertas disponibles</summary>
           {ofertas.map((o) => (
             <p key={o.cantidad}>
               {o.cantidad} números por {soles(o.precio)} · Normal{" "}
@@ -104,35 +112,52 @@ export function ResumenCompra({
               {soles(base * o.cantidad - o.precio)}
             </p>
           ))}
-        </>
+        </details>
       )}
       {cantidad > 0 && (
         <>
-          <h4>Resumen de compra</h4>
-          <p>{seleccion.map(numero).join(" · ")}</p>
-          <p>
-            Precio individual {soles(base)} · Subtotal {soles(base * cantidad)}
-          </p>
-          {cotizacion ? (
-            <>
-              {cotizacion.ofertas.map((o) => (
-                <p key={o.cantidad}>
-                  {o.veces} × oferta de {o.cantidad} por {soles(o.precio)}
-                </p>
-              ))}
-              <p>Ahorro {soles(base * cantidad - cotizacion.total)}</p>
-              <strong>Total a pagar {soles(cotizacion.total)}</strong>
-            </>
-          ) : (
-            <p>Consultando precio…</p>
-          )}
-          {proxima && (
-            <p>
-              Agrega {proxima.cantidad - cantidad} más para la oferta de{" "}
-              {proxima.cantidad} por {soles(proxima.precio)}.
-            </p>
-          )}
-          <p>Los números se agrupan en el boleto del participante.</p>
+          <dl className="desglose-operacion" aria-live="polite">
+            <div>
+              <dt>Precio individual</dt>
+              <dd>{soles(base)}</dd>
+            </div>
+            <div>
+              <dt>Subtotal sin ofertas</dt>
+              <dd>{soles(subtotal / 100)}</dd>
+            </div>
+            {cotizacion && (
+              <>
+                {cotizacion.ofertas.map((o) => (
+                  <div key={o.cantidad}>
+                    <dt>
+                      {o.veces} × paquete de {o.cantidad}
+                    </dt>
+                    <dd>{soles(o.precio)} por paquete</dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>Números a precio individual</dt>
+                  <dd>{unidades}</dd>
+                </div>
+                {ahorro > 0 && (
+                  <div>
+                    <dt>Descuento total</dt>
+                    <dd>{soles(ahorro / 100)}</dd>
+                  </div>
+                )}
+                <div className="total-operacion">
+                  <dt>Total a pagar</dt>
+                  <dd>{soles(cotizacion.total)}</dd>
+                </div>
+              </>
+            )}
+          </dl>
+          {!cotizacion &&
+            (errorCotizacion ? (
+              <p role="alert">No se pudo cotizar. {errorCotizacion}</p>
+            ) : (
+              <p role="status">Consultando precio…</p>
+            ))}
         </>
       )}
     </div>
@@ -291,6 +316,8 @@ export function AnularRifa({
       <button onClick={() => abrir(false)}>Volver</button>
     </section>
   ) : (
-    <button className="peligro" onClick={() => abrir(true)}>Anular rifa</button>
+    <button className="peligro" onClick={() => abrir(true)}>
+      Anular rifa
+    </button>
   );
 }

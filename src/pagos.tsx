@@ -1,13 +1,157 @@
-import { Clock, CheckCircle2, CircleDollarSign } from "lucide-react";
-import { useRef, useState } from "react";
+import {
+  Clock,
+  CheckCircle2,
+  CircleDollarSign,
+  Coins,
+  History,
+  Ticket,
+  Wallet,
+} from "lucide-react";
+import { useState } from "react";
 import { Campo, Formulario } from "./controles";
-import { campo, fecha, soles, type Fila } from "./datos";
+import { fecha, soles, type Fila } from "./datos";
 const medios: Record<string, string> = {
   yape: "Yape",
   plin: "Plin",
   efectivo: "Efectivo",
   otro: "Otro",
 };
+
+export function ResumenFinanciero({
+  total,
+  cobrado,
+  saldo,
+  vigente,
+}: {
+  total: number;
+  cobrado: number;
+  saldo: number;
+  vigente: boolean;
+}) {
+  const porcentaje =
+    total > 0 ? Math.max(0, Math.min(100, (100 * (total - saldo)) / total)) : 0;
+  return (
+    <>
+      <dl className="resumen-financiero-operacion">
+        <div>
+          <dt>
+            <Ticket size={16} aria-hidden /> Precio total
+          </dt>
+          <dd>{soles(total)}</dd>
+        </div>
+        <div data-tono="pagada">
+          <dt>
+            <Coins size={16} aria-hidden /> Total abonado
+          </dt>
+          <dd>{soles(cobrado)}</dd>
+        </div>
+        <div data-tono={saldo > 0 && vigente ? "pendiente" : undefined}>
+          <dt>
+            <Wallet size={16} aria-hidden /> Saldo pendiente
+          </dt>
+          <dd>{soles(vigente ? saldo : 0)}</dd>
+        </div>
+      </dl>
+      {vigente && total > 0 && (
+        <div className="progreso-financiero-operacion">
+          <progress
+            aria-label="Progreso de pago"
+            max={100}
+            value={porcentaje}
+          />
+          <strong>
+            {porcentaje.toLocaleString("es-PE", { maximumFractionDigits: 2 })} %
+            pagado
+          </strong>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function HistorialPagosCompacto({
+  movimientos,
+  total,
+}: {
+  movimientos: Fila[];
+  total: number;
+}) {
+  const historial = ordenarPagos(movimientos);
+  if (!historial.length)
+    return (
+      <p className="historial-pagos-vacio">
+        <History size={18} aria-hidden /> No hay pagos registrados.
+      </p>
+    );
+  return (
+    <div
+      className="tabla-abonos-operacion"
+      tabIndex={0}
+      role="region"
+      aria-label="Historial de pagos"
+    >
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Fecha y hora</th>
+            <th scope="col">Importe</th>
+            <th scope="col">Método</th>
+            <th scope="col">Referencia</th>
+          </tr>
+        </thead>
+        <tbody>
+          {historial.map(({ p, abonado }) => {
+            const totalHistorico = Number(p.total_historico ?? total);
+            const tipo =
+              abonado < totalHistorico
+                ? "Abono parcial"
+                : Number(p.importe) === totalHistorico
+                  ? "Pago completo"
+                  : "Pago de saldo pendiente";
+            return (
+              <tr className="movimiento-abono" key={String(p.id_pago)}>
+                <td>
+                  {fecha(String(p.fecha_pago))}
+                  <small>{tipo}</small>
+                </td>
+                <td>
+                  <strong>{soles(Number(p.importe))}</strong>
+                  <small>
+                    Acumulado {soles(abonado)} · Saldo{" "}
+                    {soles(Math.max(0, totalHistorico - abonado))}
+                  </small>
+                </td>
+                <td>{medios[String(p.medio_pago)] ?? "Otro"}</td>
+                <td>{p.referencia || "—"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <small>
+        {historial.length}{" "}
+        {historial.length === 1
+          ? "movimiento registrado"
+          : "movimientos registrados"}
+      </small>
+    </div>
+  );
+}
+
+function ordenarPagos(movimientos: Fila[]) {
+  let acumulado = 0;
+  return [...movimientos]
+    .sort(
+      (a, b) =>
+        Date.parse(String(a.fecha_pago)) - Date.parse(String(b.fecha_pago)) ||
+        String(a.id_pago).localeCompare(String(b.id_pago)),
+    )
+    .map((p) => {
+      acumulado += Math.round(Number(p.importe) * 100);
+      return { p, abonado: acumulado / 100 };
+    })
+    .reverse();
+}
 export type DatosResumen = {
   total: number;
   cobrado: number;
@@ -17,6 +161,7 @@ export type DatosResumen = {
   identidad: string;
   cantidad: number;
   movimientos: Fila[];
+  mostrarProgreso?: boolean;
 };
 export function ResumenPagos({
   total,
@@ -27,19 +172,11 @@ export function ResumenPagos({
   identidad,
   cantidad,
   movimientos,
+  mostrarProgreso,
 }: DatosResumen) {
-  let centimos = 0;
-  const historial = [...movimientos]
-    .sort(
-      (a, b) =>
-        Date.parse(String(a.fecha_pago)) - Date.parse(String(b.fecha_pago)) ||
-        String(a.id_pago).localeCompare(String(b.id_pago)),
-    )
-    .map((p) => {
-      centimos += Math.round(Number(p.importe) * 100);
-      return { p, abonado: centimos / 100 };
-    })
-    .reverse();
+  const porcentaje =
+    total > 0 ? Math.max(0, Math.min(100, (100 * cobrado) / total)) : 0;
+  const historial = ordenarPagos(movimientos);
   return (
     <section className="resumen-pagos">
       <h3>Resumen de pagos</h3>
@@ -102,6 +239,24 @@ export function ResumenPagos({
               ? "Abonado parcialmente"
               : "Pendiente de pago"}
       </span>
+      {mostrarProgreso && !cancelada && total > 0 && (
+        <div className="progreso-abonos">
+          <progress
+            aria-label="Progreso de pago"
+            max={100}
+            value={porcentaje}
+          />
+          <strong>
+            {new Intl.NumberFormat("es-PE", {
+              maximumFractionDigits: 2,
+            }).format(porcentaje)}{" "}
+            % pagado
+          </strong>
+          {cobrado < total && (
+            <small>Pendiente de cobrar {soles(total - cobrado)}.</small>
+          )}
+        </div>
+      )}
       <h4>Historial de pagos</h4>
       {historial.map(({ p, abonado }) => {
         const totalHistorico = Number(p.total_historico ?? total);
@@ -142,73 +297,84 @@ export function ResumenPagos({
     </section>
   );
 }
+type CamposAbono = { valor: string; medio: string; referencia: string };
+export type BorradorAbono = CamposAbono & {
+  solicitud?: { datos: string; id: string };
+};
+const abonoInicial: CamposAbono = {
+  valor: "0.00",
+  medio: "yape",
+  referencia: "",
+};
+
 export function FormularioAbono({
   saldo,
-  total,
-  identidad,
+  clave,
+  borradores,
   guardar,
+  cerrar,
+  alGuardar,
 }: {
   saldo: number;
-  total: number;
-  identidad: string;
+  clave: string;
+  borradores: Map<string, BorradorAbono>;
   guardar: (
     importe: number,
     medio: string,
     referencia: string,
     solicitud: string,
   ) => Promise<void>;
+  cerrar: () => void;
+  alGuardar: () => void;
 }) {
-  const [valor, poner] = useState("0.00"),
-    [tocado, tocar] = useState(false);
-  const solicitud = useRef<{ datos: string; id: string } | null>(null);
-  const importe = Number(valor),
-    valido =
-      /^[0-9]+(?:[.][0-9]{1,2})?$/.test(valor) &&
-      importe > 0 &&
-      importe <= saldo;
-  const restante = (Math.round(saldo * 100) - Math.round(importe * 100)) / 100;
-  const limpiar = () => {
-    poner("0.00");
-    tocar(false);
-  };
+  const [campos, poner] = useState(() => borradores.get(clave) ?? abonoInicial);
+  const [tocado, tocar] = useState(false);
+  const { valor, medio, referencia } = campos;
+  const importe = Number(valor);
+  const valido =
+    /^[0-9]+(?:[.][0-9]{1,2})?$/.test(valor) && importe > 0 && importe <= saldo;
+  const restante = valido
+    ? (Math.round(saldo * 100) - Math.round(importe * 100)) / 100
+    : saldo;
+  function actualizar(cambio: Partial<CamposAbono>) {
+    const borrador = {
+      ...borradores.get(clave),
+      valor,
+      medio,
+      referencia,
+      ...cambio,
+    };
+    poner(borrador);
+    borradores.set(clave, borrador);
+  }
   return (
     <Formulario
-      clase="form-abono"
+      clase="form-abono-compacto"
       accion="Registrar abono"
       deshabilitado={!valido}
-      limpiar
-      guardar={async (f) => {
+      cancelar={cerrar}
+      textoCancelar="Cerrar formulario"
+      alCompletar={() => {
+        cerrar();
+        alGuardar();
+      }}
+      guardar={async () => {
         if (!valido) throw Error("Revisa el importe.");
-        const medio = campo(f, "medio");
-        const ref = campo(f, "ref");
+        const ref = referencia.trim();
         const datos = JSON.stringify([importe, medio, ref]);
-        if (solicitud.current?.datos !== datos)
-          solicitud.current = { datos, id: crypto.randomUUID() };
-        await guardar(importe, medio, ref, solicitud.current.id);
-        solicitud.current = null;
-        limpiar();
+        const anterior = borradores.get(clave)?.solicitud;
+        const solicitud =
+          anterior?.datos === datos
+            ? anterior
+            : { datos, id: crypto.randomUUID() };
+        borradores.set(clave, { ...campos, solicitud });
+        await guardar(importe, medio, ref, solicitud.id);
+        borradores.delete(clave);
+        poner(abonoInicial);
+        tocar(false);
       }}
     >
-      <h3>Registrar abono</h3>
-      <small>{identidad}</small>
-      <dl className="previa-pago">
-        <dt>Precio total</dt>
-        <dd>{soles(total)}</dd>
-        <dt>Total abonado</dt>
-        <dd>{soles(total - saldo)}</dd>
-        <dt>Saldo pendiente</dt>
-        <dd>{soles(saldo)}</dd>
-      </dl>
-      <div className="entrada-dinero">
-        <button
-          type="button"
-          onClick={() => {
-            poner(saldo.toFixed(2));
-            tocar(true);
-          }}
-        >
-          Pagar saldo completo
-        </button>
+      <div className="campos-abono-operacion">
         <Campo titulo="Importe del abono" ayuda="Abonar">
           <input
             aria-invalid={tocado && !valido}
@@ -220,46 +386,64 @@ export function FormularioAbono({
             value={valor}
             onFocus={(e) => e.target.select()}
             onChange={(e) => {
-              poner(e.target.value);
+              actualizar({ valor: e.target.value });
               tocar(true);
             }}
             required
           />
         </Campo>
-        <span aria-hidden="true">S/</span>
+        <Campo titulo="Método de pago" ayuda="Método">
+          <select
+            value={medio}
+            onChange={(e) => actualizar({ medio: e.target.value })}
+          >
+            {Object.entries(medios).map(([id, texto]) => (
+              <option key={id} value={id}>
+                {texto}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo titulo="Referencia (opcional)" ayuda="Referencia">
+          <input
+            value={referencia}
+            onChange={(e) => actualizar({ referencia: e.target.value })}
+            placeholder="Ej. Operación 00123456"
+          />
+        </Campo>
       </div>
+      <button
+        type="button"
+        className="abonar-saldo"
+        onClick={() => {
+          actualizar({ valor: saldo.toFixed(2) });
+          tocar(true);
+        }}
+      >
+        Pagar saldo completo
+      </button>
       {tocado && !valido && (
         <small role="alert">
           Ingresa un importe mayor que cero, con hasta dos decimales y dentro
           del saldo disponible.
         </small>
       )}
-      <Campo titulo="Método de pago" ayuda="Método">
-        <select name="medio">
-          {Object.entries(medios).map(([k, v]) => (
-            <option value={k} key={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </Campo>
-      <Campo titulo="Referencia (opcional)" ayuda="Referencia">
-        <input name="ref" placeholder="Ej. Operación 00123456" />
-      </Campo>
-      <dl className="previa-pago">
-        <dt>Saldo pendiente actual</dt>
-        <dd>{soles(saldo)}</dd>
-        <dt>Nuevo abono</dt>
-        <dd>{soles(importe || 0)}</dd>
-        <dt>Saldo después del abono</dt>
-        <dd aria-live="polite">{valido || !importe ? soles(restante) : "—"}</dd>
+      <dl className="previa-pago" aria-live="polite">
+        <div>
+          <dt>Saldo actual</dt>
+          <dd>{soles(saldo)}</dd>
+        </div>
+        <div>
+          <dt>Nuevo abono</dt>
+          <dd>{valido ? soles(importe) : "—"}</dd>
+        </div>
+        <div>
+          <dt>Saldo final</dt>
+          <dd data-liquida={valido && restante === 0}>
+            {valido ? soles(restante) : "—"}
+          </dd>
+        </div>
       </dl>
-      {valido && restante === 0 && (
-        <p>El boleto quedará completamente pagado.</p>
-      )}
-      <button type="reset" onClick={limpiar}>
-        Cancelar
-      </button>
     </Formulario>
   );
 }

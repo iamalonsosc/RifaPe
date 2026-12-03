@@ -1,8 +1,8 @@
 import { TarjetaPago, mensajeMetodo, metodoDe } from "./metodo-pago";
 import { enlaceBoleto } from "./enlaces-publicos";
 import { CatalogoPremios } from './catalogo-premios';
-import { Info, Search, Send } from "lucide-react";
-import { copiarMensaje, enlaceWhatsApp } from "./whatsapp";
+import { CircleCheck, Clock, Info, Search, Send } from "lucide-react";
+import { copiarMensaje, enlaceWhatsApp, telefonoWhatsApp } from "./whatsapp";
 import {
   PlataformaBoleto,
   plataformaDe,
@@ -270,11 +270,13 @@ function Tarjeta({
   b,
   muestra = false,
   qrInicial = "",
+  compartirInicial = false,
 }: {
   b: Ticket;
   muestra?: boolean;
   qrInicial?: string;
   publico?: boolean;
+  compartirInicial?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null),
     [qr, setQr] = useState(qrInicial);
@@ -429,6 +431,7 @@ function Tarjeta({
               b={b}
               url={url}
               generar={generarPNG}
+              abiertoInicial={compartirInicial && (!b.plantilla.mostrar_qr || !!qr)}
             />
           )}
           {!publico && b.destino?.startsWith("https://") && (
@@ -446,10 +449,12 @@ function CompartirIndividual({
   b,
   url,
   generar,
+  abiertoInicial,
 }: {
   b: Ticket;
   url: string;
   generar: () => Promise<string>;
+  abiertoInicial: boolean;
 }) {
   const [mensaje, editar] = useState(
       "¡Hola, " + b.participante + "!",
@@ -459,13 +464,7 @@ function CompartirIndividual({
     [ocupado, cargar] = useState(false),
     [aviso, informar] = useState("");
   const [telefono, corregir] = useState(b.telefono ?? "");
-  const limpio = telefono.trim().replace(/[\s()-]/g, "");
-  const movil = /^(?:\+?51)?(9\d{8})$/.exec(limpio);
-  const destino = movil
-    ? "51" + movil[1]
-    : /^\+(?!51)[1-9]\d{7,14}$/.test(limpio)
-      ? limpio.slice(1)
-      : "";
+  const destino = telefonoWhatsApp(telefono);
   const numeros = b.numeros ?? [b.numero];
   const filasNumeros = [];
   for (let i = 0; i < numeros.length; i += 5) {
@@ -599,6 +598,7 @@ function CompartirIndividual({
   return (
     <details
       className="compartir"
+      open={abiertoInicial}
       onToggle={(e) => {
         if (e.currentTarget.open && !foto && !ocupado) void prepararFoto();
       }}
@@ -1065,11 +1065,13 @@ export function Boletos({
   r,
   version,
   recargar,
+  inicioCompartir,
 }: {
   premios: Premio[];
   r: Rifa;
   version: number;
   recargar: () => void;
+  inicioCompartir?: { persona: string; numero: number };
 }) {
   const [tpl, plantilla] = useState<Visual>(),
     [c, transmision] = useState<Fila>(),
@@ -1077,7 +1079,7 @@ export function Boletos({
     [bs, boletos] = useState<(Comprobante & { ultimaEmision?: number })[]>(),
     [err, error] = useState(""),
     [errEnvio, errorEnvio] = useState(""),
-    [seleccion, abrir] = useState(""),
+    [seleccionManual, abrir] = useState<string>(),
     [busqueda, buscar] = useState(""),
     [modo, modalidad] = useState("");
   const idRifa = r.id_rifa;
@@ -1183,6 +1185,19 @@ export function Boletos({
   const disponibles = tickets
     .filter((t): t is typeof t & { ultimaEmision: number } => t.ultimaEmision !== undefined)
     .sort((a, b) => b.ultimaEmision - a.ultimaEmision);
+  const codigoInicial = inicioCompartir && bs?.find((x) =>
+    x.id_persona === inicioCompartir.persona && x.ultimaEmision !== undefined &&
+    x.estados_numeros?.some((n) => n.numero === inicioCompartir.numero && (n.estado_numero === "pagada" || n.estado_numero === "reservado")),
+  )?.token_grupo;
+  const seleccion = seleccionManual ?? codigoInicial;
+  const compartirInicial = seleccionManual === undefined && !!codigoInicial;
+  const vistaBoleto = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (compartirInicial) {
+      vistaBoleto.current?.focus({ preventScroll: true });
+      vistaBoleto.current?.scrollIntoView({ block: "start" });
+    }
+  }, [compartirInicial]);
   const termino = normalizar(busqueda);
   const soloDigitos = /^[+\d\s().-]+$/.test(termino)
     ? termino.replace(/\D/g, "")
@@ -1198,6 +1213,9 @@ export function Boletos({
   return (
     <>
       {err && <p role="alert">{err}</p>}
+      {inicioCompartir && bs && !codigoInicial && seleccionManual === undefined && (
+        <p role="status">El boleto seleccionado ya no está disponible para envío.</p>
+      )}
       {tpl && r.estado === "activa" && (
         <details>
           <summary>Plantilla de los boletos de esta rifa</summary>
@@ -1351,6 +1369,7 @@ export function Boletos({
               const iniciales = boleto.participante.trim().split(/\s+/).slice(0, 2)
                 .map((parte) => [...parte][0]).join("").toLocaleUpperCase();
               const estados = boleto.estados_numeros ?? [];
+              const estadoPorNumero = new Map(estados.map((n) => [n.numero, n.estado_numero]));
               const reservado = estados.some((n) => n.estado_numero === "reservado");
               const pagado = estados.some((n) => n.estado_numero === "pagada");
               const emitido = new Date(boleto.ultimaEmision).toISOString();
@@ -1367,10 +1386,19 @@ export function Boletos({
                       </span>
                     </span>
                     <span className="envio-estado" data-reservado={reservado}>
+                      {reservado ? <Clock size={14} aria-hidden /> : <CircleCheck size={14} aria-hidden />}
                       {reservado ? (pagado ? "Incluye reserva" : "Reservado") : "Pagado"}
                     </span>
                     <span className="envio-numeros">
-                      {boleto.numeros.map((n) => <b key={n}>{numero(n)}</b>)}
+                      {boleto.numeros.map((n) => {
+                        const estado = estadoPorNumero.get(n);
+                        return (
+                          <b key={n} data-estado={estado}
+                            title={estado === "reservado" ? "Reservado" : estado === "pagada" ? "Pagado" : undefined}>
+                            {numero(n)}
+                          </b>
+                        );
+                      })}
                     </span>
                     {boleto.importes && <strong className="envio-importe">{soles(boleto.importes.total)}</strong>}
                     <small className="envio-emision">
@@ -1399,8 +1427,8 @@ export function Boletos({
         />
       )}
       {b && (
-        <div id="boleto-seleccionado" tabIndex={-1}>
-          <Tarjeta b={b} />
+        <div id="boleto-seleccionado" tabIndex={-1} ref={vistaBoleto}>
+          <Tarjeta b={b} compartirInicial={compartirInicial} />
           <a href={enlaceBoleto(b.codigo)} target="_blank" rel="noreferrer">
             Abrir consulta pública
           </a>

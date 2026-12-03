@@ -17,10 +17,14 @@ export function Ventana({
   titulo,
   cerrar,
   children,
+  clase,
+  encabezado,
 }: {
   titulo: string;
   cerrar: () => void;
   children: ReactNode;
+  clase?: string;
+  encabezado?: ReactNode;
 }) {
   const ventana = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -31,19 +35,21 @@ export function Ventana({
   return (
     <dialog
       ref={ventana}
-      className="ventana-financiera"
+      className={clase ? "ventana-financiera " + clase : "ventana-financiera"}
       aria-label={titulo}
       onCancel={(e) => {
         e.preventDefault();
         cerrar();
       }}
     >
-      <div className="titulo">
-        <h2>{titulo}</h2>
-        <button type="button" onClick={cerrar}>
-          Cerrar
-        </button>
-      </div>
+      {encabezado ?? (
+        <div className="titulo">
+          <h2>{titulo}</h2>
+          <button type="button" onClick={cerrar}>
+            Cerrar
+          </button>
+        </div>
+      )}
       {children}
     </dialog>
   );

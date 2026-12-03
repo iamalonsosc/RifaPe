@@ -1,3 +1,14 @@
+export function telefonoWhatsApp(valor?: string | null) {
+  const texto = valor?.trim() ?? "";
+  if (!/^\+?[\d().\s-]+$/.test(texto)) return "";
+  const digitos = texto.replace(/\D/g, "");
+  if (/^9\d{8}$/.test(digitos) && !texto.startsWith("+")) return "51" + digitos;
+  if (/^519\d{8}$/.test(digitos)) return digitos;
+  if (texto.startsWith("+") && !digitos.startsWith("51") && /^[1-9]\d{7,14}$/.test(digitos)) return digitos;
+  if (/^00[1-9]\d{7,14}$/.test(digitos)) return telefonoWhatsApp("+" + digitos.slice(2));
+  return "";
+}
+
 export function enlaceWhatsApp(texto: string, telefono = "") {
   const movil =
     /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
