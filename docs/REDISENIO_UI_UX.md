@@ -9,8 +9,16 @@ El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa
 | 03.1 | Biblioteca y listado de rifas | Incorporada en `7424c6c` |
 | 03.2 | Administración individual de la rifa | Incorporada en `7424c6c` |
 | 04 | Premios | Incorporada en `e408b01` |
-| 05 | Números, ventas e historial de operaciones | Paginación incorporada dentro de esta etapa. La aprobación de la etapa sigue pendiente. |
+| 05 | Números, ventas e historial de operaciones | Implementación local en esta rama. La paginación está en `239ae14`. La aprobación visual y funcional sigue pendiente. |
 | 06–11 | Participantes, reportes, logo Boleto ganador, páginas públicas, sorteo en vivo y validación integral | Pendientes. La etapa 06 requiere aprobación del usuario. |
+
+## Etapa 05 · Números, ventas e historial
+
+- El inventario y el resumen de asignación ocupan dos columnas en escritorio. El resumen se mantiene visible al desplazar la cuadrícula mientras el panel muestra contenido breve. Los formularios se desplazan con la página. En móvil y tablet la vista es vertical. Un acceso junto a la cuadrícula muestra la cantidad seleccionada y el total cotizado, y lleva al resumen sin cubrir los campos.
+- El inventario muestra total, disponibilidad, ventas y reservas. La búsqueda admite el número con sus ceros iniciales. Los filtros indican cuántas selecciones quedan fuera del resultado o en otra página. La densidad compacta o ampliada se guarda en el navegador. Cada página monta hasta 100 celdas y las celdas se memoizan. La selección manual admite retirar un número o limpiar toda la selección. La asignación aleatoria queda como una posible mejora futura.
+- La asignación conserva el selector de participantes y el flujo de venta o reserva. El resumen desglosa la respuesta de `cotizar_compra`, incluidas las unidades a precio individual y las ofertas aplicadas. La confirmación de alta aparece tras la respuesta del servidor. El cobro se registra desde el detalle con el formulario de abonos existente.
+- Las operaciones muestran participante, estado, fecha, importe disponible y hasta cinco números en la vista inicial. El detalle se abre en la fila y reúne los números completos, el precio histórico si consta, pagos, boleto y las acciones permitidas. El progreso utiliza los importes existentes y se oculta tras una baja. Las ofertas históricas verificables se consultan a demanda mediante `fuentes_comerciales_reportes`, con una consulta compartida por rifa y versión de datos. Las operaciones heredadas muestran los importes que se pueden acreditar.
+- Componentes principales: [operaciones](../src/operaciones.tsx), [inventario](../src/inventario-operaciones.tsx) y [estilos](../src/operaciones.css). Se reutilizan el [selector de participantes](../src/seleccion-persona.tsx), [Formulario y Campo](../src/controles.tsx), el [resumen de compra](../src/ofertas.tsx) y los [abonos](../src/pagos.tsx).
 
 ## Etapa 05 · Paginación del historial de operaciones
 
@@ -31,6 +39,10 @@ La descarga inicial crece con los datos consultados. Para rifas de mayor volumen
 
 El recorrido [`historial-operaciones.spec.ts`](../pruebas/interfaz/historial-operaciones.spec.ts) usa datos ficticios y solicitudes de Supabase interceptadas. Cubre 0, 1, 10, 11, 68, 500 y 1 001 operaciones, además de búsqueda, categorías, preferencias, teclado, fechas empatadas y cambios posteriores al registro y la baja de operaciones. Los controles usan los colores y el foco del sistema visual en [`src/estilo.css`](../src/estilo.css).
 
-Pasaron 37 pruebas de interfaz en Edge con Supabase simulado y 50 pruebas de `npm test`, que incluyen PostgreSQL temporal con dos conexiones y pruebas de CORS. También pasaron `npm run build` y ESLint al excluir los worktrees locales de `output/`.
+La paginación se incorporó en `239ae14`. Para el rediseño de la etapa 05 pasaron 44 pruebas de interfaz en Edge con Supabase simulado y 50 pruebas de `npm test` con PostgreSQL temporal y CORS. La interfaz se comprobó en inventarios de 100, 150, 500 y 1 000 números y anchos de 320 a 1280 px, con ofertas combinadas, errores de carga y registro, vencimiento en Perú y cotizaciones históricas. También pasaron `npm run build` y ESLint al excluir los worktrees de `output/`.
 
-La configuración alojada de Branch Deploys de Netlify y la asignación a un Supabase de pruebas independiente quedan por verificar antes de una validación remota.
+### Ambiente alojado pendiente
+
+El repositorio conserva el build general de Netlify para enlaces anteriores y documenta Cloudflare Pages como destino principal. La rama de rediseño es local. La rama de producción configurada en el panel de Netlify, la revisión que sirve cada sitio y el proyecto Supabase asignado a un entorno alojado de pruebas quedan por verificar.
+
+Con autorización para publicar la rama de pruebas, habilitar únicamente `feature/redisenio-ui-ux` en Branch Deploys, con valores específicos de esa rama para `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y `VITE_PUBLIC_BASE_URL`. Confirmar que la URL y la clave correspondan a un Supabase independiente con datos ficticios. Configurar Auth y el origen exacto de las Edge Functions de ese proyecto antes de probar boletos, pagos y reservas. Ver [Branch Deploys](https://docs.netlify.com/deploy/deploy-types/branch-deploys/) y [variables por contexto](https://docs.netlify.com/build/environment-variables/overview/).

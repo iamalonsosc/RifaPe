@@ -178,7 +178,7 @@ for (const { ancho, tema } of [
     await expect(reserva.locator("summary")).toContainText("30.00");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
     await reserva.screenshot({ path: test.info().outputPath("abono-reserva.png") });
-    await expect(page.getByRole("button", { name: "Registrar abono" })).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Registrar abono" })).toHaveCount(1);
     await reserva.getByLabel("Importe del abono").fill("31");
     await expect(reserva.getByRole("button", { name: "Registrar abono" })).toBeDisabled();
     await reserva.getByLabel("Importe del abono").fill("10");
@@ -193,7 +193,8 @@ for (const { ancho, tema } of [
     await expect(envios.getByText("0 boletos disponibles para envío.")).toBeVisible();
     await expect(envios.getByText("Aún no hay boletos emitidos para enviar.")).toBeVisible();
     await expect(envios.getByRole("button", { name: "Selecciona un boleto" })).toBeDisabled();
-    const sol = page.locator("section").filter({ has: page.getByRole("heading", { name: "Sol", exact: true }) });
+    const sol = page.locator(".operacion-historica").filter({ has: page.locator("summary", { hasText: "Sol · Reservado" }) });
+    await sol.locator("summary").click();
     await sol.getByRole("button", { name: "Emitir boleto", exact: true }).click();
     await expect.poll(() => emitida).toBe(true);
     await envios.bringToFront();
@@ -231,7 +232,8 @@ for (const { ancho, tema } of [
     expect(mensaje).toContain("001 · 002 · 003 · 004 · 005");
     expect(await envios.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
 
-    const sinPago = page.locator("section").filter({ has: page.getByRole("heading", { name: "Luz", exact: true }) });
+    const sinPago = page.locator(".operacion-historica").filter({ has: page.locator("summary", { hasText: "Luz · Reservado" }) });
+    await sinPago.locator("summary").click();
     await sinPago.getByRole("button", { name: "Pagar saldo completo" }).click();
     await sinPago.getByRole("button", { name: "Registrar abono" }).click();
     await expect(page.getByText(/Luz · Vendido/)).toBeVisible();
@@ -239,7 +241,7 @@ for (const { ancho, tema } of [
 
     await expect(page.getByText("Sin vencimiento automático", { exact: false })).toBeVisible();
     page.once("dialog", (dialog) => dialog.accept());
-    await page.getByRole("button", { name: "Cancelar reserva", exact: true }).click();
+    await sol.getByRole("button", { name: "Cancelar reserva", exact: true }).click();
     await expect(page.getByRole("button", { name: "Número 6, disponible" })).toBeDisabled();
     await envios.bringToFront();
     await envios.clock.fastForward(10_000);

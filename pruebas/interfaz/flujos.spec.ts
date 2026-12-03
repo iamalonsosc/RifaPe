@@ -493,7 +493,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await page.getByRole("button", { name: "Ventas · 2", exact: true }).click();
   await page.getByRole("button", { name: "Reservas · 2", exact:true }).click();
   await expect(page.getByText(/Convertida en venta/)).toBeVisible();
-  await expect(page.getByText(/Saldo S\/\s*25\.00/)).toBeVisible();
+  await expect(page.locator(".operacion-historica > summary").filter({ hasText: /Saldo S\/\s*25\.00/ })).toBeVisible();
   await page.getByRole("button", { name: "Ventas · 2", exact:true }).click();
   const ventasOrdenadas = page.locator("summary[data-operacion=Ventas]");
   await expect(ventasOrdenadas.first()).toContainText("Sin pagos");
@@ -505,6 +505,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await page
     .getByRole("button", { name: "Cancelados · 1", exact: true })
     .click();
+  await page.locator(".operacion-historica > summary").click();
   await expect(
     page.getByText("Sin vencimiento", { exact: false }),
   ).toBeVisible();

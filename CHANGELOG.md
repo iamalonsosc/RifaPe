@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 3 de diciembre de 2026 · Rediseño UI/UX 05 local | Números y ventas con inventario adaptable, búsqueda, filtros, resumen de asignación, desglose de ofertas, progreso de abonos y detalles expandibles de operaciones. |
 | 3 de diciembre de 2026 · Etapa UI/UX 05 local | Historial de operaciones paginado en sus cinco categorías con búsqueda global por nombre, número o teléfono, tamaño persistente y contadores completos. |
 | 3 de diciembre de 2026 · validación de encabezados de Netlify | El build de Netlify omite el archivo de reglas de Cloudflare Pages y aplica las cabeceras definidas en `netlify.toml`. |
 | 3 de diciembre de 2026 · compatibilidad con Cloudflare Pages | CORS común para las dos consultas públicas con orígenes explícitos. Los enlaces compartidos, QR y mensajes usan una base pública estable. Cloudflare Pages recibe las cabeceras de seguridad de la SPA. |

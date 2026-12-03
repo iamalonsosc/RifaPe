@@ -17,6 +17,7 @@ export type DatosResumen = {
   identidad: string;
   cantidad: number;
   movimientos: Fila[];
+  mostrarProgreso?: boolean;
 };
 export function ResumenPagos({
   total,
@@ -27,7 +28,10 @@ export function ResumenPagos({
   identidad,
   cantidad,
   movimientos,
+  mostrarProgreso,
 }: DatosResumen) {
+  const porcentaje =
+    total > 0 ? Math.max(0, Math.min(100, (100 * cobrado) / total)) : 0;
   let centimos = 0;
   const historial = [...movimientos]
     .sort(
@@ -102,6 +106,24 @@ export function ResumenPagos({
               ? "Abonado parcialmente"
               : "Pendiente de pago"}
       </span>
+      {mostrarProgreso && !cancelada && total > 0 && (
+        <div className="progreso-abonos">
+          <progress
+            aria-label="Progreso de pago"
+            max={100}
+            value={porcentaje}
+          />
+          <strong>
+            {new Intl.NumberFormat("es-PE", {
+              maximumFractionDigits: 2,
+            }).format(porcentaje)}{" "}
+            % pagado
+          </strong>
+          {cobrado < total && (
+            <small>Pendiente de cobrar {soles(total - cobrado)}.</small>
+          )}
+        </div>
+      )}
       <h4>Historial de pagos</h4>
       {historial.map(({ p, abonado }) => {
         const totalHistorico = Number(p.total_historico ?? total);

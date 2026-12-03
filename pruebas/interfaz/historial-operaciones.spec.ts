@@ -14,7 +14,7 @@ async function abrirHistorial(page: Page) {
     await page.getByLabel("Contraseña").fill("solo-prueba");
     await page.getByRole("button", { name: "Ingresar" }).click();
   }
-  if (page.viewportSize()!.width < 700)
+  if (page.viewportSize()!.width <= 960)
     await page.getByRole("button", { name: "Abrir menú" }).click();
   await page.getByRole("navigation", { name: "Módulos" })
     .getByRole("button", { name: "Rifas", exact: true }).click();
@@ -23,7 +23,15 @@ async function abrirHistorial(page: Page) {
   await page.getByRole("button", { name: "Números y ventas" }).click();
 }
 
-async function simularOperaciones(page: Page, cantidad: number, mixtas = false) {
+type EscenarioInventario = {
+  cantidad: number;
+  conOfertasHistoricas?: boolean;
+  consultar?: () => Promise<boolean>;
+  vender?: (numeros: string[], total: number) => Promise<boolean>;
+  reservar?: (numeros: string[], vencimiento: string | null) => void;
+};
+
+async function simularOperaciones(page: Page, cantidad: number, mixtas = false, inventario?: EscenarioInventario) {
   const user = { id: usuario, aud: "authenticated", role: "authenticated" };
   const token = [
     { alg: "HS256", typ: "JWT" },
@@ -42,7 +50,7 @@ async function simularOperaciones(page: Page, cantidad: number, mixtas = false) 
     if (ruta === "perfil") data = [{ id_perfil: usuario }];
     if (ruta === "rifa") data = [{
       id_rifa: rifa, nombre: "Rifa de historial", estado: "activa",
-      precio_numero: 10, cantidad_numeros: cantidad + 2, fecha_sorteo: fechaNueva,
+      precio_numero: 10, cantidad_numeros: inventario?.cantidad ?? cantidad + 2, fecha_sorteo: fechaNueva,
       regla_ganador: "numero",
     }];
     if (ruta === "persona") data = [
@@ -56,18 +64,30 @@ async function simularOperaciones(page: Page, cantidad: number, mixtas = false) 
         estado: estado.canceladas.has(id) ? "cancelada" : id === "0002" ? "pagada" : "pendiente",
         fecha_venta: id === "0002" ? "2026-11-29T15:00:00.000001Z" : id === "nueva" ? fechaNueva : fecha,
         fecha_cancelacion: estado.canceladas.has(id) ? fechaNueva : null,
-        estado_antes_anulacion: id === "0002" ? "pagada" : "pendiente", total: 10,
+        estado_antes_anulacion: id === "0002" ? "pagada" : "pendiente",
+        total: inventario?.conOfertasHistoricas ? 17 : 10,
+        precio_base: 10,
+        ofertas_originales: inventario?.conOfertasHistoricas ? [{ cantidad: 2, precio: 17 }] : [],
       }));
     }
     if (ruta === "vw_pagos_historicos" && ids.includes("0002"))
-      data = [{ id_pago: "pago", id_venta: "0002", importe: 10, fecha_pago: fecha, medio_pago: "yape" }];
-    if (ruta === "vw_detalle_ventas") data = ids.map((id) => ({
-      id_detalle_venta: id, id_venta: id, numero: Number(id), estado_detalle: "activo",
-    }));
-    if (ruta === "numero_rifa") data = [
-      { id_numero_rifa: "extra-1", numero: cantidad + 1, estado: estado.vendida ? "vendido" : "disponible" },
-      { id_numero_rifa: "extra-2", numero: cantidad + 2, estado: estado.reservada ? "reservado" : "disponible" },
-    ];
+      data = [{ id_pago: "pago", id_venta: "0002", importe: inventario?.conOfertasHistoricas ? 17 : 10, fecha_pago: fecha, medio_pago: "yape" }];
+    if (ruta === "vw_detalle_ventas") data = ids.flatMap((id) =>
+      Array.from({ length: inventario?.conOfertasHistoricas ? 2 : 1 }, (_, i) => ({
+        id_detalle_venta: id + i, id_venta: id, numero: Number(id) + i, estado_detalle: "activo",
+      })),
+    );
+    if (ruta === "numero_rifa") {
+      if (inventario?.consultar && !await inventario.consultar())
+        return route.fulfill({ status: 400, json: { message: "Inventario no disponible" } });
+      data = inventario ? Array.from({ length: inventario.cantidad }, (_, i) => ({
+        id_numero_rifa: clave(i + 1), numero: i + 1,
+        estado: i === 0 ? "vendido" : i === 1 ? "reservado" : "disponible",
+      })) : [
+        { id_numero_rifa: "extra-1", numero: cantidad + 1, estado: estado.vendida ? "vendido" : "disponible" },
+        { id_numero_rifa: "extra-2", numero: cantidad + 2, estado: estado.reservada ? "reservado" : "disponible" },
+      ];
+    }
     if (ruta === "vw_historial_reservas") data = [
       ...(mixtas ? [
         { id_reserva: "reserva", id_persona: "extra", estado: "activa", fecha_creacion: fecha, saldo: 10 },
@@ -79,9 +99,27 @@ async function simularOperaciones(page: Page, cantidad: number, mixtas = false) 
     if (ruta === "vw_anulaciones_parciales" && mixtas)
       data = [{ id_ajuste: "ajuste", id_venta: "0001", id_persona: "0001",
         fecha, fecha_venta: fecha, numeros_retirados: [777], total_anterior: 20, total_nuevo: 10 }];
-    if (ruta === "cotizar_compra") data = { total: 10, ofertas: [] };
-    if (ruta === "registrar_venta_cotizada") estado.vendida = true;
-    if (ruta === "reservar_numeros") estado.reservada = true;
+    if (inventario && ruta === "oferta_rifa") data = [
+      { cantidad: 2, precio: 17, activa: true }, { cantidad: 3, precio: 25, activa: true },
+    ];
+    if (ruta === "fuentes_comerciales_reportes" && inventario?.conOfertasHistoricas) data = {
+      rifas: [],
+      operaciones: Object.fromEntries(ids.map((id) => [id, {
+        versiones: { 2: { cotizacion: { total: 17, ofertas: [{ cantidad: 2, precio: 17, veces: 1 }] } } },
+      }])),
+    };
+    if (ruta === "cotizar_compra") data = args.p_cantidad === 5 ? {
+      total: 42, ofertas: [{ cantidad: 2, precio: 17, veces: 1 }, { cantidad: 3, precio: 25, veces: 1 }],
+    } : { total: args.p_cantidad * 10, ofertas: [] };
+    if (ruta === "registrar_venta_cotizada") {
+      if (inventario?.vender && !await inventario.vender(args.p_numeros, args.p_total))
+        return route.fulfill({ status: 400, json: { message: "La venta no se pudo registrar" } });
+      estado.vendida = true;
+    }
+    if (ruta === "reservar_numeros") {
+      inventario?.reservar?.(args.p_numeros, args.p_vencimiento);
+      estado.reservada = true;
+    }
     if (ruta === "cancelar_venta" || ruta === "gestionar_compromiso_devolucion")
       estado.canceladas.add(args.p_venta);
     if (Array.isArray(data) && url.searchParams.has("limit")) {
@@ -230,4 +268,174 @@ test("Actualizar historial y contadores tras venta, reserva, cancelación y anul
   await categoria(page, "Anulados · 1").click();
   await expect(ventasVisibles(page)).toContainText("Persona 0002 · Anulado");
   await expect(categoria(page, "Todas · 13")).toBeVisible();
+});
+
+for (const { cantidad, ancho, tema } of [
+  { cantidad: 100, ancho: 1280, tema: "claro" },
+  { cantidad: 150, ancho: 768, tema: "oscuro" },
+  { cantidad: 500, ancho: 390, tema: "claro" },
+  { cantidad: 1000, ancho: 320, tema: "oscuro" },
+]) {
+  test(`Operar una cuadrícula de ${cantidad} números a ${ancho} px en tema ${tema}`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 840 });
+    await page.addInitScript((tema) => localStorage.setItem("tema", tema), tema);
+    await simularOperaciones(page, 0, false, { cantidad });
+    await abrirHistorial(page);
+
+    const grid = page.locator(".cuadricula-operaciones");
+    const buscar = page.getByRole("searchbox", { name: "Buscar número", exact: true });
+    const filtros = page.getByRole("group", { name: "Filtrar números" });
+    const resumen = page.getByRole("region", { name: "Asignar números" });
+    await expect(page.locator("html")).toHaveAttribute("data-tema", tema);
+    await expect(grid.getByRole("button")).toHaveCount(100);
+    await expect(page.getByText(`${cantidad} números encontrados`)).toBeVisible();
+    await expect(grid.getByRole("button", { name: "Número 1, vendido", exact: true })).toBeDisabled();
+    await expect(grid.getByRole("button", { name: "Número 2, reservado", exact: true })).toBeDisabled();
+    await grid.getByRole("button", { name: "Número 3, disponible", exact: true }).press("Enter");
+    await expect(resumen.getByText("Total a pagar", { exact: true })).toBeVisible();
+    await expect(resumen.locator(".total-operacion")).toContainText("10.00");
+    await expect(resumen.getByText("Descuento total")).toHaveCount(0);
+
+    await filtros.getByRole("button", { name: "Vendidos" }).click();
+    await expect(grid.getByRole("button")).toHaveCount(1);
+    await expect(page.getByText("Fuera del filtro: 1 de 1 seleccionados.")).toBeVisible();
+    await filtros.getByRole("button", { name: "Reservados" }).click();
+    await expect(grid.getByRole("button", { name: "Número 2, reservado" })).toBeVisible();
+    await filtros.getByRole("button", { name: "Disponibles" }).click();
+    await buscar.fill("000" + cantidad);
+    await expect(grid.getByRole("button", { name: `Número ${cantidad}, disponible`, exact: true })).toBeVisible();
+    await buscar.fill("99999");
+    await expect(page.getByText("No hay números que coincidan con los filtros.")).toBeVisible();
+    await filtros.getByRole("button", { name: "Limpiar filtros" }).click();
+    await expect(grid.getByRole("button", { name: "Número 3, disponible", exact: true })).toHaveAttribute("aria-pressed", "true");
+    for (const n of [4, 5, 6, 7]) await grid.getByRole("button", { name: `Número ${n}, disponible`, exact: true }).click();
+    await expect(resumen.getByText("1 × paquete de 2")).toBeVisible();
+    await expect(resumen.getByText("1 × paquete de 3")).toBeVisible();
+    await expect(resumen.locator(".total-operacion")).toContainText("42.00");
+    await expect(resumen.getByText("Descuento total")).toBeVisible();
+    await resumen.getByRole("button", { name: "Retirar número 007" }).click();
+    await expect(grid.getByRole("button", { name: "Número 7, disponible", exact: true })).toHaveAttribute("aria-pressed", "false");
+    if (cantidad > 100) {
+      await page.getByRole("navigation", { name: "Páginas de números" }).getByRole("button", { name: "Siguiente" }).click();
+      await expect(page.getByText("Seleccionados en otras páginas: 4.")).toBeVisible();
+    }
+    await resumen.getByRole("button", { name: "Limpiar selección" }).click();
+    await expect(resumen.getByText("Selecciona números disponibles para cotizar una venta o reserva.")).toBeVisible();
+    const tamano = page.getByRole("combobox", { name: "Tamaño de la cuadrícula" });
+    await tamano.selectOption("ampliada");
+    await expect(grid).toHaveAttribute("data-densidad", "ampliada");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+    if (cantidad === 100 || cantidad === 1000) {
+      await abrirHistorial(page);
+      await expect(tamano).toHaveValue("ampliada");
+      await grid.getByRole("button", { name: "Número 3, disponible", exact: true }).click();
+      await page.locator(".punto-venta").screenshot({ path: test.info().outputPath(`punto-venta-${tema}.png`) });
+      if (ancho === 320) {
+        await page.getByRole("link", { name: "Ir a la asignación" }).click();
+        const encabezado = page.getByRole("heading", { name: "Asignar números" });
+        await expect(encabezado).toBeInViewport();
+        await expect(encabezado).toBeFocused();
+      }
+    }
+  });
+}
+
+test("Recuperar la carga y conservar la selección mientras se registra una venta", async ({ page }) => {
+  let reintento = false;
+  let ventas = 0;
+  let aceptarConsulta!: () => void;
+  let rechazarVenta!: () => void;
+  const consulta = new Promise<void>((resolver) => { aceptarConsulta = resolver; });
+  const ventaPendiente = new Promise<void>((resolver) => { rechazarVenta = resolver; });
+  await simularOperaciones(page, 0, false, {
+    cantidad: 100,
+    consultar: async () => { await consulta; return reintento; },
+    vender: async (numeros, total) => {
+      expect(numeros).toEqual(Array.from({ length: 14 }, (_, i) => clave(i + 3)));
+      expect(total).toBe(140);
+      ventas++;
+      if (ventas === 1) await ventaPendiente;
+      return ventas > 1;
+    },
+  });
+  await abrirHistorial(page);
+  await expect(page.getByText("Cargando números y operaciones…")).toBeVisible();
+  aceptarConsulta();
+  await expect(page.getByRole("alert").filter({ hasText: "Inventario no disponible" })).toBeVisible();
+  reintento = true;
+  await page.getByRole("button", { name: "Reintentar consulta" }).click();
+  await expect(page.getByText("100 números encontrados")).toBeVisible();
+  for (let n = 3; n <= 16; n++) await page.getByRole("button", { name: `Número ${n}, disponible`, exact: true }).click();
+  const resumen = page.getByRole("region", { name: "Asignar números" });
+  await resumen.getByText("Ver 2 números más").click();
+  await expect(resumen.getByRole("button", { name: "Retirar número 016" })).toBeVisible();
+  await resumen.getByRole("searchbox", { name: "Buscar participante" }).fill("lucia");
+  await resumen.getByRole("button", { name: /Lucía Pérez/ }).click();
+  const registrar = resumen.getByRole("button", { name: "Registrar venta", exact: true });
+  await registrar.click();
+  await expect(resumen.getByRole("button", { name: "Procesando…" })).toBeDisabled();
+  await expect(resumen.getByRole("button", { name: "Retirar número 016" })).toBeDisabled();
+  await expect(page.getByText(/Venta registrada\./)).toHaveCount(0);
+  rechazarVenta();
+  await expect(resumen.getByText("La venta no se pudo registrar")).toBeVisible();
+  await expect(resumen.getByText("14 números seleccionados")).toBeVisible();
+  await expect(resumen.getByText("Lucía Pérez")).toBeVisible();
+  expect(ventas).toBe(1);
+  await registrar.click();
+  await expect(page.getByText(/Venta registrada\./)).toBeVisible();
+  await expect(categoria(page, "Ventas · 1")).toBeVisible();
+  expect(ventas).toBe(2);
+});
+
+test("Consultar el desglose histórico y el progreso de una venta pagada", async ({ page }) => {
+  await simularOperaciones(page, 2, false, { cantidad: 100, conOfertasHistoricas: true });
+  let consultas = 0;
+  page.on("request", (peticion) => {
+    if (peticion.url().endsWith("/rpc/fuentes_comerciales_reportes")) consultas++;
+  });
+  await abrirHistorial(page);
+  for (const id of ["0002", "0001"]) {
+    const tarjeta = page.locator(".operacion-historica").filter({
+      has: page.locator("summary", { hasText: "Persona " + id }),
+    });
+    await tarjeta.locator(":scope > summary").click();
+    await expect(tarjeta.getByText(/Precio individual histórico/)).toBeVisible();
+    await expect(tarjeta.getByText(/Importe original/)).toContainText("17.00");
+    if (id === "0002")
+      await expect(tarjeta.getByRole("progressbar", { name: "Progreso de pago" })).toHaveAttribute("value", "100");
+    await tarjeta.getByRole("button", { name: "Consultar ofertas aplicadas" }).click();
+    await expect(tarjeta.getByText(/1 × paquete de 2 a/)).toContainText("17.00");
+  }
+  expect(consultas).toBe(1);
+});
+
+test("Registrar un vencimiento futuro en hora de Perú", async ({ page }) => {
+  const dia = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+  let vencimientoConfirmado = "";
+  await simularOperaciones(page, 0, false, {
+    cantidad: 100,
+    reservar: (numeros, vencimiento) => {
+      expect(numeros).toEqual(["0003"]);
+      vencimientoConfirmado = String(vencimiento);
+    },
+  });
+  await abrirHistorial(page);
+  await page.getByRole("button", { name: "Número 3, disponible", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Buscar participante" }).fill("lucia");
+  await page.getByRole("button", { name: /Lucía Pérez/ }).click();
+  await page.getByRole("combobox", { name: "Operación", exact: true }).selectOption("reserva");
+  const vencimiento = page.getByRole("switch", { name: /La reserva tiene vencimiento/ });
+  const fechaVence = page.getByLabel("Fecha de vencimiento (Perú)");
+  await expect(fechaVence).toBeDisabled();
+  await vencimiento.check();
+  await fechaVence.fill("2021-12-01");
+  await page.getByLabel("Hora de vencimiento (Perú)").fill("18:20");
+  const reservar = page.getByRole("button", { name: "Reservar", exact: true });
+  await reservar.click();
+  await expect(page.getByText("Indica una fecha y hora futuras de Perú.")).toBeVisible();
+  expect(vencimientoConfirmado).toBe("");
+  await fechaVence.fill(dia);
+  await reservar.click();
+  await expect(page.getByText(/Reserva registrada\./)).toBeVisible();
+  expect(vencimientoConfirmado).toBe(`${dia}T23:20:00.000Z`);
 });
