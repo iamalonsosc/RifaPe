@@ -1,39 +1,64 @@
 .modulo-operaciones {
-  --disponible-fondo: #f1f2f4;
-  --disponible-tinta: #35424b;
-  --disponible-borde: #79858e;
-  --vendido-fondo: #dbe7f7;
-  --vendido-tinta: #203e62;
   min-width: 0;
 }
 
-[data-tema="oscuro"] .modulo-operaciones {
-  --disponible-fondo: #262c31;
-  --disponible-tinta: #eef0f2;
-  --disponible-borde: #6f7d89;
-  --vendido-fondo: #243d55;
-  --vendido-tinta: #c7e1fc;
+.panel-inventario {
+  --numero-disponible-fondo: #f5f8f6;
+  --numero-disponible-tinta: #344b3e;
+  --numero-disponible-borde: #cddbd2;
+  --numero-vendido-fondo: #e1f1fc;
+  --numero-vendido-tinta: #18618d;
+  --numero-vendido-borde: #afcfe3;
+  --numero-reservado-fondo: #fff1dc;
+  --numero-reservado-tinta: #a25c15;
+  --numero-reservado-borde: #eccb9c;
+  --numero-seleccionado-fondo: #d7f5e2;
+  --numero-seleccionado-tinta: #166534;
+  --numero-seleccionado-borde: #34a853;
+  --indicador-inventario-fondo: #ffffff;
+  --indicador-inventario-borde: #cdded2;
+}
+
+[data-tema="oscuro"] .panel-inventario {
+  --numero-disponible-fondo: #20342b;
+  --numero-disponible-tinta: #dce9e1;
+  --numero-disponible-borde: #40594b;
+  --numero-vendido-fondo: #19394d;
+  --numero-vendido-tinta: #8ed5fa;
+  --numero-vendido-borde: #315c77;
+  --numero-reservado-fondo: #3d3020;
+  --numero-reservado-tinta: #ffc179;
+  --numero-reservado-borde: #715332;
+  --numero-seleccionado-fondo: #21523a;
+  --numero-seleccionado-tinta: #86efac;
+  --numero-seleccionado-borde: #4ade80;
+  --indicador-inventario-fondo: #1c3026;
+  --indicador-inventario-borde: #375044;
 }
 
 .panel-inventario [data-estado="disponible"] {
-  --estado-fondo: var(--disponible-fondo);
-  --estado-tinta: var(--disponible-tinta);
+  --estado-fondo: var(--numero-disponible-fondo);
+  --estado-tinta: var(--numero-disponible-tinta);
+  --estado-borde: var(--numero-disponible-borde);
 }
 
 .panel-inventario [data-estado="vendido"] {
-  --estado-fondo: var(--vendido-fondo);
-  --estado-tinta: var(--vendido-tinta);
+  --estado-fondo: var(--numero-vendido-fondo);
+  --estado-tinta: var(--numero-vendido-tinta);
+  --estado-borde: var(--numero-vendido-borde);
 }
 
 .panel-inventario [data-estado="reservado"] {
-  --estado-fondo: var(--reserva-fondo);
-  --estado-tinta: var(--reserva-tinta);
+  --estado-fondo: var(--numero-reservado-fondo);
+  --estado-tinta: var(--numero-reservado-tinta);
+  --estado-borde: var(--numero-reservado-borde);
 }
 
 .panel-inventario [data-estado="seleccionado"],
 .panel-inventario .cuadricula-operaciones [aria-pressed="true"] {
-  --estado-fondo: var(--accent);
-  --estado-tinta: var(--panel);
+  --estado-fondo: var(--numero-seleccionado-fondo);
+  --estado-tinta: var(--numero-seleccionado-tinta);
+  --estado-borde: var(--numero-seleccionado-borde);
 }
 
 .punto-venta {
@@ -73,23 +98,36 @@
 }
 
 .indicadores-inventario > div {
-  background: var(--estado-fondo, var(--soft));
-  color: var(--estado-tinta, var(--ink));
-  padding: 0.5rem 0.65rem;
+  background: var(--indicador-inventario-fondo);
+  border: 1px solid var(--indicador-inventario-borde);
+  padding: 0.45rem 0.55rem;
   border-radius: 0.65rem;
   overflow-wrap: anywhere;
 }
 
 .indicadores-inventario dt {
   font-size: 0.78rem;
-  color: var(--estado-tinta, var(--muted));
+  color: var(--muted);
 }
 
 .indicadores-inventario dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.3rem;
   margin: 0;
+  color: var(--estado-tinta, var(--ink));
   font-size: 1.25rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.indicadores-inventario [data-estado="disponible"] dd {
+  color: var(--ink);
+}
+
+.indicadores-inventario svg {
+  flex: none;
 }
 
 .filtros-inventario {
@@ -156,7 +194,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding-inline: 0.35rem;
+  padding: 0.12rem 0.35rem;
+  border: 1px solid var(--estado-borde);
   border-radius: 0.3rem;
   background: var(--estado-fondo);
   color: var(--estado-tinta);
@@ -193,15 +232,21 @@
 .modulo-operaciones .cuadricula-operaciones button[data-estado] {
   background: var(--estado-fondo, var(--panel));
   color: var(--estado-tinta, var(--ink));
-}
-
-.cuadricula-operaciones [data-estado="disponible"][aria-pressed="false"] {
-  border-color: var(--disponible-borde);
+  border-color: var(--estado-borde, var(--line));
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 .cuadricula-operaciones
-  [data-estado="disponible"][aria-pressed="false"]:hover:not(:disabled) {
-  border-color: var(--foco);
+  button[data-estado="disponible"][aria-pressed="false"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--estado-fondo) 94%, var(--estado-tinta));
+  border-color: color-mix(
+    in srgb,
+    var(--estado-borde) 78%,
+    var(--estado-tinta)
+  );
 }
 
 .modulo-operaciones
@@ -210,8 +255,10 @@
   opacity: 1;
 }
 
-.modulo-operaciones .cuadricula-operaciones [aria-pressed="true"] {
-  border-color: var(--accent);
+@media (prefers-reduced-motion: reduce) {
+  .modulo-operaciones .cuadricula-operaciones button[data-estado] {
+    transition: none;
+  }
 }
 
 .cabecera-seleccion {

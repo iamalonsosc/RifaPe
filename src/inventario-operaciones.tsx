@@ -1,13 +1,39 @@
 import { memo, useMemo, useState, type ReactNode } from "react";
-import { Check, Clock, LockKeyhole } from "lucide-react";
+import {
+  Check,
+  CircleCheck,
+  Clock,
+  Layers,
+  LockKeyhole,
+  Ticket,
+} from "lucide-react";
 import { Campo } from "./controles";
 import { numero, type Numero } from "./datos";
 
 const estados = [
-  { id: "todos", texto: "Todos", indicador: "Total" },
-  { id: "disponible", texto: "Disponibles", indicador: "Disponibles" },
-  { id: "vendido", texto: "Vendidos", indicador: "Vendidos" },
-  { id: "reservado", texto: "Reservados", indicador: "Reservados" },
+  { id: "todos", texto: "Todos", indicador: "Total", Icono: Layers },
+  {
+    id: "disponible",
+    texto: "Disponibles",
+    indicador: "Disponibles",
+    Icono: Ticket,
+  },
+  {
+    id: "vendido",
+    texto: "Vendidos",
+    indicador: "Vendidos",
+    Icono: LockKeyhole,
+  },
+  {
+    id: "reservado",
+    texto: "Reservados",
+    indicador: "Reservados",
+    Icono: Clock,
+  },
+];
+const indicadores = [
+  ...estados,
+  { id: "seleccionado", indicador: "Seleccionados", Icono: CircleCheck },
 ];
 const tamanoPagina = 100;
 const claveVista = "densidadNumerosOperaciones";
@@ -103,16 +129,19 @@ export function InventarioOperaciones({
     <section className="panel-inventario">
       <h2>Números de la rifa</h2>
       <dl className="indicadores-inventario">
-        {estados.map(({ id, indicador }) => (
+        {indicadores.map(({ id, indicador, Icono }) => (
           <div key={id} data-estado={id}>
             <dt>{indicador}</dt>
-            <dd>{cantidades.get(id) ?? 0}</dd>
+            <dd>
+              <Icono size={16} aria-hidden />
+              <span>
+                {id === "seleccionado"
+                  ? seleccion.size
+                  : (cantidades.get(id) ?? 0)}
+              </span>
+            </dd>
           </div>
         ))}
-        <div data-estado="seleccionado">
-          <dt>Seleccionados</dt>
-          <dd>{seleccion.size}</dd>
-        </div>
       </dl>
       {!cantidades.get("disponible") && (
         <p className="aviso-operaciones">

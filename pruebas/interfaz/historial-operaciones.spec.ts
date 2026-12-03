@@ -317,25 +317,60 @@ for (const { cantidad, ancho, tema } of [
     await expect(grid.getByRole("button", { name: "Número 1, vendido", exact: true })).toBeDisabled();
     await expect(grid.getByRole("button", { name: "Número 2, reservado", exact: true })).toBeDisabled();
     await grid.getByRole("button", { name: "Número 3, disponible", exact: true }).press("Enter");
-    const fondos = new Set<string>();
-    for (const [estado, etiqueta, n, estadoCelda] of [
-      ["disponible", "Disponible", 4, "disponible"],
-      ["vendido", "Vendido", 1, "vendido"],
-      ["reservado", "Reservado", 2, "reservado"],
-      ["seleccionado", "Seleccionado", 3, "disponible"],
-    ] as const) {
+    const oscuro = tema === "oscuro";
+    const rgb = (hex: string) => `rgb(${hex.match(/../g)!.map((v) => Number.parseInt(v, 16)).join(", ")})`;
+    const indicadores = page.locator(".indicadores-inventario");
+    const fondoIndicador = rgb(oscuro ? "1c3026" : "ffffff");
+    const bordeIndicador = rgb(oscuro ? "375044" : "cdded2");
+    const neutro = rgb(oscuro ? "eef5f0" : "162a20");
+    const colorEtiqueta = rgb(oscuro ? "bacdc0" : "52655c");
+    const total = indicadores.locator('[data-estado="todos"]');
+    await expect(total).toHaveCSS("background-color", fondoIndicador);
+    await expect(total).toHaveCSS("border-top-color", bordeIndicador);
+    await expect(total.locator("dt")).toHaveCSS("color", colorEtiqueta);
+    await expect(total.locator("dd")).toHaveCSS("color", neutro);
+    await expect(total.locator("svg")).toHaveClass(/lucide-layers/);
+    await expect(total.locator("dd")).toHaveText(String(cantidad));
+
+    const casos = [
+      ["disponible", "Disponible", 4, "disponible", "", "ticket", oscuro ? ["20342b", "dce9e1", "40594b"] : ["f5f8f6", "344b3e", "cddbd2"]],
+      ["vendido", "Vendido", 1, "vendido", "lock-keyhole", "lock-keyhole", oscuro ? ["19394d", "8ed5fa", "315c77"] : ["e1f1fc", "18618d", "afcfe3"]],
+      ["reservado", "Reservado", 2, "reservado", "clock", "clock", oscuro ? ["3d3020", "ffc179", "715332"] : ["fff1dc", "a25c15", "eccb9c"]],
+      ["seleccionado", "Seleccionado", 3, "disponible", "check", "circle-check", oscuro ? ["21523a", "86efac", "4ade80"] : ["d7f5e2", "166534", "34a853"]],
+    ] as const;
+    for (const [estado, etiqueta, n, estadoCelda, icono, iconoIndicador, colores] of casos) {
+      const [fondo, tinta, borde] = colores.map(rgb);
       const leyenda = page.getByRole("list", { name: "Leyenda de números" }).getByText(etiqueta, { exact: true });
-      const { fondo, tinta } = await leyenda.evaluate((elemento) => {
-        const estilo = getComputedStyle(elemento);
-        return { fondo: estilo.backgroundColor, tinta: estilo.color };
-      });
-      fondos.add(fondo);
       const celda = grid.getByRole("button", { name: `Número ${n}, ${estadoCelda}`, exact: true });
-      await expect(celda).toHaveCSS("background-color", fondo);
-      await expect(celda).toHaveCSS("color", tinta);
-      await expect(page.locator(`.indicadores-inventario [data-estado="${estado}"]`)).toHaveCSS("background-color", fondo);
+      for (const elemento of [leyenda, celda]) {
+        await expect(elemento).toHaveCSS("background-color", fondo);
+        await expect(elemento).toHaveCSS("color", tinta);
+        await expect(elemento).toHaveCSS("border-top-color", borde);
+        if (icono) await expect(elemento.locator("svg")).toHaveClass(new RegExp(`lucide-${icono}`));
+        else await expect(elemento.locator("svg")).toHaveCount(0);
+      }
+      const indicador = indicadores.locator(`[data-estado="${estado}"]`);
+      await expect(indicador).toHaveCSS("background-color", fondoIndicador);
+      await expect(indicador).toHaveCSS("border-top-color", bordeIndicador);
+      await expect(indicador.locator("dt")).toHaveCSS("color", colorEtiqueta);
+      await expect(indicador.locator("dd")).toHaveCSS("color", estado === "disponible" ? neutro : tinta);
+      await expect(indicador.locator("svg")).toHaveClass(new RegExp(`lucide-${iconoIndicador}`));
     }
-    expect(fondos.size).toBe(4);
+    if (ancho === 1280) {
+      const filasIndicadores = await indicadores.locator(":scope > div").evaluateAll((tarjetas) =>
+        tarjetas.map((tarjeta) => Math.round(tarjeta.getBoundingClientRect().top)),
+      );
+      expect(new Set(filasIndicadores).size).toBe(1);
+      const libre = grid.getByRole("button", { name: "Número 4, disponible", exact: true });
+      const normal = await libre.boundingBox();
+      await libre.hover();
+      await expect(libre).not.toHaveCSS("background-color", rgb("f5f8f6"));
+      const resaltado = await libre.boundingBox();
+      expect([resaltado?.width, resaltado?.height]).toEqual([normal?.width, normal?.height]);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(libre).toHaveCSS("transition-duration", "0s");
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+    }
     const seleccionados = page.locator('.indicadores-inventario [data-estado="seleccionado"] dd');
     await expect(seleccionados).toHaveText("1");
     await expect(page.locator('.indicadores-inventario [data-estado="disponible"] dd')).toHaveText(String(cantidad - 2));
@@ -362,6 +397,7 @@ for (const { cantidad, ancho, tema } of [
     await expect(resumen.getByText("Descuento total")).toBeVisible();
     await resumen.getByRole("button", { name: "Retirar número 007" }).click();
     await expect(grid.getByRole("button", { name: "Número 7, disponible", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(grid.getByRole("button", { name: "Número 7, disponible", exact: true })).toHaveCSS("background-color", rgb(oscuro ? "20342b" : "f5f8f6"));
     if (cantidad > 100) {
       await page.getByRole("navigation", { name: "Páginas de números" }).getByRole("button", { name: "Siguiente" }).click();
       await expect(page.getByText("Seleccionados en otras páginas: 4.")).toBeVisible();

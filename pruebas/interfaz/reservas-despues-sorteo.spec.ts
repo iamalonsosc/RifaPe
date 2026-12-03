@@ -208,11 +208,9 @@ for (const { ancho, tema } of [
     const boletoSol = lista.getByRole("button", { name: /Sol/ });
     await expect(boletoSol).toContainText("Reservado");
     await expect(boletoSol).toContainText("006");
-    const colorReserva = await page.getByRole("button", { name: "Número 6, reservado" })
-      .evaluate((celda) => ({
-        fondo: getComputedStyle(celda).backgroundColor,
-        tinta: getComputedStyle(celda).color,
-      }));
+    const colorReserva = tema === "oscuro"
+      ? { fondo: "rgb(75, 57, 29)", tinta: "rgb(247, 213, 146)" }
+      : { fondo: "rgb(255, 237, 201)", tinta: "rgb(101, 70, 7)" };
     const estadoReserva = boletoSol.getByText("Reservado", { exact: true });
     await expect(estadoReserva).toHaveCSS("background-color", colorReserva.fondo);
     await expect(estadoReserva).toHaveCSS("color", colorReserva.tinta);
