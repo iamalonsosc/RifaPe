@@ -40,6 +40,8 @@ En **Reglas del sorteo**, un solo botón **Guardar cambios** aplica la regla de 
 
 **Precios en disponibilidad pública.** Antes del sorteo aparecen el precio unitario y las ofertas activas con ahorro que la cotización aplica y el inventario permite comprar. Durante el sorteo se muestra el precio en vivo cuando está vigente, con el precio normal tachado y el porcentaje si hay descuento. Como la cotización en vivo es unitaria, las ofertas se muestran únicamente antes del sorteo. Si la rifa publica sus premios, la consulta informa cuántos siguen pendientes. Un premio de varias extracciones cuenta una vez hasta que termina. La invitación se muestra mientras sea posible registrar una venta nueva. Al finalizar se oculta la promoción y el catálogo sigue disponible según la configuración.
 
+**Enlaces públicos.** El enlace de disponibilidad que se comparte antes, durante y después del sorteo y los enlaces de boletos nuevos usan el dominio público configurado. Los QR y WhatsApp usan esos mismos enlaces. Los tokens emitidos siguen siendo válidos en sus rutas de Cloudflare Pages y del sitio anterior de Netlify mientras esté publicado.
+
 **Texto acordado para «Sin definir»**: «Por el momento no está definido, consultar el link de su boleto 7 días antes del evento.»
 
 **Decisión visual del boleto.** El texto blanco con contorno oscuro mantiene la legibilidad. La plataforma aparece con su nombre e ícono junto al participante. El enlace completo viaja en el mensaje virtual; el mensaje presencial admite dirección y enlace opcional de Google Maps.

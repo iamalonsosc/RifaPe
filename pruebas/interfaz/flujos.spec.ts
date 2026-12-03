@@ -377,7 +377,16 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   const opcion = page.getByRole("switch", { name: "Incluir Números sin pagar" });
   await page.getByLabel("Habilitar enlace público").click();
   await expect(page.getByLabel("Habilitar enlace público")).toBeChecked();
-  await expect(page.getByRole("link",{name:"Vista previa"})).toHaveAttribute("href",new RegExp("/disponibilidad/"+usuario+"$"));
+  const basePublica = process.env.BASE_PUBLICA_PRUEBAS || page.url();
+  const rutaDisponibilidad = "/disponibilidad/" + usuario;
+  const urlDisponibilidad = new URL(rutaDisponibilidad, basePublica).href;
+  const urlLocal = new URL(rutaDisponibilidad, page.url()).href;
+  await expect(page.getByRole("link", { name: "Vista previa" })).toHaveAttribute("href", urlDisponibilidad);
+  if (urlDisponibilidad !== urlLocal) {
+    await page.context().route(urlDisponibilidad, (route) =>
+      route.fulfill({ status: 302, headers: { location: urlLocal } }),
+    );
+  }
   await page.context().route("**/functions/v1/consultar-disponibilidad", (route) =>
     route.fulfill({ json: { nombre: "Rifa de prueba", estado: "activa", numeros: [7, 9], premios: [] } }),
   );
@@ -391,6 +400,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   const enlaceCompartido = new URL((await compartir.getAttribute("href"))!);
   expect(enlaceCompartido.host).toBe("web.whatsapp.com");
   expect(enlaceCompartido.searchParams.get("text")).toContain("🎟️ ¡Consulta nuestra rifa!");
+  expect(enlaceCompartido.searchParams.get("text")).toContain(urlDisponibilidad);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button",{name:"Copiar mensaje", exact:true}).click();
   await expect.poll(()=>page.evaluate(async ()=>(await navigator.clipboard.readText()).replaceAll("\r\n","\n"))).toBe(enlaceCompartido.searchParams.get("text"));
@@ -408,7 +418,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.locator(".configuracion-enlaces").getByRole("button", { name: "Copiar enlace", exact: true }).click();
   await expect(page.getByRole("status").filter({hasText:"Enlace copiado."})).toBeVisible();
-  expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain("/disponibilidad/"+usuario);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(urlDisponibilidad);
   const regenerar = page.getByRole("button", {name:"Regenerar enlace"});
   page.once("dialog", dialog => dialog.dismiss());
   await regenerar.click();
@@ -651,7 +661,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
 
     "Alonso",
     "007",
-    "/boleto/",
+    new URL("/boleto/", basePublica).href,
   ])
     expect(mensaje).toContain(contenido);
   await page.evaluate(() => {
@@ -701,7 +711,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     const png = PNG.sync.read(Buffer.from(contenido));
     expect(
       jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data,
-    ).toBe(new URL("/boleto/" + nombre.slice(7, -4), page.url()).href);
+    ).toBe(new URL("/boleto/" + nombre.slice(7, -4), basePublica).href);
   }
   await page
     .getByText("Plantilla de los boletos de esta rifa", { exact: true })

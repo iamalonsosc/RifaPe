@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Administración privada de rifas en Perú",
   "scripts": {
-    "test": "node --test pruebas/base.test.mjs",
+    "test": "node --test pruebas/base.test.mjs pruebas/cors.test.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "lint": "eslint",

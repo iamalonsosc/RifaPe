@@ -4,6 +4,8 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 3 de diciembre de 2026 · validación de encabezados de Netlify | El build de Netlify omite el archivo de reglas de Cloudflare Pages y aplica las cabeceras definidas en `netlify.toml`. |
+| 3 de diciembre de 2026 · compatibilidad con Cloudflare Pages | CORS común para las dos consultas públicas con orígenes explícitos. Los enlaces compartidos, QR y mensajes usan una base pública estable. Cloudflare Pages recibe las cabeceras de seguridad de la SPA. |
 | 3 de diciembre de 2026 · Mejora UI/UX 04 local | Premios con tarjetas y lista compacta, búsqueda, filtros, indicadores, panel lateral de alta y edición, confirmación de eliminación y vista previa de un movimiento por guardado. |
 | 3 de diciembre de 2026 · confirmación de copia en la ficha | El botón indica que está copiando y muestra «Copiado» cuando el navegador confirma la escritura. Si la solicitud queda pendiente durante dos segundos o falla, se abre el enlace seleccionado para copiarlo manualmente. |
 | 3 de diciembre de 2026 · corrección UI/UX 03.2 | Página pública y Copiar enlace apuntan a la disponibilidad habilitada. La confirmación de copia conserva la altura de la cabecera y el enlace se puede seleccionar si el navegador bloquea el portapapeles. |
@@ -36,6 +38,8 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 | `56e9dc9`, migraciones 1–10 | Base de rifas, participantes, reservas, ventas, abonos, resumen financiero, sorteos, boletos públicos, imágenes y edición de plantillas. |
 
 ## Evidencia de verificación
+
+Para Cloudflare Pages pasaron 50 pruebas de Node con PostgreSQL temporal, incluidas siete de CORS, y 29 recorridos de Edge con Supabase simulado. El recorrido de difusión se repitió desde un origen local con la base pública de Cloudflare y comprobó el portapapeles, WhatsApp y los QR del ZIP. También pasaron ESLint y la compilación con las variables públicas de prueba. La publicación y la comprobación en los dominios alojados están pendientes.
 
 Para el ajuste de confirmación pasaron 9 recorridos en Edge local con Supabase simulado, ESLint y la compilación. El recorrido de la ficha comprobó el portapapeles real, una solicitud rechazada y una sin respuesta, con confirmación visible y sin desplazamiento en móvil. Queda pendiente comprobarlo en Opera GX.
 

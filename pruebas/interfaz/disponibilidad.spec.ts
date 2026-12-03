@@ -1,5 +1,21 @@
 import { test, expect } from "@playwright/test";
 
+test("El enlace heredado de rifa consulta el mismo token sin iniciar sesión", async ({ page }) => {
+  const token = "31f29e51-292a-41a2-8695-a9cd43bc2a9e";
+  await page.route("**/functions/v1/consultar-boleto", async (route) => {
+    expect(new URL(route.request().url()).origin).toBe(new URL(page.url()).origin);
+    expect(route.request().postDataJSON()).toEqual({ token });
+    await route.fulfill({ json: {
+      tipo: "rifa", nombre: "Sorteo de diciembre", estado: "terminada",
+      fecha: "2026-12-01T15:00:00Z", precio: 10, ofertas: [],
+    } });
+  });
+
+  await page.goto("/rifa/" + token);
+  await expect(page.getByRole("heading", { name: "Sorteo de diciembre" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rifa terminada" })).toBeVisible();
+});
+
 test("Precios, ofertas y premios pendientes en ambos temas y durante el sorteo", async ({ page }) => {
   const datos = {
     nombre: "Gran rifa navideña",

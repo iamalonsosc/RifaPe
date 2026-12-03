@@ -64,18 +64,17 @@ Con Supabase CLI instalada, desde la carpeta del proyecto:
 ```sh
 supabase login
 supabase link --project-ref TU_PROJECT_REF
-supabase secrets set ORIGEN_APLICACION=https://TU-SITIO.netlify.app
 supabase functions deploy consultar-boleto --no-verify-jwt
 supabase functions deploy consultar-disponibilidad --no-verify-jwt
 ```
 
-Configura el secreto `ORIGEN_APLICACION` con el origen exacto, sin barra final. En desarrollo, Vite reenvía las consultas públicas de rifas, boletos y disponibilidad al Supabase de `VITE_SUPABASE_URL` desde el mismo origen local.
+La lista CORS común permite `https://rifape.pages.dev`, `https://rifapes.netlify.app`, `http://localhost:5173` y `http://127.0.0.1:5173`. La publicación de esta corrección requiere desplegar ambas funciones y usa las variables internas que Supabase ya proporciona. Puedes conservar `ORIGEN_APLICACION` como origen adicional exacto, sin barra final. En desarrollo, Vite reenvía las consultas públicas de rifas, boletos y disponibilidad al Supabase de `VITE_SUPABASE_URL` desde el mismo origen local.
 
 Las dos funciones validan el UUID y comparten un límite de 60 consultas por minuto y por clave de origen. Cada una llama exclusivamente a su propia consulta SQL. Comprueba el comportamiento del encabezado del proxy en el despliegue. Si el proxy agrupa varias conexiones bajo una IP, compartirán el límite. El boleto conserva los datos históricos de emisión y se presenta con la plantilla vigente de la rifa. El destino de transmisión se consulta en el momento. Los boletos anulados solo muestran su estado.
 
 ## 4. Iniciar la aplicación
 
-Usa Node.js 24 LTS y npm. Copia `.env.example` a `.env.local`. Completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con el Project URL y la publishable key de Supabase. Reinicia Vite después de modificar estas variables.
+Usa Node.js 24 LTS y npm. Copia `.env.example` a `.env.local`. Completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con el Project URL y la publishable key de Supabase. Deja `VITE_PUBLIC_BASE_URL` vacío en desarrollo si quieres generar enlaces hacia el servidor local. Reinicia Vite después de modificar estas variables.
 
 ```sh
 npm ci
@@ -84,11 +83,13 @@ npm run dev
 
 Abre la dirección que indica Vite. Entra con tu cuenta, crea una rifa y agrega sus premios en el orden de revelación. Registra participantes desde el menú lateral o desde la selección de números. Al guardar la plantilla, los cambios de presentación se aplican también a los boletos emitidos. Vuelve a descargar las imágenes o PDF que quieras actualizar.
 
-## 5. Desplegar en Netlify
+## 5. Desplegar en Cloudflare Pages
 
-Importa el proyecto a Netlify con `npm run build` como comando, `dist` como directorio publicado y las dos variables públicas configuradas en el entorno de build. `netlify.toml` incluye las rutas SPA y encabezados. También puedes ejecutar el build con las variables locales y subir el contenido compilado de `dist` usando la opción de despliegue manual.
+En Cloudflare Pages usa Node 24, `npm run build` como comando y `dist` como directorio de salida. En Producción y Vista previa configura `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y `VITE_PUBLIC_BASE_URL=https://rifape.pages.dev`. El build usa esa base para los enlaces, QR y mensajes e incluye `public/_headers`. Si la variable de base pública falta en un build de producción, el código usa `https://rifape.pages.dev`. Cloudflare Pages resuelve las rutas directas de la SPA con `index.html`. Conserva publicado el sitio anterior en Netlify para los QR y enlaces emitidos hacia ese dominio. Su configuración sigue en `netlify.toml`.
 
-Configura la Site URL de Auth y `ORIGEN_APLICACION` con el dominio definitivo. Emite los boletos desde ese dominio para que sus QR apunten a una dirección estable.
+En Supabase Auth, el dominio de producción es `https://rifape.pages.dev`. Revisa la Site URL y conserva los destinos de redirección de Netlify si los usas en tus flujos de Auth. Para probar consultas directamente desde una vista previa, usa un origen estable y autorízalo explícitamente mediante `ORIGEN_APLICACION` en el Supabase de pruebas. Los enlaces que se compartan desde esa vista previa siguen usando la base pública configurada.
+
+Para validar esta corrección, comprueba `OPTIONS` en las dos funciones desde Cloudflare, Netlify y un origen ajeno. Los orígenes permitidos reciben 204, su propio `Access-Control-Allow-Origin` y `Vary: Origin`. Un origen ajeno recibe 403 en el preflight. Después abre y recarga `/disponibilidad/:token`, `/boleto/:token` y un enlace legado `/rifa/:token`, prueba la actualización periódica de disponibilidad y verifica los resultados desde el panel autenticado. Comprueba también que el QR y WhatsApp nuevos usen el dominio de Cloudflare y que un QR viejo siga abriendo la URL de Netlify.
 
 ## 6. Verificación por fase
 
@@ -170,10 +171,10 @@ Si al guardar aparece `Could not find the function public.configurar_participaci
 
 ### Probar y publicar la disponibilidad pública
 
-1. En Supabase de **pruebas**, aplica las migraciones pendientes hasta la 19. Despliega las funciones del apartado 3 en ese proyecto. Configura `ORIGEN_APLICACION` con el origen exacto del frontend de pruebas y apunta sus dos variables `VITE_SUPABASE_*` al mismo proyecto. Para una instancia local inicializada puedes usar `supabase migration up --local` y `supabase functions serve`.
+1. En Supabase de **pruebas**, aplica las migraciones pendientes hasta la 19. Despliega las funciones del apartado 3 en ese proyecto. Si el frontend de pruebas usa otro origen, configúralo en `ORIGEN_APLICACION`. Apunta sus dos variables `VITE_SUPABASE_*` al mismo proyecto. Para una instancia local inicializada puedes usar `supabase migration up --local` y `supabase functions serve`.
 2. Abre **Rifas → tu rifa → Configuración → Enlace y difusión**, habilita el enlace y cópialo. Ábrelo en una ventana privada. Busca 7 y 007, activa el filtro de disponibles y expande los premios. Vende un número y reserva otro en administración. Tras la siguiente actualización comprueba su ocupación y libera la reserva. Un vencimiento se refleja cuando la base libera el número.
 3. Cambia cada opción de información visible. Revisa la vista previa y el texto de WhatsApp. Oculta los premios y comprueba también el catálogo del boleto. Regenera el enlace, recarga el anterior y prueba el nuevo. Deshabilítalo y comprueba el resultado desde una ventana privada. En un sitio de pruebas de Netlify abre directamente la ruta, recárgala y verifica los encabezados `X-Robots-Tag` y `Cache-Control`.
-4. Para **producción**, después de validar y autorizar la publicación, confirma el proyecto de destino, respalda la base y aplica las migraciones pendientes en orden. Despliega `consultar-disponibilidad` con los comandos del apartado 3 y el origen de producción. Una función `consultar-boleto` ya publicada sigue siendo compatible. Publica el frontend en Netlify con el `netlify.toml` del repositorio. Comprueba un boleto anterior y un enlace de disponibilidad habilitado expresamente en el sitio final.
+4. Para habilitar disponibilidad por primera vez en **producción**, después de validar y autorizar la publicación, confirma el proyecto de destino, respalda la base y aplica las migraciones pendientes en orden. Para la corrección de CORS en un proyecto que ya ofrece disponibilidad, basta con publicar las dos funciones del apartado 3 y el frontend del apartado 5. Comprueba un boleto anterior y un enlace de disponibilidad habilitado expresamente en el sitio final.
 
 ### Actualizar desde disponibilidad pública versión 18
 

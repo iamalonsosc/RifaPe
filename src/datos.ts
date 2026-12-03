@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { urlPublica } from "./enlaces-publicos";
 const url = import.meta.env.VITE_SUPABASE_URL,
   clave = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const consultasPublicas = [
@@ -52,7 +53,7 @@ export interface Rifa {
 
 export function enlaceDisponibilidad(rifa: Rifa) {
   return rifa.disponibilidad_habilitada && rifa.token_disponibilidad
-    ? "/disponibilidad/" + encodeURIComponent(rifa.token_disponibilidad)
+    ? urlPublica("/disponibilidad/" + encodeURIComponent(rifa.token_disponibilidad))
     : undefined;
 }
 
