@@ -122,7 +122,10 @@ export function Ayuda({ tema }: { tema: keyof typeof explicaciones }) {
           tactil.current = false;
         }}
         onKeyDown={(e) => {
-          if (e.key === "Escape") cerrar();
+          if (e.key === "Escape" && abierta) {
+            e.preventDefault();
+            cerrar();
+          }
         }}
       >
         <CircleHelp size={16} />
@@ -139,7 +142,7 @@ export function Ayuda({ tema }: { tema: keyof typeof explicaciones }) {
           >
             {explicaciones[tema]}
           </span>,
-          document.fullscreenElement ?? document.body,
+          boton.current?.closest("dialog[open]") ?? document.fullscreenElement ?? document.body,
         )}
     </>
   );

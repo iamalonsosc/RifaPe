@@ -4,7 +4,8 @@ Corte de revisión: 30 de noviembre de 2026. Este registro distingue tareas abie
 
 | Estado | Módulo | Siguiente comprobación o criterio de cierre |
 |---|---|---|
-| Pendiente de aprobación visual | Administración individual (UI/UX 03.2) | Revisar la cabecera expandida y plegada y las cinco pestañas en ambos temas con una rifa del entorno de pruebas. Aprobar la etapa antes de iniciar la 04 de premios. |
+| Pendiente de aprobación visual | Administración individual (UI/UX 03.2) | Revisar la cabecera expandida y plegada y las cinco pestañas en ambos temas con una rifa del entorno de pruebas. |
+| Pendiente de aprobación visual | Premios (UI/UX 04) | Revisar las tarjetas, la lista y el panel lateral en ambos temas con una rifa del entorno de pruebas. La prioridad en el boleto no identifica un premio principal. El orden se guarda un movimiento por transacción con la operación existente. La etapa 05 queda pendiente de la aprobación visual. |
 | Pendiente de aprobación visual | Biblioteca de rifas (UI/UX 03.1) | Revisar tarjetas y lista en ambos temas, incluida la imagen de una rifa del entorno de pruebas. |
 | Pendiente de validación en destino | Reportes y devoluciones (Mejora 05) | Aplicar las migraciones 24 y 25 en el Supabase de pruebas y repetir el recorrido del [README.md](README.md#validar-reportes-rentabilidad-y-devoluciones). Conciliar el XLSX con el balance del entorno y comprobar el rendimiento con el volumen real de movimientos. |
 | Pendiente de validación en destino | Rendimiento comercial (Mejora 05.1) | Aplicar la migración 26 después de la 25 en Supabase de pruebas y seguir el [recorrido comercial](README.md#validar-rendimiento-y-proyección-comercial). Contrastar el alcance histórico con las operaciones del entorno y revisar los tres bloques comerciales del XLSX. |

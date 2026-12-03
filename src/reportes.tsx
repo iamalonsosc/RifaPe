@@ -14,7 +14,7 @@ import {
   type Premio,
   type Rifa,
 } from "./datos";
-import { EditorPremio } from "./gestion";
+import { EditorPremio } from "./editor-premio";
 import {
   calcularComercial,
   descripcionOferta,

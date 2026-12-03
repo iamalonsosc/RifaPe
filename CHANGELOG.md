@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 3 de diciembre de 2026 · Mejora UI/UX 04 local | Premios con tarjetas y lista compacta, búsqueda, filtros, indicadores, panel lateral de alta y edición, confirmación de eliminación y vista previa de un movimiento por guardado. |
 | 3 de diciembre de 2026 · confirmación de copia en la ficha | El botón indica que está copiando y muestra «Copiado» cuando el navegador confirma la escritura. Si la solicitud queda pendiente durante dos segundos o falla, se abre el enlace seleccionado para copiarlo manualmente. |
 | 3 de diciembre de 2026 · corrección UI/UX 03.2 | Página pública y Copiar enlace apuntan a la disponibilidad habilitada. La confirmación de copia conserva la altura de la cabecera y el enlace se puede seleccionar si el navegador bloquea el portapapeles. |
 | 3 de diciembre de 2026 · Mejora UI/UX 03.2 local | Cabecera de rifa plegable con imagen, estado, datos del sorteo, acciones rápidas e inventario segmentado. Barra de módulos con iconos y desplazamiento móvil. Retorno al Resumen o a la biblioteca con sus filtros, orden y página. |

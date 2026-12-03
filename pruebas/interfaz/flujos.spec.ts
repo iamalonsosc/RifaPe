@@ -406,7 +406,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     await expect(visibilidad).toBeChecked();
   }
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.getByRole("button", {name:"Copiar enlace"}).click();
+  await page.locator(".configuracion-enlaces").getByRole("button", { name: "Copiar enlace", exact: true }).click();
   await expect(page.getByRole("status").filter({hasText:"Enlace copiado."})).toBeVisible();
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain("/disponibilidad/"+usuario);
   const regenerar = page.getByRole("button", {name:"Regenerar enlace"});
@@ -439,9 +439,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     .click();
   await expect.poll(() => incluir).toBe(false);
   await page.getByRole("button", { name: "Premios", exact: true }).click();
-  const alta = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Agregar premio" }) });
+  await page.getByRole("button", { name: "Agregar primer premio" }).click();
+  const alta = page.getByRole("dialog", { name: "Agregar premio" });
   const ayuda = alta.getByRole("button", {
     name: "Ayuda sobre Número ganador",
   });
@@ -462,19 +461,18 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect(page.getByRole("tooltip")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await alta.getByLabel("Nombre del premio").fill("Ventilador");
-  await alta.getByRole("switch", { name: "Sorpresa" }).check();
+  await alta.getByRole("switch", { name: "Premio sorpresa" }).check();
   await alta.getByRole("switch", { name: "Destacar en boleto" }).check();
   await alta.getByLabel("Prioridad en el boleto").selectOption("3");
-  await alta.getByRole("button", { name: "Guardar" }).click();
-  const editar = page
-    .locator("details")
-    .filter({ has: page.locator("summary", { hasText: "Ventilador" }) });
-  await editar.locator("summary").click();
-  await expect(editar.getByRole("switch", { name: "Sorpresa" })).toBeChecked();
+  await alta.getByRole("button", { name: "Guardar premio" }).click();
+  await page.getByRole("button", { name: "Editar premio" }).click();
+  const editar = page.getByRole("dialog", { name: "Editar premio" });
+  await expect(editar.getByRole("switch", { name: "Premio sorpresa" })).toBeChecked();
   await expect(
     editar.getByRole("switch", { name: "Destacar en boleto" }),
   ).toBeChecked();
   await expect(editar.getByLabel("Prioridad en el boleto")).toHaveValue("3");
+  await editar.getByRole("button", { name: "Cerrar panel" }).click();
   await page.getByRole("button", { name: "Números y ventas" }).click();
   await expect(
     page.getByRole("heading", { name: "Números de la rifa" }),

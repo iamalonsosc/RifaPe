@@ -19,6 +19,9 @@ export function Formulario({
   ayuda,
   clase,
   alCompletar,
+  cancelar,
+  textoCancelar = "Cancelar",
+  alProcesar,
 }: {
   children: ReactNode;
   guardar: (f: FormData) => Promise<unknown>;
@@ -29,6 +32,9 @@ export function Formulario({
   peligro?: boolean;
   ayuda?: TemaAyuda;
   alCompletar?: () => void;
+  cancelar?: () => void;
+  textoCancelar?: string;
+  alProcesar?: (ocupado: boolean) => void;
 }) {
   const [ocupado, set] = useState(false),
     [aviso, msg] = useState("");
@@ -39,6 +45,7 @@ export function Formulario({
     bloqueo.current = true;
     const form = e.currentTarget;
     set(true);
+    alProcesar?.(true);
     msg("");
     try {
       await guardar(new FormData(form));
@@ -50,6 +57,7 @@ export function Formulario({
     } finally {
       set(false);
       bloqueo.current = false;
+      alProcesar?.(false);
     }
   }
   return (
@@ -57,6 +65,7 @@ export function Formulario({
       <fieldset disabled={ocupado}>
         {children}
         <span className="accion-form">
+          {cancelar && <button type="button" onClick={cancelar}>{textoCancelar}</button>}
           <button disabled={deshabilitado} className={peligro ? "principal peligro" : "principal"} type="submit">
             {ocupado ? "Procesando…" : accion}
           </button>

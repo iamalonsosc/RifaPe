@@ -228,7 +228,12 @@ for (const inmediata of [true, false]) {
       });
 
     const abrir = async (p: Page, tab: string) => {
-      await p.getByRole("button", { name: new RegExp(nombre) }).click();
+      if ((p.viewportSize()?.width ?? 1280) <= 960)
+        await p.getByRole("button", { name: "Abrir menú" }).click();
+      await p.getByRole("navigation", { name: "Módulos" })
+        .getByRole("button", { name: "Rifas", exact: true }).click();
+      await p.getByRole("article", { name: nombre })
+        .getByRole("button", { name: /^(Gestionar rifa|Continuar sorteo|Ver detalles)$/ }).click();
       await p.getByRole("button", { name: tab, exact: true }).click();
     };
     const vender = async (p: Page, n: number) => {
