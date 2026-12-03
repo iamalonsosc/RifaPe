@@ -258,6 +258,11 @@ test("Actualizar historial y contadores tras venta, reserva, cancelación y anul
   await expect(categoria(page, "Ventas · 11")).toBeVisible();
   await expect(page.getByText("Mostrando 11–12 de 12 operaciones.")).toBeVisible();
   await asignar(13, "reserva");
+  const aviso = page.locator(".notificacion-operacion");
+  await expect(aviso.getByRole("status")).toHaveText("Reserva registrada.");
+  await expect(aviso).toHaveCSS("background-color", "rgb(255, 237, 201)");
+  await aviso.getByRole("button", { name: "Cerrar notificación de reserva" }).click();
+  await expect(aviso.getByRole("status")).toBeEmpty();
   await expect(categoria(page, "Reservas · 1")).toBeVisible();
   await expect(page.getByText("Mostrando 11–13 de 13 operaciones.")).toBeVisible();
   await navegacion(page).getByRole("button", { name: "Primera página" }).click();
@@ -409,7 +414,7 @@ test("Recuperar la carga y conservar la selección mientras se registra una vent
   expect(ventas).toBe(1);
   await page.clock.install();
   await registrar.click();
-  const aviso = page.locator(".notificacion-venta");
+  const aviso = page.locator(".notificacion-operacion");
   await expect(aviso.getByRole("status")).toHaveText("Venta registrada.");
   await expect(aviso).toHaveCSS("position", "fixed");
   await expect(aviso.getByRole("button", { name: "Cerrar notificación de venta" })).toBeVisible();
@@ -444,6 +449,7 @@ test("Consultar el desglose histórico y el progreso de una venta pagada", async
 });
 
 test("Registrar un vencimiento futuro en hora de Perú", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tema", "oscuro"));
   const dia = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
   let vencimientoConfirmado = "";
   await simularOperaciones(page, 0, false, {
@@ -468,10 +474,18 @@ test("Registrar un vencimiento futuro en hora de Perú", async ({ page }) => {
   await reservar.click();
   await expect(page.getByText("Indica una fecha y hora futuras de Perú.")).toBeVisible();
   expect(vencimientoConfirmado).toBe("");
+  const aviso = page.locator(".notificacion-operacion");
+  await expect(aviso.getByRole("status")).toBeEmpty();
   await fechaVence.fill(dia);
+  await page.clock.install();
   await reservar.click();
-  await expect(page.getByText(/Reserva registrada\./)).toBeVisible();
+  await expect(aviso.getByRole("status")).toHaveText("Reserva registrada.");
+  await expect(aviso).toHaveCSS("position", "fixed");
+  await expect(aviso).toHaveCSS("background-color", "rgb(75, 57, 29)");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(vencimientoConfirmado).toBe(`${dia}T23:20:00.000Z`);
+  await page.clock.fastForward(8000);
+  await expect(aviso.getByRole("status")).toBeEmpty();
 });
 
 test("Acordeón, borrador, filtros y registro idempotente de abonos", async ({ page }) => {

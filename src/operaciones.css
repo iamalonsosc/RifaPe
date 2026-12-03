@@ -199,11 +199,14 @@
   border-color: var(--disponible-borde);
 }
 
-.cuadricula-operaciones [data-estado="disponible"][aria-pressed="false"]:hover:not(:disabled) {
+.cuadricula-operaciones
+  [data-estado="disponible"][aria-pressed="false"]:hover:not(:disabled) {
   border-color: var(--foco);
 }
 
-.modulo-operaciones .cuadricula-operaciones :is([data-estado="vendido"], [data-estado="reservado"]):disabled {
+.modulo-operaciones
+  .cuadricula-operaciones
+  :is([data-estado="vendido"], [data-estado="reservado"]):disabled {
   opacity: 1;
 }
 
@@ -322,23 +325,14 @@
   font-weight: 650;
 }
 
-.resultado-operacion {
-  margin-bottom: 1rem;
-  color: var(--accent);
-}
-
-.resultado-operacion p {
-  margin: 0.25rem 0;
-}
-
-.notificacion-venta {
+.notificacion-operacion {
   position: fixed;
   inset-inline-end: max(0.75rem, env(safe-area-inset-right));
   inset-block-end: max(0.75rem, env(safe-area-inset-bottom));
   z-index: 10;
 }
 
-.notificacion-venta[data-visible="true"] {
+.notificacion-operacion[data-tipo] {
   display: flex;
   align-items: start;
   gap: 0.6rem;
@@ -351,21 +345,27 @@
   color: var(--accent);
 }
 
-.notificacion-venta strong {
+.notificacion-operacion[data-tipo="reserva"] {
+  border-color: var(--reserva-tinta);
+  background: var(--reserva-fondo);
+  color: var(--reserva-tinta);
+}
+
+.notificacion-operacion strong {
   display: flex;
   align-items: center;
   gap: 0.45rem;
   min-height: 2rem;
 }
 
-.notificacion-venta button {
+.notificacion-operacion button {
   display: grid;
   place-items: center;
   padding: 0.35rem;
   color: inherit;
 }
 
-.notificacion-venta ul {
+.notificacion-operacion ul {
   max-block-size: min(35dvh, 12rem);
   margin: 0.15rem 0;
   padding-inline-start: 1.4rem;
@@ -436,11 +436,17 @@
   .punto-venta[data-asignacion="true"] {
     grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 1fr);
   }
-
 }
 
 @media (min-width: 1100px) and (min-height: 820px) {
-  .panel-asignacion:not(:has(.selector-persona form, .selector-persona > div button, input[name="dia"]:enabled, details[open])) {
+  .panel-asignacion:not(
+    :has(
+      .selector-persona form,
+      .selector-persona > div button,
+      input[name="dia"]:enabled,
+      details[open]
+    )
+  ) {
     position: sticky;
     top: calc(var(--alto-encabezado) + 1rem);
   }

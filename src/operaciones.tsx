@@ -265,6 +265,15 @@ type ParticipacionVenta = {
   participacion:
     "actual" | "siguiente" | "sin_pago" | "excluido" | "sin_premio";
 };
+type AvisoOperacion = {
+  tipo: "venta" | "reserva" | "abono";
+  participaciones?: ParticipacionVenta[];
+};
+const confirmaciones = {
+  venta: "Venta registrada.",
+  reserva: "Reserva registrada.",
+  abono: "Abono registrado.",
+};
 const destinoParticipacion: Record<
   ParticipacionVenta["participacion"],
   string
@@ -309,16 +318,15 @@ export function Operaciones({
   const [cargado, marcarCargado] = useState(false);
   const [errorCarga, indicarErrorCarga] = useState("");
   const [ocupado, procesar] = useState(false);
-  const [resultado, mostrarResultado] = useState("");
   const idAsignacion = useId();
   const grupoOperaciones = useId();
   const borradoresAbono = useRef(new Map<string, BorradorAbono>());
-  const [abonoGuardado, confirmarAbono] = useState<object | null>(null);
+  const [aviso, mostrarAviso] = useState<AvisoOperacion | null>(null);
   useEffect(() => {
-    if (!abonoGuardado) return;
-    const aviso = window.setTimeout(() => confirmarAbono(null), 8000);
-    return () => window.clearTimeout(aviso);
-  }, [abonoGuardado]);
+    if (!aviso || aviso.participaciones?.length) return;
+    const temporizador = window.setTimeout(() => mostrarAviso(null), 8000);
+    return () => window.clearTimeout(temporizador);
+  }, [aviso]);
   const fuentesHistoricas = useRef<{
     clave: string;
     consulta: Promise<FuentesComerciales>;
@@ -350,7 +358,6 @@ export function Operaciones({
     numerosSeleccionados.length === sel.length &&
     numerosSeleccionados.every((n) => n.estado === "disponible");
   const alternarNumero = useCallback((id: string) => {
-    mostrarResultado("");
     elegir((ids) =>
       ids.includes(id) ? ids.filter((actual) => actual !== id) : [...ids, id],
     );
@@ -455,14 +462,6 @@ export function Operaciones({
         ? guardado
         : tamanosHistorial[0];
   });
-  const [ventaGuardada, confirmarVenta] = useState<ParticipacionVenta[] | null>(
-    null,
-  );
-  useEffect(() => {
-    if (!ventaGuardada || ventaGuardada.length > 0) return;
-    const aviso = window.setTimeout(() => confirmarVenta(null), 8000);
-    return () => window.clearTimeout(aviso);
-  }, [ventaGuardada]);
   const [estadoVentas, actualizarVentas] = useState<{
     abiertas: boolean;
     puede_vender: boolean;
@@ -515,11 +514,10 @@ export function Operaciones({
     }
   }
   async function registrarVenta(args: Record<string, unknown>) {
-    confirmarVenta(null);
-    confirmarAbono(null);
+    mostrarAviso(null);
     if (r.estado !== "en_sorteo") {
       await ejecutar("registrar_venta_cotizada", args);
-      confirmarVenta([]);
+      mostrarAviso({ tipo: "venta" });
       return;
     }
     try {
@@ -527,7 +525,7 @@ export function Operaciones({
         "registrar_venta_en_vivo_cotizada",
         args,
       );
-      confirmarVenta(participacion);
+      mostrarAviso({ tipo: "venta", participaciones: participacion });
     } finally {
       recargar();
     }
@@ -705,51 +703,34 @@ export function Operaciones({
           El sorteo terminó. Puedes cobrar o cancelar las reservas pendientes.
         </p>
       )}
-      {resultado && (
-        <div className="aviso-operaciones resultado-operacion" role="status">
-          <p>{resultado}</p>
-        </div>
-      )}
-      <div
-        className="notificacion-venta"
-        data-visible={ventaGuardada !== null || abonoGuardado !== null}
-      >
+      <div className="notificacion-operacion" data-tipo={aviso?.tipo}>
         <div role="status">
-          {ventaGuardada && (
+          {aviso && (
             <>
               <strong>
-                <CircleCheck size={18} aria-hidden /> Venta registrada.
+                <CircleCheck size={18} aria-hidden />{" "}
+                {confirmaciones[aviso.tipo]}
               </strong>
-              {ventaGuardada.length > 0 && (
+              {!!aviso.participaciones?.length && (
                 <ul tabIndex={0} aria-label="Participación en el sorteo">
-                  {ventaGuardada.map(({ numero: valor, participacion }) => (
-                    <li key={valor}>
-                      El número {numero(valor)}{" "}
-                      {destinoParticipacion[participacion]}
-                    </li>
-                  ))}
+                  {aviso.participaciones.map(
+                    ({ numero: valor, participacion }) => (
+                      <li key={valor}>
+                        El número {numero(valor)}{" "}
+                        {destinoParticipacion[participacion]}
+                      </li>
+                    ),
+                  )}
                 </ul>
               )}
             </>
           )}
-          {abonoGuardado && !ventaGuardada && (
-            <strong>
-              <CircleCheck size={18} aria-hidden /> Abono registrado.
-            </strong>
-          )}
         </div>
-        {(ventaGuardada || abonoGuardado) && (
+        {aviso && (
           <button
             type="button"
-            aria-label={
-              ventaGuardada
-                ? "Cerrar notificación de venta"
-                : "Cerrar notificación de abono"
-            }
-            onClick={() => {
-              confirmarVenta(null);
-              confirmarAbono(null);
-            }}
+            aria-label={`Cerrar notificación de ${aviso.tipo}`}
+            onClick={() => mostrarAviso(null)}
           >
             <X size={17} aria-hidden />
           </button>
@@ -888,6 +869,7 @@ export function Operaciones({
                       p_total: cotizacion?.total,
                     });
                   } else {
+                    mostrarAviso(null);
                     await ejecutar("reservar_numeros", {
                       ...args,
                       p_vencimiento: vence
@@ -899,13 +881,10 @@ export function Operaciones({
                           ).toISOString()
                         : null,
                     });
+                    mostrarAviso({ tipo: "reserva" });
                   }
                   elegir([]);
                   seleccionar(null);
-                  if (modo === "reserva")
-                    mostrarResultado(
-                      "Reserva registrada. Puedes gestionarla en el historial.",
-                    );
                 }}
               >
                 <Campo titulo="Operación">
@@ -1045,10 +1024,7 @@ export function Operaciones({
               )}
             </p>
           );
-          const alGuardarAbono = () => {
-            confirmarVenta(null);
-            confirmarAbono({});
-          };
+          const alGuardarAbono = () => mostrarAviso({ tipo: "abono" });
           if (v.id_ajuste)
             return (
               <details
