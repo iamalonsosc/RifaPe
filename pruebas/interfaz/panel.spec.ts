@@ -106,7 +106,7 @@ test("Panel de escritorio fijo, tooltips, ruta, tema persistido y cierre de sesi
 
   await modulos.getByRole("button", { name: "Rifas", exact: true }).click();
   await expect(ruta.locator("[aria-current]")).toHaveText("Rifas");
-  await page.locator(".tarjeta").first().click();
+  await page.getByRole("button", { name: "Gestionar rifa" }).first().click();
   await expect(ruta.locator("[aria-current]")).toHaveText(/^Rifa comercial /);
   await modulos
     .getByRole("button", { name: "Participantes", exact: true })

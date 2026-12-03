@@ -1,14 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 const url = import.meta.env.VITE_SUPABASE_URL,
   clave = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const consultaDisponibilidad = "/functions/v1/consultar-disponibilidad";
+const consultasPublicas = [
+  "/functions/v1/consultar-boleto",
+  "/functions/v1/consultar-disponibilidad",
+];
 const opcionesLocales = import.meta.env.DEV && url ? {
   global: {
     fetch: (solicitud: RequestInfo | URL, opciones?: RequestInit) => {
-      const destino = solicitud === new URL(consultaDisponibilidad, url).href
-        ? consultaDisponibilidad
-        : solicitud;
-      return fetch(destino, opciones);
+      const destino = consultasPublicas.find((ruta) => solicitud === new URL(ruta, url).href);
+      return fetch(destino ?? solicitud, opciones);
     },
   },
 } : undefined;
@@ -42,11 +43,19 @@ export interface Rifa {
   descripcion: string | null;
   precio_numero: number;
   cantidad_numeros: number;
+  fecha_creacion?: string;
   fecha_sorteo: string;
   regla_ganador: string;
   estado: string;
   imagen_premio_url: string | null;
 }
+
+export function enlaceDisponibilidad(rifa: Rifa) {
+  return rifa.disponibilidad_habilitada && rifa.token_disponibilidad
+    ? "/disponibilidad/" + encodeURIComponent(rifa.token_disponibilidad)
+    : undefined;
+}
+
 export interface Premio {
   id_premio_rifa: string;
   nombre: string;

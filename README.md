@@ -69,7 +69,7 @@ supabase functions deploy consultar-boleto --no-verify-jwt
 supabase functions deploy consultar-disponibilidad --no-verify-jwt
 ```
 
-Configura el secreto `ORIGEN_APLICACION` con el origen exacto, sin barra final. En desarrollo, Vite reenvía la consulta de disponibilidad al Supabase de `VITE_SUPABASE_URL` desde el mismo origen local. Para probar directamente las demás funciones públicas, configura el origen local exacto en un proyecto de desarrollo.
+Configura el secreto `ORIGEN_APLICACION` con el origen exacto, sin barra final. En desarrollo, Vite reenvía las consultas públicas de rifas, boletos y disponibilidad al Supabase de `VITE_SUPABASE_URL` desde el mismo origen local.
 
 Las dos funciones validan el UUID y comparten un límite de 60 consultas por minuto y por clave de origen. Cada una llama exclusivamente a su propia consulta SQL. Comprueba el comportamiento del encabezado del proxy en el despliegue. Si el proxy agrupa varias conexiones bajo una IP, compartirán el límite. El boleto conserva los datos históricos de emisión y se presenta con la plantilla vigente de la rifa. El destino de transmisión se consulta en el momento. Los boletos anulados solo muestran su estado.
 

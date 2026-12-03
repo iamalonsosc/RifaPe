@@ -342,15 +342,17 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect(
     page.getByRole("heading", { name: "Resumen general" }),
   ).toBeVisible();
-  await expect(page.locator(".tarjeta h3").first()).toHaveText("Próxima");
-  await expect(page.locator(".tarjeta").nth(2)).toContainText("Fecha vencida");
+  const registro = page.getByRole("region", { name: "Rifas registradas" });
+  const indicadores = page.locator(".resumen-indicadores");
+  await expect(registro.getByRole("heading", { level: 3 }).first()).toHaveText("Próxima");
+  await expect(registro.getByRole("article", { name: "Vencida" })).toContainText("Fecha vencida");
   await page.getByRole("button", { name: "Cambiar tema" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-tema", "oscuro");
-  await expect(page.locator(".metricas")).toContainText("290.00");
+  await expect(indicadores).toContainText("290.00");
   await page.getByLabel("Estadísticas de").selectOption("Verano");
-  await expect(page.locator(".metricas")).toContainText("170.00");
+  await expect(indicadores).toContainText("170.00");
   await expect(
-    page.locator(".metricas article").filter({ hasText: "disponibles" }),
+    indicadores.getByRole("article").filter({ hasText: "Disponibles" }),
   ).toContainText("43");
   await page.getByRole("button", { name: "Nueva rifa" }).click();
   await page.getByLabel("Nombre", { exact: true }).fill("Rifa de prueba");
@@ -741,7 +743,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     .screenshot({ path: test.info().outputPath("tombola.png") });
   const observadora = await page.context().newPage();
   await observadora.goto("/");
-  await observadora.locator("button.tarjeta").filter({hasText:"Rifa de prueba"}).click();
+  await observadora.getByRole("article", { name: "Rifa de prueba" })
+    .getByRole("button", { name: "Gestionar" }).click();
   await observadora.getByRole("button",{name:"Sorteo",exact:true}).click();
   await expect(observadora.getByLabel("62 pelotas en la esfera")).toBeVisible();
   await pantalla.getByRole("button", { name: "Sortear", exact: true }).click();
@@ -759,8 +762,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await observadora.close();
   await page.reload();
   await page
-    .locator("button.tarjeta")
-    .filter({ hasText: "Rifa de prueba" })
+    .getByRole("article", { name: "Rifa de prueba" })
+    .getByRole("button", { name: "Gestionar" })
     .click();
   await page.getByRole("button", { name: "Sorteo", exact: true }).click();
   await expect(

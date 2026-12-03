@@ -1,14 +1,19 @@
-import { Disponibilidad } from './disponibilidad';
+import { Disponibilidad } from "./disponibilidad";
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Ticket as Icono } from "lucide-react";
-import { db, filas, soles, fecha, type Rifa, type Fila } from "./datos";
+import { db, filas, type Rifa, type Fila } from "./datos";
 import { Formulario, Campo } from "./controles";
 import { EditarRifa, PanelRifa, Participantes } from "./gestion";
 import { Publico } from "./boletos";
 import { Panel, type Modulo } from "./panel";
+import { ResumenGeneral } from "./resumen";
+import { BibliotecaRifas } from "./biblioteca-rifas";
 import "./estilo.css";
 import "./panel.css";
+import "./resumen.css";
+import "./biblioteca-rifas.css";
+import "./administracion-rifa.css";
 
 const Reportes = lazy(() => import("./reportes"));
 
@@ -18,13 +23,31 @@ function Inicio() {
     [error, setError] = useState("");
   const [tema, setTema] = useState(localStorage.getItem("tema") || "claro"),
     [seccion, ir] = useState<Modulo>("Resumen"),
-    [activa, abrir] = useState(""),
+    [activa, abrir] = useState<{
+      id: string;
+      pestana?: "Números y ventas" | "Sorteo";
+      origen?: "Resumen";
+    }>(),
     [nuevo, crear] = useState(false);
-  const [rifas, setRifas] = useState<Rifa[]>([]),
-    [resumen, setResumen] = useState<Fila[]>([]),
-    [idEstadisticas, filtrarResumen] = useState(""),
-    [estados, ponerEstados] = useState<Fila[]>([]),
+  const [datos, guardarDatos] = useState<{
+    cuenta: string;
+    version: number;
+    rifas: Rifa[];
+    resumen: Fila[];
+    estados: Fila[];
+  }>();
+  const [fallo, guardarFallo] = useState<{
+    cuenta: string;
+    version: number;
+    mensaje: string;
+  }>();
+  const [idEstadisticas, filtrarResumen] = useState(""),
     [version, actualizar] = useState(0);
+  const datosCuenta = datos?.cuenta === sesion ? datos : undefined;
+  const { rifas = [], resumen = [], estados = [] } = datosCuenta ?? {};
+  const errorConsulta =
+    fallo?.cuenta === sesion && fallo?.version === version ? fallo.mensaje : "";
+  const cargandoRifas = !errorConsulta && datosCuenta?.version !== version;
   const rifaEstadisticas = rifas.find((r) => r.id_rifa === idEstadisticas);
   const [ahora, reloj] = useState(Date.now);
   useEffect(() => {
@@ -52,9 +75,6 @@ function Inicio() {
       (grupo(a) === 0 ? 1 : -1) * (tiempo(a) - tiempo(b)) ||
       a.nombre.localeCompare(b.nombre),
   );
-  const cifras = rifaEstadisticas
-    ? resumen.filter((s) => s.id_rifa === rifaEstadisticas.id_rifa)
-    : resumen;
   const recargar = () => actualizar((v) => v + 1);
   useEffect(() => {
     document.documentElement.dataset.tema = tema;
@@ -71,6 +91,8 @@ function Inicio() {
     let vigente = true;
     if (!sesion) {
       setPerfilCargado(null);
+      guardarDatos(undefined);
+      guardarFallo(undefined);
       return;
     }
     async function cargar() {
@@ -78,16 +100,7 @@ function Inicio() {
         const p = await filas("perfil", ["id_perfil", sesion!]);
         if (!p.length)
           throw Error("Esta cuenta no tiene el perfil de administradora.");
-        const [r, s, e] = await Promise.all([
-          filas<Rifa>("rifa", undefined, "id_rifa"),
-
-          filas<Fila>("vw_resumen_rifa", undefined, "id_rifa"),
-          filas<Fila>("vw_estados_rifa", undefined, "id_rifa"),
-        ]);
         if (vigente) {
-          setRifas(r);
-          setResumen(s);
-          ponerEstados(e);
           setPerfilCargado(sesion!);
           setError("");
         }
@@ -99,7 +112,32 @@ function Inicio() {
     return () => {
       vigente = false;
     };
-  }, [sesion, version]);
+  }, [sesion]);
+  useEffect(() => {
+    if (!sesion || perfilCargado !== sesion) return;
+    const cuenta = sesion;
+    let vigente = true;
+    async function cargar() {
+      try {
+        const [r, s, e] = await Promise.all([
+          filas<Rifa>("rifa", undefined, "id_rifa"),
+          filas<Fila>("vw_resumen_rifa", undefined, "id_rifa"),
+          filas<Fila>("vw_estados_rifa", undefined, "id_rifa"),
+        ]);
+        if (vigente) {
+          guardarDatos({ cuenta, version, rifas: r, resumen: s, estados: e });
+          guardarFallo(undefined);
+        }
+      } catch (e) {
+        if (vigente)
+          guardarFallo({ cuenta, version, mensaje: (e as Error).message });
+      }
+    }
+    void cargar();
+    return () => {
+      vigente = false;
+    };
+  }, [sesion, perfilCargado, version]);
   if (!db || !sesion || perfilCargado !== sesion)
     return (
       <main className="acceso">
@@ -155,10 +193,10 @@ function Inicio() {
         </section>
       </main>
     );
-  const elegida = rifas.find((r) => r.id_rifa === activa);
+  const elegida = rifas.find((r) => r.id_rifa === activa?.id);
   function navegar(s: Modulo) {
     ir(s);
-    abrir("");
+    abrir(undefined);
     crear(false);
     window.scrollTo(0, 0);
   }
@@ -174,184 +212,108 @@ function Inicio() {
         if (error) setError(error.message);
       }}
     >
-        {error && <p role="alert">{error}</p>}
-        {elegida ? (
-          <>
-            <button onClick={() => abrir("")}>← Volver a rifas</button>
-            <PanelRifa
-              key={activa}
-              rifa={elegida}
-              version={version}
-              recargar={recargar}
-            />
-          </>
-        ) : seccion === "Participantes" ? (
-          <Participantes version={version} recargar={recargar} />
-        ) : seccion === "Reportes" ? (
-          <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
-            <Reportes rifas={ordenadas} version={version} recargar={recargar} />
-          </Suspense>
-        ) : nuevo ? (
-          <>
-            <button onClick={() => crear(false)}>← Volver</button>
-            <h1>Nueva rifa</h1>
-            <EditarRifa
-              alGuardar={(id) => {
-                recargar();
-                crear(false);
-                ir("Rifas");
-                abrir(id);
-              }}
-            />
-          </>
+      {error && <p role="alert">{error}</p>}
+      {errorConsulta && (seccion !== "Rifas" || elegida || nuevo) && (
+        <p role="alert">{errorConsulta}</p>
+      )}
+      {elegida ? (
+        <PanelRifa
+          key={elegida.id_rifa}
+          rifa={elegida}
+          resumen={resumen.find((fila) => fila.id_rifa === elegida.id_rifa)}
+          vencida={grupo(elegida) === 1}
+          pestanaInicial={activa?.pestana}
+          volverARifas={() => navegar("Rifas")}
+          volverAlResumen={
+            activa?.origen === "Resumen" ? () => navegar("Resumen") : undefined
+          }
+          version={version}
+          recargar={recargar}
+        />
+      ) : seccion === "Participantes" ? (
+        <Participantes version={version} recargar={recargar} />
+      ) : seccion === "Reportes" ? (
+        <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
+          <Reportes rifas={ordenadas} version={version} recargar={recargar} />
+        </Suspense>
+      ) : nuevo ? (
+        <>
+          <button onClick={() => crear(false)}>← Volver</button>
+          <h1>Nueva rifa</h1>
+          <EditarRifa
+            alGuardar={(id) => {
+              recargar();
+              crear(false);
+              ir("Rifas");
+              abrir({ id });
+            }}
+          />
+        </>
+      ) : seccion === "Resumen" ? (
+        !datosCuenta ? (
+          errorConsulta ? (
+            <button onClick={recargar}>Reintentar consulta</button>
+          ) : (
+            <p role="status">Cargando información…</p>
+          )
         ) : (
-          <>
-            <div className="titulo">
-              <div>
-                <h1>
-                  {seccion === "Resumen" ? "Resumen general" : "Mis rifas"}
-                </h1>
-              </div>
-              <button className="principal" onClick={() => crear(true)}>
-                + Nueva rifa
-              </button>
-            </div>
-            {seccion === "Resumen" && (
-              <>
-                <Campo titulo="Estadísticas de">
-                  <select
-                    value={rifaEstadisticas?.id_rifa ?? ""}
-                    onChange={(e) => filtrarResumen(e.target.value)}
-                  >
-                    <option value="">
-                      Todas las rifas (incluye terminadas)
-                    </option>
-                    {ordenadas.map((r) => (
-                      <option key={r.id_rifa} value={r.id_rifa}>
-                        {r.nombre} · {r.estado.replace("_", " ")}
-                        {grupo(r) === 1 ? " · Fecha vencida" : ""} ·{" "}
-                        {fecha(r.fecha_sorteo)}
-                      </option>
-                    ))}
-                  </select>
-                </Campo>
-                <h2>
-                  {rifaEstadisticas
-                    ? "Resumen de " + rifaEstadisticas.nombre
-                    : "Totales de todas las rifas"}
-                </h2>
-                <div className="metricas">
-                  {[
-                    [
-                      rifaEstadisticas ? "Estado" : "Rifas activas",
-                      rifaEstadisticas
-                        ? rifaEstadisticas.estado.replace("_", " ")
-                        : rifas.filter((r) => r.estado === "activa").length,
-                    ],
-                    [
-                      "Recaudación neta",
-                      soles(
-                        cifras.reduce((n, r) => n + Number(r.recaudacion), 0),
-                      ),
-                    ],
-                    ...["disponibles", "reservados", "vendidos"].map((k) => [
-                      k,
-                      cifras.reduce((n, r) => n + Number(r[k]), 0),
-                    ]),
-                  ].map(([k, v]) => (
-                    <article key={k}>
-                      <small>{k}</small>
-                      <strong>{v}</strong>
-                    </article>
-                  ))}
-                </div>
-              </>
-            )}
-            <h2>Rifas registradas</h2>
-            {!rifas.length && (
-              <section>
-                <Icono size={32} />
-                <h3>Aún no tienes rifas</h3>
-                <p>
-                  Crea tu primera rifa para configurar los premios y asignar
-                  números.
-                </p>
-              </section>
-            )}
-            {[
-              ["activa", "Activas"],
-              ["en_sorteo", "En sorteo"],
-              ["terminada", "Terminadas"],
-              ["anulada", "Anuladas"],
-            ].map(([estado, titulo]) => {
-              const lista = ordenadas.filter((r) => r.estado === estado);
-              return (
-                <details
-                  key={estado}
-                  className={"grupo-rifas " + estado}
-                  open={estado === "activa" || estado === "en_sorteo"}
-                >
-                  <summary>
-                    {titulo} ({lista.length})
-                  </summary>
-                  {!lista.length && <p>Sin rifas en esta sección.</p>}
-                  <div className="tarjetas">
-                    {lista.map((r) => {
-                      const n = Number(
-                        resumen.find((s) => s.id_rifa === r.id_rifa)
-                          ?.vendidos || 0,
-                      );
-                      return (
-                        <button
-                          key={r.id_rifa}
-                          className="tarjeta"
-                          onClick={() => {
-                            ir("Rifas");
-                            abrir(r.id_rifa);
-                          }}
-                        >
-                          <small>
-                            {r.estado.replace("_", " ")}
-                            {grupo(r) === 1 ? " · Fecha vencida" : ""}
-                          </small>
-                          <h3>{r.nombre}</h3>
-                          {r.estado === "anulada" && (
-                            <p>
-                              {fechasEstado.get(r.id_rifa)?.motivo} · Por
-                              devolver{" "}
-                              {soles(
-                                Number(
-                                  fechasEstado.get(r.id_rifa)?.por_devolver ??
-                                    0,
-                                ),
-                              )}{" "}
-                              · Devuelto{" "}
-                              {soles(
-                                Number(
-                                  fechasEstado.get(r.id_rifa)?.devuelto ?? 0,
-                                ),
-                              )}
-                            </p>
-                          )}
-                          <p>{fecha(r.fecha_sorteo)}</p>
-                          <progress value={n} max={r.cantidad_numeros} />
-                          <span>
-                            {n} de {r.cantidad_numeros} vendidos
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </details>
-              );
-            })}
-          </>
-        )}
+          <ResumenGeneral
+            rifas={ordenadas}
+            resumen={resumen}
+            fechasEstado={fechasEstado}
+            seleccionada={rifaEstadisticas}
+            filtrar={filtrarResumen}
+            vencida={(r) => grupo(r) === 1}
+            nuevaRifa={() => {
+              crear(true);
+              window.scrollTo(0, 0);
+            }}
+            abrirRifa={(id, vender) => {
+              ir("Rifas");
+              abrir({
+                id,
+                pestana: vender ? "Números y ventas" : undefined,
+                origen: "Resumen",
+              });
+              window.scrollTo(0, 0);
+            }}
+            navegar={navegar}
+          />
+        )
+      ) : null}
+      {seccion === "Rifas" && (
+        <div hidden={!!elegida || nuevo}>
+          <BibliotecaRifas
+            rifas={rifas}
+            resumen={resumen}
+            ahora={ahora}
+            cargando={cargandoRifas}
+            error={errorConsulta}
+            recargar={recargar}
+            nuevaRifa={() => {
+              crear(true);
+              window.scrollTo(0, 0);
+            }}
+            abrirRifa={(id, pestana) => {
+              abrir({ id, pestana });
+              window.scrollTo(0, 0);
+            }}
+          />
+        </div>
+      )}
     </Panel>
   );
 }
 const ruta = location.pathname.match(/^\/(boleto|rifa)\/([^/]+)\/?$/);
-const disponibilidad = location.pathname.match(/^\/disponibilidad(?:\/(.*?))?\/?$/);
+const disponibilidad = location.pathname.match(
+  /^\/disponibilidad(?:\/(.*?))?\/?$/,
+);
 createRoot(document.getElementById("root")!).render(
-  disponibilidad ? <Disponibilidad token={disponibilidad[1] ?? ""} /> : ruta ? <Publico token={ruta[2]} esRifa={ruta[1] === "rifa"} /> : <Inicio />,
+  disponibilidad ? (
+    <Disponibilidad token={disponibilidad[1] ?? ""} />
+  ) : ruta ? (
+    <Publico token={ruta[2]} esRifa={ruta[1] === "rifa"} />
+  ) : (
+    <Inicio />
+  ),
 );

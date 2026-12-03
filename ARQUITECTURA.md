@@ -6,7 +6,10 @@ Aplicación de una sola página con React 19, TypeScript y Vite. Supabase aporta
 
 | Módulo | Entrada principal | Conexiones |
 |---|---|---|
-| Acceso, navegación y resumen | `src/main.tsx`, `src/panel.tsx`, `src/panel.css` | Sesión de Supabase, perfil, módulos y vistas de indicadores. El panel autenticado concentra la navegación y los estilos compartidos de administración. |
+| Acceso y navegación | `src/main.tsx`, `src/panel.tsx`, `src/panel.css` | Sesión de Supabase, perfil, módulos y estilos compartidos de administración. |
+| Resumen general | `src/resumen.tsx`, `src/resumen.css` | Reutiliza las rifas y las vistas de indicadores y estados que carga `src/main.tsx`. Gestionar abre la ficha de rifa y Vender inicia en su pestaña Números y ventas. |
+| Biblioteca de rifas | `src/biblioteca-rifas.tsx`, `src/biblioteca-rifas.css` | Usa el catálogo y los indicadores de `vw_resumen_rifa` que ya carga el panel tras verificar el perfil. Filtra, ordena y pagina en el navegador. Conserva la preferencia de vista en `localStorage` y abre el mismo `PanelRifa`, con acceso directo a Sorteo cuando corresponde. |
+| Administración individual | `src/gestion.tsx`, `src/administracion-rifa.tsx`, `src/administracion-rifa.css` | `PanelRifa` pasa a la cabecera la fila de `vw_resumen_rifa` de la rifa abierta y la cantidad de premios de su lectura existente. La expansión pertenece a la cabecera. La pestaña y su contenido se administran en `PanelRifa`. `src/main.tsx` mantiene montada la biblioteca mientras muestra la ficha y registra si se abrió desde el Resumen. |
 | Rifas, premios y participantes | `src/gestion.tsx`, `src/seleccion-persona.tsx` | Configuración por rifa, fotos en Storage, selección de comprador e historial. |
 | Operaciones y finanzas | `src/operaciones.tsx`, `src/ofertas.tsx`, `src/pagos.tsx` | Reservas, cotización, venta, abonos, anulaciones y devoluciones. |
 | Reportes administrativos | `src/reportes.tsx`, `src/finanzas.ts`, `src/tablas-reportes.ts`, `src/excel-reportes.ts` | Alcance por rifa y estado, cortes de Perú, cálculos en céntimos, las seis pestañas y exportación XLSX. |

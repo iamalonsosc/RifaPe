@@ -29,6 +29,7 @@ import { Operaciones } from "./operaciones";
 import { Boletos } from "./boletos";
 import { Sorteo } from "./sorteo";
 import type { CostoPremio } from "./finanzas";
+import { CabeceraRifa, PestanasRifa, type PestanaRifa } from "./administracion-rifa";
 function VentasEnVivo({ r, children }: { r: Rifa; children: ReactNode }) {
   const [permitir, cambiar] = useState(!!r.permitir_ventas_sorteo);
   const [importe, precio] = useState(
@@ -804,17 +805,28 @@ function ConfiguracionRifa({
 
 export function PanelRifa({
   rifa: r,
+  resumen,
+  vencida,
+  pestanaInicial = "Premios",
+  volverARifas,
+  volverAlResumen,
   version,
   recargar,
 }: {
   rifa: Rifa;
+  resumen?: Fila;
+  vencida: boolean;
+  pestanaInicial?: PestanaRifa;
+  volverARifas: () => void;
+  volverAlResumen?: () => void;
   version: number;
   recargar: () => void;
 }) {
-  const [tab, set] = useState("Premios"),
-    [premios, guardar] = useState<Premio[]>([]),
+  const [tab, set] = useState<PestanaRifa>(pestanaInicial),
+    [premiosConsultados, guardar] = useState<Premio[]>(),
     [costos, guardarCostos] = useState<CostoPremio[]>([]),
     [err, error] = useState("");
+  const premios = premiosConsultados ?? [];
   useEffect(() => {
     let vivo = true;
     Promise.all([
@@ -827,7 +839,9 @@ export function PanelRifa({
           error("");
         }
       })
-      .catch((e) => error(e.message));
+      .catch((e) => {
+        if (vivo) error(e.message);
+      });
     return () => {
       vivo = false;
     };
@@ -874,36 +888,16 @@ export function PanelRifa({
   }, [r.id_rifa, r.estado, r.ventas_abiertas, tab]);
   return (
     <>
-      <p className="ceja">{r.estado.toUpperCase().replace("_", " ")}</p>
-      <h1>{r.nombre}</h1>
-      {r.token_consulta && (
-        <a href={"/rifa/" + r.token_consulta} target="_blank" rel="noreferrer">
-          Abrir página pública de la rifa
-        </a>
-      )}
-      <p>
-        {fecha(r.fecha_sorteo)} · {soles(r.precio_numero)} por número
-      </p>
-      {r.imagen_premio_url && (tab !== "Configuración" || r.estado !== "activa") && (
-        <img
-          className="foto"
-          src={r.imagen_premio_url}
-          alt="Premio de la rifa"
-        />
-      )}
-      <div className="pestanas">
-        {[
-          "Premios",
-          "Números y ventas",
-          "Boletos",
-          "Sorteo",
-          "Configuración",
-        ].map((s) => (
-          <button key={s} aria-pressed={s === tab} onClick={() => set(s)}>
-            {s}
-          </button>
-        ))}
-      </div>
+      <CabeceraRifa
+        rifa={r}
+        resumen={resumen}
+        vencida={vencida}
+        cantidadPremios={premiosConsultados?.length}
+        volverARifas={volverARifas}
+        volverAlResumen={volverAlResumen}
+        gestionarVentas={() => set("Números y ventas")}
+      />
+      <PestanasRifa activa={tab} seleccionar={set} />
       {err && <p role="alert">{err}</p>}
       {tab === "Configuración" ? (
         <ConfiguracionRifa key={r.id_rifa} r={r} cantidad={premios.length} recargar={recargar} />

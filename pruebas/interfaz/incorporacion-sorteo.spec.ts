@@ -292,6 +292,7 @@ for (const inmediata of [true, false]) {
     const operaciones = await page.context().newPage();
     await operaciones.goto("/");
     await abrir(operaciones, "Números y ventas");
+    await expect(operaciones.getByRole("button", { name: "Gestionar ventas" })).toBeVisible();
     await vender(operaciones, 61);
     await expect(
       operaciones.getByText(

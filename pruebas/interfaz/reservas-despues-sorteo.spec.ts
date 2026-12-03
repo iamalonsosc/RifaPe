@@ -158,7 +158,8 @@ for (const { ancho, tema } of [
     // El backend se prueba por separado. Aquí se simula la rifa recién finalizada.
     estado = "terminada";
     await page.reload();
-    await page.getByText("Terminadas (1)", { exact: true }).click();
+    await page.getByRole("region", { name: "Rifas registradas" })
+      .getByText("Terminadas", { exact: true }).click();
     await page.getByRole("button", { name: /Rifa con reservas/ }).click();
     const sorteo = page.getByRole("button", { name: "Sorteo", exact: true });
     await sorteo.click();
@@ -182,7 +183,8 @@ for (const { ancho, tema } of [
     await envios.setViewportSize({ width: ancho, height: 844 });
     await envios.clock.install();
     await envios.goto("/");
-    await envios.getByText("Terminadas (1)", { exact: true }).click();
+    await envios.getByRole("region", { name: "Rifas registradas" })
+      .getByText("Terminadas", { exact: true }).click();
     await envios.getByRole("button", { name: /Rifa con reservas/ }).click();
     await envios.getByRole("button", { name: "Boletos", exact: true }).click();
     await expect(envios.getByText("0 boletos disponibles para envío.")).toBeVisible();
