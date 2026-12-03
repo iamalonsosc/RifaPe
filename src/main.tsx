@@ -1,10 +1,12 @@
 import { Disponibilidad } from "./disponibilidad";
 import { createRoot } from "react-dom/client";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Ticket as Icono } from "lucide-react";
 import { db, filas, type Rifa, type Fila } from "./datos";
 import { Formulario, Campo } from "./controles";
-import { EditarRifa, PanelRifa, Participantes } from "./gestion";
+import { EditarRifa, PanelRifa } from "./gestion";
+import { Participantes } from "./participantes";
+import type { DestinoRifa } from "./datos-participantes";
 import { Publico } from "./boletos";
 import { Panel, type Modulo } from "./panel";
 import { ResumenGeneral } from "./resumen";
@@ -23,11 +25,7 @@ function Inicio() {
     [error, setError] = useState("");
   const [tema, setTema] = useState(localStorage.getItem("tema") || "claro"),
     [seccion, ir] = useState<Modulo>("Resumen"),
-    [activa, abrir] = useState<{
-      id: string;
-      pestana?: "Números y ventas" | "Sorteo";
-      origen?: "Resumen";
-    }>(),
+    [activa, abrir] = useState<DestinoRifa & { origen?: "Resumen" | "Participantes"; desplazamiento?: number }>(),
     [nuevo, crear] = useState(false);
   const [datos, guardarDatos] = useState<{
     cuenta: string;
@@ -45,6 +43,7 @@ function Inicio() {
     [version, actualizar] = useState(0);
   const datosCuenta = datos?.cuenta === sesion ? datos : undefined;
   const { rifas = [], resumen = [], estados = [] } = datosCuenta ?? {};
+  const rifasPorId = useMemo(() => new Map(datosCuenta?.rifas.map((r) => [r.id_rifa, r])), [datosCuenta]);
   const errorConsulta =
     fallo?.cuenta === sesion && fallo?.version === version ? fallo.mensaje : "";
   const cargandoRifas = !errorConsulta && datosCuenta?.version !== version;
@@ -223,6 +222,13 @@ function Inicio() {
           resumen={resumen.find((fila) => fila.id_rifa === elegida.id_rifa)}
           vencida={grupo(elegida) === 1}
           pestanaInicial={activa?.pestana}
+          operacionInicial={activa?.operacion}
+          compartirInicial={activa?.compartir}
+          volverAParticipantes={activa?.origen === "Participantes" ? () => {
+            abrir(undefined);
+            recargar();
+            requestAnimationFrame(() => window.scrollTo(0, activa?.desplazamiento ?? 0));
+          } : undefined}
           volverARifas={() => navegar("Rifas")}
           volverAlResumen={
             activa?.origen === "Resumen" ? () => navegar("Resumen") : undefined
@@ -230,8 +236,6 @@ function Inicio() {
           version={version}
           recargar={recargar}
         />
-      ) : seccion === "Participantes" ? (
-        <Participantes version={version} recargar={recargar} />
       ) : seccion === "Reportes" ? (
         <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
           <Reportes rifas={ordenadas} version={version} recargar={recargar} />
@@ -281,6 +285,16 @@ function Inicio() {
           />
         )
       ) : null}
+      {seccion === "Participantes" && (
+        <div hidden={!!elegida}>
+          <Participantes key={sesion} cuenta={sesion} version={version} ahora={ahora}
+            rifas={rifasPorId} recargar={recargar}
+            abrirRifa={(destino) => {
+              abrir({ ...destino, origen: "Participantes", desplazamiento: window.scrollY });
+              window.scrollTo(0, 0);
+            }} />
+        </div>
+      )}
       {seccion === "Rifas" && (
         <div hidden={!!elegida || nuevo}>
           <BibliotecaRifas

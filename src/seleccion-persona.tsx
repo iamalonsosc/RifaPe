@@ -1,15 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Campo, Formulario } from "./controles";
-import { campo, nombre, rpc, type Persona } from "./datos";
-
-export function normalizar(texto: string) {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase()
-    .trim()
-    .replace(/\s+/g, " ");
-}
+import { Campo } from "./controles";
+import { nombre, type Persona } from "./datos";
+import { coincidePersona, normalizar } from "./datos-participantes";
+import { FormularioPersona } from "./formulario-persona";
+import { VistaPreviaParticipante } from "./participantes";
+export { normalizar } from "./datos-participantes";
 
 export function SeleccionPersona({
   personas,
@@ -22,7 +17,8 @@ export function SeleccionPersona({
 }) {
   const [texto, buscar] = useState(""),
     [termino, filtrar] = useState(""),
-    [alta, registrar] = useState(false);
+    [alta, registrar] = useState(false),
+    [perfil, abrirPerfil] = useState<Persona>();
   useEffect(() => {
     const timer = setTimeout(() => filtrar(normalizar(texto)), 250);
     return () => clearTimeout(timer);
@@ -31,7 +27,7 @@ export function SeleccionPersona({
     () =>
       termino.length >= 3
         ? personas
-            .filter((p) => normalizar(nombre(p)).includes(termino))
+            .filter((p) => coincidePersona(p, termino))
             .slice(0, 12)
         : [],
     [termino, personas],
@@ -82,50 +78,9 @@ export function SeleccionPersona({
       <button onClick={() => registrar(!alta)}>
         {alta ? "Cerrar registro" : "+ Registrar nuevo participante"}
       </button>
-      {alta && (
-        <Formulario
-          accion="Guardar y seleccionar"
-          guardar={async (f) => {
-            const n = campo(f, "nombre"),
-              tel = campo(f, "telefono");
-            if (
-              !n ||
-              !/^\+?[\d\s()-]+$/.test(tel) ||
-              tel.replace(/\D/g, "").length < 6
-            )
-              throw Error("Revisa el nombre y el teléfono.");
-            const similar = personas.some(
-              (p) =>
-                normalizar(nombre(p)) === normalizar(n) ||
-                p.telefono?.replace(/\D/g, "") === tel.replace(/\D/g, ""),
-            );
-            if (
-              similar &&
-              !confirm(
-                "Ya hay una coincidencia de nombre o teléfono. ¿Registrar una persona diferente?",
-              )
-            )
-              throw Error("Busca y selecciona el registro existente.");
-            const id = await rpc<string>("guardar_persona", {
-              p_nombres: n,
-              p_telefono: tel,
-            });
-            seleccionar({
-              id_persona: id,
-              nombres: n,
-              apellidos: null,
-              telefono: tel,
-            });
-          }}
-        >
-          <Campo titulo="Nombre completo">
-            <input required name="nombre" defaultValue={texto.trim()} />
-          </Campo>
-          <Campo titulo="Número de teléfono">
-            <input required type="tel" name="telefono" />
-          </Campo>
-        </Formulario>
-      )}
+      {alta && <FormularioPersona ventas nombreInicial={texto.trim()}
+        alGuardar={seleccionar} cancelar={() => registrar(false)} consultar={abrirPerfil} />}
+      {perfil && <VistaPreviaParticipante persona={perfil} cerrar={() => abrirPerfil(undefined)} />}
     </div>
   );
 }

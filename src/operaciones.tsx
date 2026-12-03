@@ -1,3 +1,4 @@
+import { Paginacion } from "./paginacion";
 import {
   ResumenCompra,
   CancelarNumeros,
@@ -28,10 +29,6 @@ import {
 } from "react";
 import {
   Ban,
-  ChevronFirst,
-  ChevronLast,
-  ChevronLeft,
-  ChevronRight,
   CircleCheck,
   CircleX,
   X,
@@ -237,20 +234,6 @@ function fechaHistorial(valor: unknown) {
   return milisegundos * 1000 + Number(fraccion.padEnd(6, "0").slice(3, 6));
 }
 
-function paginasCercanas(actual: number, total: number) {
-  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
-  const inicio = Math.max(2, Math.min(actual - 1, total - 3));
-  const fin = inicio + 2;
-  return [
-    1,
-    ...(inicio > 2 ? ["inicio"] : []),
-    inicio,
-    inicio + 1,
-    fin,
-    ...(fin < total - 1 ? ["fin"] : []),
-    total,
-  ];
-}
 type ParticipacionVenta = {
   numero: number;
   participacion:
@@ -280,11 +263,13 @@ export function Operaciones({
   version,
   recargar,
   compartirBoleto,
+  operacionInicial,
 }: {
   r: Rifa;
   version: number;
   recargar: () => void;
   compartirBoleto: (persona: string, numero: number) => void;
+  operacionInicial?: string;
 }) {
   const [ns, poner] = useState<Numero[]>([]),
     [ps, personas] = useState<Persona[]>([]),
@@ -649,6 +634,24 @@ export function Operaciones({
   const totalPaginas = Math.ceil(filtradas.length / porPagina);
   const actual = Math.min(paginaHistorial, Math.max(1, totalPaginas));
   if (actual !== paginaHistorial) paginarHistorial(actual);
+  const operacionEnfocada = useRef(false);
+  useEffect(() => {
+    if (!cargado || !operacionInicial || operacionEnfocada.current) return;
+    const destino = filtradas.findIndex((op) => op.clave === operacionInicial);
+    if (destino < 0) return;
+    const pagina = Math.floor(destino / porPagina) + 1;
+    if (pagina !== actual) {
+      paginarHistorial(pagina);
+      return;
+    }
+    const elemento = document.getElementById("operacion-" + operacionInicial);
+    if (elemento instanceof HTMLDetailsElement) {
+      operacionEnfocada.current = true;
+      elemento.open = true;
+      elemento.querySelector("summary")?.focus();
+      elemento.scrollIntoView({ block: "start" });
+    }
+  }, [actual, cargado, filtradas, operacionInicial, porPagina]);
   const desde = (actual - 1) * porPagina;
   const hasta = Math.min(desde + porPagina, filtradas.length);
   if (!cargado) {
@@ -1021,6 +1024,7 @@ export function Operaciones({
             return (
               <details
                 className="operacion-historica"
+                id={"operacion-" + clave}
                 name={grupoOperaciones}
                 key={clave}
               >
@@ -1071,6 +1075,7 @@ export function Operaciones({
             return (
               <details
                 className="operacion-historica"
+                id={"operacion-" + clave}
                 name={grupoOperaciones}
                 key={clave}
               >
@@ -1358,6 +1363,7 @@ export function Operaciones({
           return (
             <details
               className="operacion-historica"
+              id={"operacion-" + clave}
               name={grupoOperaciones}
               key={clave}
             >
@@ -1553,76 +1559,8 @@ export function Operaciones({
             </details>
           );
         })}
-        <footer className="pie-historial">
-          <div className="estado-historial" role="status">
-            <span>
-              {filtradas.length
-                ? `Mostrando ${desde + 1}–${hasta} de ${filtradas.length} ${filtradas.length === 1 ? "operación" : "operaciones"}.`
-                : "0 operaciones encontradas."}
-            </span>
-            {totalPaginas > 0 && (
-              <span>
-                Página {actual} de {totalPaginas}.
-              </span>
-            )}
-          </div>
-          {totalPaginas > 1 && (
-            <nav
-              className="paginas-historial"
-              aria-label="Páginas del historial"
-            >
-              <button
-                type="button"
-                aria-label="Primera página"
-                disabled={actual === 1}
-                onClick={() => paginarHistorial(1)}
-              >
-                <ChevronFirst aria-hidden="true" size={18} />
-              </button>
-              <button
-                type="button"
-                aria-label="Página anterior"
-                disabled={actual === 1}
-                onClick={() => paginarHistorial(actual - 1)}
-              >
-                <ChevronLeft aria-hidden="true" size={18} />
-              </button>
-              {paginasCercanas(actual, totalPaginas).map((destino) =>
-                typeof destino === "number" ? (
-                  <button
-                    type="button"
-                    key={destino}
-                    aria-label={`Página ${destino}`}
-                    aria-current={actual === destino ? "page" : undefined}
-                    onClick={() => paginarHistorial(destino)}
-                  >
-                    {destino}
-                  </button>
-                ) : (
-                  <span key={destino} aria-hidden="true">
-                    …
-                  </span>
-                ),
-              )}
-              <button
-                type="button"
-                aria-label="Página siguiente"
-                disabled={actual === totalPaginas}
-                onClick={() => paginarHistorial(actual + 1)}
-              >
-                <ChevronRight aria-hidden="true" size={18} />
-              </button>
-              <button
-                type="button"
-                aria-label="Última página"
-                disabled={actual === totalPaginas}
-                onClick={() => paginarHistorial(totalPaginas)}
-              >
-                <ChevronLast aria-hidden="true" size={18} />
-              </button>
-            </nav>
-          )}
-        </footer>
+        <Paginacion cantidad={filtradas.length} pagina={actual} tamano={porPagina}
+          cambiar={paginarHistorial} singular="operación" plural={filtradas.length ? "operaciones" : "operaciones encontradas"} etiqueta="Páginas del historial" />
       </section>
       {decision && (
         <Ventana titulo={decision.titulo} cerrar={() => decidir(undefined)}>

@@ -3,7 +3,6 @@ import { flushSync } from "react-dom";
 import { EditorMetodo, metodoDe, validarMetodo } from "./metodo-pago";
 import { ConfiguracionPublica } from "./disponibilidad";
 import { EditorOfertas, AnularRifa, type Oferta } from "./ofertas";
-import { ResumenPagos, type DatosResumen } from "./pagos";
 import { Ayuda } from "./ayuda";
 import { useEffect, useId, useState, useRef, type ReactNode } from "react";
 import { Campo, Formulario, Accion } from "./controles";
@@ -14,14 +13,9 @@ import {
   rpc,
   imagen,
   localPeru,
-  fecha,
   soles,
-  nombre,
-  numero,
-  type Persona,
   type Rifa,
   type Premio,
-  resumenBoletos,
   type Fila,
   type Numero,
 } from "./datos";
@@ -658,6 +652,9 @@ export function PanelRifa({
   pestanaInicial = "Premios",
   volverARifas,
   volverAlResumen,
+  volverAParticipantes,
+  operacionInicial,
+  compartirInicial,
   version,
   recargar,
 }: {
@@ -667,6 +664,9 @@ export function PanelRifa({
   pestanaInicial?: PestanaRifa;
   volverARifas: () => void;
   volverAlResumen?: () => void;
+  volverAParticipantes?: () => void;
+  operacionInicial?: string;
+  compartirInicial?: { persona: string; numero: number };
   version: number;
   recargar: () => void;
 }) {
@@ -675,7 +675,7 @@ export function PanelRifa({
     [costos, guardarCostos] = useState<CostoPremio[]>([]),
     [err, error] = useState("");
   const premios = premiosConsultados ?? [];
-  const [inicioCompartir, prepararCompartir] = useState<{ persona: string; numero: number }>();
+  const [inicioCompartir, prepararCompartir] = useState(compartirInicial);
   useEffect(() => {
     let vivo = true;
     Promise.all([
@@ -737,6 +737,7 @@ export function PanelRifa({
   }, [r.id_rifa, r.estado, r.ventas_abiertas, tab]);
   return (
     <>
+      {volverAParticipantes && <button type="button" onClick={volverAParticipantes}>← Volver a Participantes</button>}
       <CabeceraRifa
         rifa={r}
         resumen={resumen}
@@ -760,7 +761,7 @@ export function PanelRifa({
           recargar={recargar}
         />
       ) : tab === "Números y ventas" ? (
-        <Operaciones r={r} version={version} recargar={recargar}
+        <Operaciones r={r} version={version} recargar={recargar} operacionInicial={operacionInicial}
           compartirBoleto={(persona, numero) => { prepararCompartir({ persona, numero }); set("Boletos"); }} />
       ) : tab === "Sorteo" ? (
         <Sorteo r={r} premios={premios} version={version} recargar={recargar} />
@@ -773,329 +774,6 @@ export function PanelRifa({
           recargar={recargar}
         />
       )}
-    </>
-  );
-}
-import { normalizar } from "./seleccion-persona";
-export function Participantes({
-  version,
-  recargar,
-}: {
-  version: number;
-  recargar: () => void;
-}) {
-  const [ps, set] = useState<Persona[]>([]),
-    [busca, buscar] = useState(""),
-    [id, abrir] = useState(""),
-    [edicion, editar] = useState(""),
-    [finanzas, guardarFinanzas] = useState<DatosResumen[]>([]),
-    [hist, guardar] = useState<string[]>([]),
-    [err, error] = useState("");
-  useEffect(() => {
-    filas<Persona>("persona", undefined, "id_persona")
-      .then(set)
-      .catch((e) => error(e.message));
-  }, [version]);
-  useEffect(() => {
-    let vivo = true;
-    async function ficha() {
-      if (!id) return;
-      const ventas = await filas<Fila>(
-        "vw_detalle_ventas",
-        ["id_persona", id],
-        "id_detalle_venta",
-      );
-      const rifas = await filas<Rifa>("rifa", undefined, "id_rifa");
-      const resultados = await filas<Fila>(
-        "vw_historial_ganadores",
-        ["id_persona", id],
-        "fecha_resultado",
-      );
-      const mostrar = (i: unknown) =>
-        rifas.find((r) => r.id_rifa === i)?.nombre || "Rifa";
-      const textos: string[] = [];
-      const cuentas: DatosResumen[] = [];
-      const ajustes = await filas<Fila>(
-        "vw_anulaciones_parciales",
-        ["id_persona", id],
-        "fecha",
-      );
-      ajustes.forEach((a) =>
-        textos.push(
-          mostrar(a.id_rifa) +
-            " · Anulación parcial · " +
-            fecha(String(a.fecha)) +
-            " · " +
-            a.motivo +
-            " · Venta " +
-            a.id_venta +
-            " · " +
-            soles(Number(a.total_anterior)) +
-            " → " +
-            soles(Number(a.total_nuevo)),
-        ),
-      );
-      for (const venta of new Set(ventas.map((v) => String(v.id_venta)))) {
-        const lineas = ventas.filter((v) => v.id_venta === venta);
-        const pagos = await filas<Fila>(
-          "vw_pagos_historicos",
-          ["id_venta", venta],
-          "id_pago",
-        );
-        const neto = await rpc<number>("cobro_vigente", { p_venta: venta });
-        cuentas.push({
-          cantidad: lineas.length,
-          total: Number(lineas[0].total),
-          cobrado:
-            lineas[0].estado === "cancelada"
-              ? pagos.reduce((a, p) => a + Number(p.importe), 0)
-              : Number(neto),
-          anulada: lineas[0].estado_antes_anulacion === "pagada",
-          cancelada: lineas[0].estado === "cancelada",
-          identidad: [
-            mostrar(lineas[0].id_rifa),
-            fecha(String(lineas[0].fecha_venta)),
-            ...(lineas[0].fecha_cancelacion
-              ? [
-                  fecha(String(lineas[0].fecha_cancelacion)),
-                  "Importe original " +
-                    soles(Number(lineas[0].total_original ?? lineas[0].total)),
-                  lineas[0].motivo_anulacion,
-                  "Venta " + venta,
-                  "Responsable " +
-                    (lineas[0].responsable_anulacion ?? "sin registro"),
-                  "Boletos " +
-                    lineas
-                      .map((l) => l.id_boleto)
-                      .filter(Boolean)
-                      .join(", "),
-                ]
-              : []),
-            resumenBoletos(lineas, []),
-            lineas
-              .map(
-                (v) =>
-                  "N.º " +
-                  numero(Number(v.numero)) +
-                  (v.estado_detalle === "cancelado" ? " (anulado)" : ""),
-              )
-              .join(", "),
-          ].join(" · "),
-          movimientos: pagos,
-        });
-      }
-      const boletos = await filas<{
-        id_rifa: string;
-        token_grupo: string;
-        estado: string;
-        numeros: number[];
-      }>("vw_comprobantes", ["id_persona", id], "token_grupo");
-      boletos.forEach((b) =>
-        textos.push(
-          mostrar(b.id_rifa) +
-            " · Boleto agrupado " +
-            b.estado +
-            " · " +
-            b.numeros.map(numero).join(", "),
-        ),
-      );
-      resultados.forEach((p) =>
-        textos.push(
-          mostrar(p.id_rifa) +
-            " · Ganó " +
-            p.premio +
-            " con " +
-            numero(Number(p.numero)),
-        ),
-      );
-      if (vivo) {
-        guardar(textos);
-        guardarFinanzas(cuentas);
-      }
-    }
-    guardar([]);
-    void ficha().catch((e) => error(e.message));
-    return () => {
-      vivo = false;
-    };
-  }, [id, version]);
-  const [limite, ampliar] = useState(20);
-  const filtrados = ps
-    .filter((p) =>
-      normalizar(nombre(p) + " " + (p.telefono || "")).includes(
-        normalizar(busca),
-      ),
-    )
-    .sort((a, b) => nombre(a).localeCompare(nombre(b), "es"));
-  const actual = ps.find((p) => p.id_persona === id);
-  function enfocarFicha() {
-    requestAnimationFrame(() =>
-      document
-        .getElementById("ficha-participante")
-        ?.scrollIntoView({ block: "start" }),
-    );
-  }
-  async function eliminar(p: Persona) {
-    if (!confirm("¿Eliminar a " + nombre(p) + " del directorio?")) return;
-    try {
-      await rpc("eliminar_persona", { p_persona: p.id_persona });
-      if (id === p.id_persona) abrir("");
-      if (edicion === p.id_persona) editar("");
-      error("");
-      recargar();
-    } catch (e) {
-      error((e as Error).message);
-    }
-  }
-  function acciones(p: Persona) {
-    return (
-      <div className="acciones-persona">
-        <button
-          onClick={() => {
-            editar(p.id_persona);
-            abrir(p.id_persona);
-            enfocarFicha();
-          }}
-        >
-          Editar
-        </button>
-        <button className="peligro" onClick={() => eliminar(p)}>Eliminar</button>
-      </div>
-    );
-  }
-  return (
-    <>
-      <h1>Participantes</h1>
-      <p>{ps.length} participantes registrados</p>
-      <Campo titulo="Buscar por nombre o teléfono">
-        <input
-          type="search"
-          value={busca}
-          onChange={(e) => {
-            buscar(e.target.value);
-            ampliar(20);
-          }}
-        />
-      </Campo>
-      {err && <p role="alert">{err}</p>}
-      <div className="directorio">
-        {filtrados.slice(0, limite).map((p) => (
-          <div className="persona-fila" key={p.id_persona}>
-            <div>
-              <strong>{nombre(p)}</strong>
-              <small>{p.telefono || "Sin teléfono"}</small>
-            </div>
-            <div className="acciones-persona">
-              <button
-                onClick={() => {
-                  abrir(p.id_persona);
-                  editar("");
-                  enfocarFicha();
-                }}
-                aria-label={"Consultar a " + nombre(p)}
-              >
-                Consultar
-              </button>
-              {acciones(p)}
-            </div>
-          </div>
-        ))}
-      </div>
-      {!filtrados.length && <p>Sin participantes que mostrar.</p>}
-      {filtrados.length > limite && (
-        <button onClick={() => ampliar(limite + 20)}>
-          Mostrar más participantes
-        </button>
-      )}
-      {actual && (
-        <section id="ficha-participante">
-          <h2>{nombre(actual)}</h2>
-          <p>{actual.telefono}</p>
-          {acciones(actual)}
-          {edicion === actual.id_persona && (
-            <Formulario
-              key={edicion}
-              accion="Guardar cambios"
-              guardar={async (f) => {
-                const nombres = campo(f, "nombres");
-                if (!nombres) throw Error("Escribe el nombre.");
-                await rpc("guardar_persona", {
-                  p_persona: edicion,
-                  p_nombres: nombres,
-                  p_apellidos: campo(f, "apellidos") || null,
-                  p_telefono: campo(f, "telefono") || null,
-                });
-                editar("");
-                error("");
-                recargar();
-              }}
-            >
-              <Campo titulo="Nombres">
-                <input name="nombres" required defaultValue={actual.nombres} />
-              </Campo>
-              <Campo titulo="Apellidos">
-                <input name="apellidos" defaultValue={actual.apellidos || ""} />
-              </Campo>
-              <Campo titulo="Teléfono">
-                <input
-                  name="telefono"
-                  type="tel"
-                  defaultValue={actual.telefono || ""}
-                />
-              </Campo>
-              <button type="button" onClick={() => editar("")}>
-                Cancelar
-              </button>
-            </Formulario>
-          )}
-          {finanzas.map((cuenta, i) => (
-            <ResumenPagos key={i} {...cuenta} />
-          ))}
-          {hist.length
-            ? hist.map((s, i) => <p key={i}>{s}</p>)
-            : !finanzas.length && <p>Sin movimientos registrados.</p>}
-        </section>
-      )}
-      <section>
-        <h2>Registrar participante</h2>
-        <Formulario
-          limpiar
-          guardar={async (f) => {
-            const n = campo(f, "nombres"),
-              a = campo(f, "apellidos"),
-              tel = campo(f, "telefono");
-            if (
-              ps.some(
-                (p) =>
-                  nombre(p).toLowerCase() ===
-                    [n, a].filter(Boolean).join(" ").toLowerCase() ||
-                  (tel && p.telefono === tel),
-              ) &&
-              !confirm(
-                "Ya existe una coincidencia. ¿Crear una persona distinta?",
-              )
-            )
-              throw Error("Selecciona la persona existente.");
-            const nuevo = await rpc<string>("guardar_persona", {
-              p_nombres: n,
-              p_apellidos: a || null,
-              p_telefono: tel || null,
-            });
-            abrir(nuevo);
-            recargar();
-          }}
-        >
-          <Campo titulo="Nombres">
-            <input name="nombres" required />
-          </Campo>
-          <Campo titulo="Apellidos">
-            <input name="apellidos" />
-          </Campo>
-          <Campo titulo="Teléfono">
-            <input name="telefono" type="tel" />
-          </Campo>
-        </Formulario>
-      </section>
     </>
   );
 }

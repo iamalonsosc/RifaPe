@@ -2,7 +2,7 @@ import { TarjetaPago, mensajeMetodo, metodoDe } from "./metodo-pago";
 import { enlaceBoleto } from "./enlaces-publicos";
 import { CatalogoPremios } from './catalogo-premios';
 import { CircleCheck, Clock, Info, Search, Send } from "lucide-react";
-import { copiarMensaje, enlaceWhatsApp } from "./whatsapp";
+import { copiarMensaje, enlaceWhatsApp, telefonoWhatsApp } from "./whatsapp";
 import {
   PlataformaBoleto,
   plataformaDe,
@@ -464,13 +464,7 @@ function CompartirIndividual({
     [ocupado, cargar] = useState(false),
     [aviso, informar] = useState("");
   const [telefono, corregir] = useState(b.telefono ?? "");
-  const limpio = telefono.trim().replace(/[\s()-]/g, "");
-  const movil = /^(?:\+?51)?(9\d{8})$/.exec(limpio);
-  const destino = movil
-    ? "51" + movil[1]
-    : /^\+(?!51)[1-9]\d{7,14}$/.test(limpio)
-      ? limpio.slice(1)
-      : "";
+  const destino = telefonoWhatsApp(telefono);
   const numeros = b.numeros ?? [b.numero];
   const filasNumeros = [];
   for (let i = 0; i < numeros.length; i += 5) {
@@ -1193,7 +1187,7 @@ export function Boletos({
     .sort((a, b) => b.ultimaEmision - a.ultimaEmision);
   const codigoInicial = inicioCompartir && bs?.find((x) =>
     x.id_persona === inicioCompartir.persona && x.ultimaEmision !== undefined &&
-    x.estados_numeros?.some((n) => n.numero === inicioCompartir.numero && n.estado_numero === "pagada"),
+    x.estados_numeros?.some((n) => n.numero === inicioCompartir.numero && (n.estado_numero === "pagada" || n.estado_numero === "reservado")),
   )?.token_grupo;
   const seleccion = seleccionManual ?? codigoInicial;
   const compartirInicial = seleccionManual === undefined && !!codigoInicial;
