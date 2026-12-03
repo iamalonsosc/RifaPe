@@ -2,6 +2,11 @@
 :root {
   font-family: Inter, "Segoe UI", sans-serif;
   color-scheme: light;
+  color: var(--ink);
+  background: var(--bg);
+}
+:root,
+.app .soporte-boleto {
   --bg: #f8f5eb;
   --panel: #fffdf7;
   --ink: #20372d;
@@ -9,11 +14,12 @@
   --line: #d9dfce;
   --accent: #226343;
   --soft: #e7efda;
-  color: var(--ink);
-  background: var(--bg);
 }
 :root[data-tema="oscuro"] {
   color-scheme: dark;
+}
+:root[data-tema="oscuro"],
+[data-tema="oscuro"] .app .soporte-boleto {
   --bg: #101d17;
   --panel: #1c2c23;
   --ink: #f1f2df;
@@ -65,19 +71,6 @@ select:focus-visible {
   border-color: #246444;
   font-weight: 650;
 }
-.app {
-  display: grid;
-  grid-template-columns: 215px minmax(0, 1fr);
-  min-height: 100vh;
-}
-aside {
-  display: flex;
-  flex-direction: column;
-  padding: 30px 16px;
-  background: #163828;
-  color: white;
-  gap: 44px;
-}
 .marca {
   font-size: 25px;
   font-weight: 750;
@@ -88,25 +81,6 @@ aside {
 }
 .marca svg {
   color: #d5dc95;
-}
-.pie,
-nav {
-  display: grid;
-  gap: 8px;
-}
-.pie {
-  margin-top: auto;
-}
-aside button {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  background: transparent;
-  border: 0;
-}
-aside button[aria-current],
-aside button:hover {
-  background: #31553f;
 }
 main {
   padding: 0 clamp(16px, 4vw, 64px) 56px;
@@ -352,26 +326,6 @@ summary {
   border-radius: 8px;
 }
 @media (max-width: 760px) {
-  .app {
-    display: block;
-  }
-  aside {
-    gap: 10px;
-    padding: 12px 16px;
-  }
-  nav,
-  .pie {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px;
-  }
-  .pie {
-    margin: 0;
-  }
-  aside button {
-    font-size: 0.8rem;
-    padding: 6px;
-  }
   .marca {
     font-size: 21px;
   }
@@ -399,9 +353,6 @@ body {
   background:
     radial-gradient(ellipse at 90% 0%, var(--soft), transparent 46rem),
     var(--bg);
-}
-aside {
-  background: linear-gradient(165deg, #244833, #102e23 72%);
 }
 .marca svg {
   background: #36593e;
@@ -893,8 +844,12 @@ input {
 }
 @media print {
   body:has(.boleto) .acciones,
-  body:has(.boleto) aside {
+  body:has(.boleto) .panel-lateral,
+  body:has(.boleto) .panel-encabezado {
     display: none;
+  }
+  body:has(.boleto) .app {
+    display: block;
   }
   .boleto {
     break-inside: avoid;

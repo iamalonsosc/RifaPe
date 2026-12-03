@@ -15,6 +15,7 @@ export function Formulario({
   accion = "Guardar",
   limpiar = false,
   deshabilitado = false,
+  peligro = false,
   ayuda,
   clase,
   alCompletar,
@@ -25,6 +26,7 @@ export function Formulario({
   clase?: string;
   limpiar?: boolean;
   deshabilitado?: boolean;
+  peligro?: boolean;
   ayuda?: TemaAyuda;
   alCompletar?: () => void;
 }) {
@@ -55,7 +57,7 @@ export function Formulario({
       <fieldset disabled={ocupado}>
         {children}
         <span className="accion-form">
-          <button disabled={deshabilitado} className="principal" type="submit">
+          <button disabled={deshabilitado} className={peligro ? "principal peligro" : "principal"} type="submit">
             {ocupado ? "Procesando…" : accion}
           </button>
           {ayuda && <Ayuda tema={ayuda} />}
@@ -95,17 +97,20 @@ export function Campo({
 export function Accion({
   texto,
   deshabilitado,
+  peligro,
   ayuda,
   ejecutar,
 }: {
   texto: string;
   deshabilitado?: boolean;
+  peligro?: boolean;
   ayuda?: TemaAyuda;
   ejecutar: () => Promise<unknown>;
 }) {
   return (
     <Formulario
       deshabilitado={deshabilitado}
+      peligro={peligro}
       ayuda={ayuda}
       accion={texto}
       guardar={ejecutar}

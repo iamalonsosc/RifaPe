@@ -1,21 +1,14 @@
 import { Disponibilidad } from './disponibilidad';
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense, useEffect, useState } from "react";
-import {
-  Ticket as Icono,
-  LayoutDashboard,
-  Users,
-  Layers,
-  ChartColumn,
-  Moon,
-  Sun,
-  LogOut,
-} from "lucide-react";
+import { Ticket as Icono } from "lucide-react";
 import { db, filas, soles, fecha, type Rifa, type Fila } from "./datos";
 import { Formulario, Campo } from "./controles";
 import { EditarRifa, PanelRifa, Participantes } from "./gestion";
 import { Publico } from "./boletos";
+import { Panel, type Modulo } from "./panel";
 import "./estilo.css";
+import "./panel.css";
 
 const Reportes = lazy(() => import("./reportes"));
 
@@ -24,7 +17,7 @@ function Inicio() {
     [perfilCargado, setPerfilCargado] = useState<string | null>(null),
     [error, setError] = useState("");
   const [tema, setTema] = useState(localStorage.getItem("tema") || "claro"),
-    [seccion, ir] = useState("Resumen"),
+    [seccion, ir] = useState<Modulo>("Resumen"),
     [activa, abrir] = useState(""),
     [nuevo, crear] = useState(false);
   const [rifas, setRifas] = useState<Rifa[]>([]),
@@ -163,54 +156,24 @@ function Inicio() {
       </main>
     );
   const elegida = rifas.find((r) => r.id_rifa === activa);
-  function navegar(s: string) {
+  function navegar(s: Modulo) {
     ir(s);
     abrir("");
     crear(false);
+    window.scrollTo(0, 0);
   }
   return (
-    <div className="app">
-      <aside>
-        <div className="marca">
-          <Icono /> RifaPes
-        </div>
-        <nav>
-          {[
-            [LayoutDashboard, "Resumen"],
-            [Layers, "Rifas"],
-            [Users, "Participantes"],
-            [ChartColumn, "Reportes"],
-          ].map(([I, s]) => {
-            const Comp = I as typeof Layers;
-            return (
-              <button
-                key={String(s)}
-                aria-current={seccion === s ? "page" : undefined}
-                onClick={() => navegar(String(s))}
-              >
-                <Comp size={18} />
-                {String(s)}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="pie">
-          <button
-            onClick={() => setTema(tema === "claro" ? "oscuro" : "claro")}
-          >
-            {tema === "claro" ? <Moon /> : <Sun />}Cambiar tema
-          </button>
-          <button onClick={() => db!.auth.signOut()}>
-            <LogOut />
-            Cerrar sesión
-          </button>
-        </div>
-      </aside>
-      <main>
-        <header>
-          <span>Administración</span>
-          <span>© Industrias Sanchez</span>
-        </header>
+    <Panel
+      seccion={seccion}
+      detalle={elegida?.nombre ?? (nuevo ? "Nueva rifa" : undefined)}
+      oscuro={tema === "oscuro"}
+      cambiarTema={() => setTema(tema === "claro" ? "oscuro" : "claro")}
+      navegar={navegar}
+      cerrarSesion={async () => {
+        const { error } = await db!.auth.signOut();
+        if (error) setError(error.message);
+      }}
+    >
         {error && <p role="alert">{error}</p>}
         {elegida ? (
           <>
@@ -236,6 +199,7 @@ function Inicio() {
               alGuardar={(id) => {
                 recargar();
                 crear(false);
+                ir("Rifas");
                 abrir(id);
               }}
             />
@@ -244,7 +208,6 @@ function Inicio() {
           <>
             <div className="titulo">
               <div>
-                <p className="ceja">PANEL DE CONTROL</p>
                 <h1>
                   {seccion === "Resumen" ? "Resumen general" : "Mis rifas"}
                 </h1>
@@ -384,8 +347,7 @@ function Inicio() {
             })}
           </>
         )}
-      </main>
-    </div>
+    </Panel>
   );
 }
 const ruta = location.pathname.match(/^\/(boleto|rifa)\/([^/]+)\/?$/);

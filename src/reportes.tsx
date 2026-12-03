@@ -690,6 +690,7 @@ function EditorGasto({
   return (
     <Formulario
       accion={accion === "anulacion" ? "Confirmar anulación" : "Guardar gasto"}
+      peligro={accion === "anulacion"}
       alCompletar={guardar}
       guardar={async (f) => {
         solicitud.current ??= crypto.randomUUID();
@@ -1524,6 +1525,7 @@ export default function Reportes({
                             </button>
                             <button
                               type="button"
+                              className="peligro"
                               onClick={() =>
                                 mostrar({
                                   tipo: "gasto",

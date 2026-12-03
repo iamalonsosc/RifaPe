@@ -739,6 +739,7 @@ function ConfiguracionRifa({
                   </p>
                   <Accion
                     texto="Eliminar rifa sin movimientos"
+                    peligro
                     ejecutar={async () => {
                       if (confirm("¿Eliminar esta rifa y sus premios?")) {
                         await rpc("eliminar_rifa_sin_movimientos", {
@@ -940,6 +941,7 @@ export function PanelRifa({
                     {costo && <p>El historial de costos de este premio debe conservarse.</p>}
                     <Accion
                       texto="Eliminar premio"
+                      peligro
                       deshabilitado={!!costo}
                       ejecutar={async () => {
                         if (confirm("¿Eliminar este premio?")) {
@@ -1193,7 +1195,7 @@ export function Participantes({
         >
           Editar
         </button>
-        <button onClick={() => eliminar(p)}>Eliminar</button>
+        <button className="peligro" onClick={() => eliminar(p)}>Eliminar</button>
       </div>
     );
   }

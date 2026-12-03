@@ -156,6 +156,7 @@ export function CancelarNumeros({
       <summary>Cancelar números de esta venta</summary>
       <Formulario
         accion="Revisar cancelación"
+        peligro
         deshabilitado={!ids.length}
         guardar={async (f) => {
           const args = { p_venta: venta, p_detalles: ids };
@@ -266,6 +267,7 @@ export function AnularRifa({
           </p>
           <Formulario
             accion="Confirmar anulación"
+            peligro
             guardar={async (f) => {
               await rpc("anular_rifa", {
                 p_rifa: id,
@@ -289,6 +291,6 @@ export function AnularRifa({
       <button onClick={() => abrir(false)}>Volver</button>
     </section>
   ) : (
-    <button onClick={() => abrir(true)}>Anular rifa</button>
+    <button className="peligro" onClick={() => abrir(true)}>Anular rifa</button>
   );
 }

@@ -6,7 +6,7 @@ Aplicación de una sola página con React 19, TypeScript y Vite. Supabase aporta
 
 | Módulo | Entrada principal | Conexiones |
 |---|---|---|
-| Acceso, navegación y resumen | `src/main.tsx` | Sesión de Supabase, perfil, rifas y vistas de indicadores. |
+| Acceso, navegación y resumen | `src/main.tsx`, `src/panel.tsx`, `src/panel.css` | Sesión de Supabase, perfil, módulos y vistas de indicadores. El panel autenticado concentra la navegación y los estilos compartidos de administración. |
 | Rifas, premios y participantes | `src/gestion.tsx`, `src/seleccion-persona.tsx` | Configuración por rifa, fotos en Storage, selección de comprador e historial. |
 | Operaciones y finanzas | `src/operaciones.tsx`, `src/ofertas.tsx`, `src/pagos.tsx` | Reservas, cotización, venta, abonos, anulaciones y devoluciones. |
 | Reportes administrativos | `src/reportes.tsx`, `src/finanzas.ts`, `src/tablas-reportes.ts`, `src/excel-reportes.ts` | Alcance por rifa y estado, cortes de Perú, cálculos en céntimos, las seis pestañas y exportación XLSX. |
@@ -14,6 +14,8 @@ Aplicación de una sola página con React 19, TypeScript y Vite. Supabase aporta
 | Disponibilidad pública | `src/disponibilidad.tsx`, `src/catalogo-premios.tsx` | Configuración por propietaria, inventario de `numero_rifa` y catálogo compartido con boletos. |
 | Sorteo en vivo | `src/sorteo.tsx`, `src/tombola.tsx` | PostgreSQL determina candidatos y resultados. Canvas representa los números; la pantalla consulta los cambios durante el evento. |
 | Compartido | `src/datos.ts`, `src/controles.tsx`, `src/ayuda.tsx`, `src/estilo.css` | Cliente Supabase, lecturas paginadas, RPC, formatos y componentes reutilizables. |
+
+El panel aplica su paleta y tipografía bajo `.app`. Los estilos base siguen sirviendo a las consultas públicas y a las plantillas de boletos. La sesión sigue usando Supabase Auth y el tema se guarda en la preferencia local existente `tema`.
 
 ## Datos y límites de acceso
 

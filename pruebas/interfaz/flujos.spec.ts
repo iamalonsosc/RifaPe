@@ -780,9 +780,10 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect(
     pantalla.locator(".bola").filter({ hasText: "007 · Alonso" }),
   ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Participantes", exact: true })
-    .click();
+  if (await page.getByRole("button", { name: "Abrir menú" }).isVisible())
+    await page.getByRole("button", { name: "Abrir menú" }).click();
+  await page.getByRole("navigation", { name: "Módulos" })
+    .getByRole("button", { name: "Participantes", exact: true }).click();
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.getByText("2 participantes registrados")).toBeVisible();
