@@ -342,15 +342,17 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect(
     page.getByRole("heading", { name: "Resumen general" }),
   ).toBeVisible();
-  await expect(page.locator(".tarjeta h3").first()).toHaveText("Próxima");
-  await expect(page.locator(".tarjeta").nth(2)).toContainText("Fecha vencida");
+  const registro = page.getByRole("region", { name: "Rifas registradas" });
+  const indicadores = page.locator(".resumen-indicadores");
+  await expect(registro.getByRole("heading", { level: 3 }).first()).toHaveText("Próxima");
+  await expect(registro.getByRole("article", { name: "Vencida" })).toContainText("Fecha vencida");
   await page.getByRole("button", { name: "Cambiar tema" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-tema", "oscuro");
-  await expect(page.locator(".metricas")).toContainText("290.00");
+  await expect(indicadores).toContainText("290.00");
   await page.getByLabel("Estadísticas de").selectOption("Verano");
-  await expect(page.locator(".metricas")).toContainText("170.00");
+  await expect(indicadores).toContainText("170.00");
   await expect(
-    page.locator(".metricas article").filter({ hasText: "disponibles" }),
+    indicadores.getByRole("article").filter({ hasText: "Disponibles" }),
   ).toContainText("43");
   await page.getByRole("button", { name: "Nueva rifa" }).click();
   await page.getByLabel("Nombre", { exact: true }).fill("Rifa de prueba");
@@ -404,7 +406,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     await expect(visibilidad).toBeChecked();
   }
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.getByRole("button", {name:"Copiar enlace"}).click();
+  await page.locator(".configuracion-enlaces").getByRole("button", { name: "Copiar enlace", exact: true }).click();
   await expect(page.getByRole("status").filter({hasText:"Enlace copiado."})).toBeVisible();
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain("/disponibilidad/"+usuario);
   const regenerar = page.getByRole("button", {name:"Regenerar enlace"});
@@ -437,9 +439,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     .click();
   await expect.poll(() => incluir).toBe(false);
   await page.getByRole("button", { name: "Premios", exact: true }).click();
-  const alta = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Agregar premio" }) });
+  await page.getByRole("button", { name: "Agregar primer premio" }).click();
+  const alta = page.getByRole("dialog", { name: "Agregar premio" });
   const ayuda = alta.getByRole("button", {
     name: "Ayuda sobre Número ganador",
   });
@@ -460,19 +461,18 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect(page.getByRole("tooltip")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await alta.getByLabel("Nombre del premio").fill("Ventilador");
-  await alta.getByRole("switch", { name: "Sorpresa" }).check();
+  await alta.getByRole("switch", { name: "Premio sorpresa" }).check();
   await alta.getByRole("switch", { name: "Destacar en boleto" }).check();
   await alta.getByLabel("Prioridad en el boleto").selectOption("3");
-  await alta.getByRole("button", { name: "Guardar" }).click();
-  const editar = page
-    .locator("details")
-    .filter({ has: page.locator("summary", { hasText: "Ventilador" }) });
-  await editar.locator("summary").click();
-  await expect(editar.getByRole("switch", { name: "Sorpresa" })).toBeChecked();
+  await alta.getByRole("button", { name: "Guardar premio" }).click();
+  await page.getByRole("button", { name: "Editar premio" }).click();
+  const editar = page.getByRole("dialog", { name: "Editar premio" });
+  await expect(editar.getByRole("switch", { name: "Premio sorpresa" })).toBeChecked();
   await expect(
     editar.getByRole("switch", { name: "Destacar en boleto" }),
   ).toBeChecked();
   await expect(editar.getByLabel("Prioridad en el boleto")).toHaveValue("3");
+  await editar.getByRole("button", { name: "Cerrar panel" }).click();
   await page.getByRole("button", { name: "Números y ventas" }).click();
   await expect(
     page.getByRole("heading", { name: "Números de la rifa" }),
@@ -741,7 +741,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     .screenshot({ path: test.info().outputPath("tombola.png") });
   const observadora = await page.context().newPage();
   await observadora.goto("/");
-  await observadora.locator("button.tarjeta").filter({hasText:"Rifa de prueba"}).click();
+  await observadora.getByRole("article", { name: "Rifa de prueba" })
+    .getByRole("button", { name: "Gestionar" }).click();
   await observadora.getByRole("button",{name:"Sorteo",exact:true}).click();
   await expect(observadora.getByLabel("62 pelotas en la esfera")).toBeVisible();
   await pantalla.getByRole("button", { name: "Sortear", exact: true }).click();
@@ -759,8 +760,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await observadora.close();
   await page.reload();
   await page
-    .locator("button.tarjeta")
-    .filter({ hasText: "Rifa de prueba" })
+    .getByRole("article", { name: "Rifa de prueba" })
+    .getByRole("button", { name: "Gestionar" })
     .click();
   await page.getByRole("button", { name: "Sorteo", exact: true }).click();
   await expect(
@@ -780,9 +781,10 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect(
     pantalla.locator(".bola").filter({ hasText: "007 · Alonso" }),
   ).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Participantes", exact: true })
-    .click();
+  if (await page.getByRole("button", { name: "Abrir menú" }).isVisible())
+    await page.getByRole("button", { name: "Abrir menú" }).click();
+  await page.getByRole("navigation", { name: "Módulos" })
+    .getByRole("button", { name: "Participantes", exact: true }).click();
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await expect(page.getByText("2 participantes registrados")).toBeVisible();

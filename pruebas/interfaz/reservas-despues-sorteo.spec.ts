@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 const rifa = "10000000-e0be-4550-9189-94d4563b4bb4";
 const usuario = "a16acdee-e0be-4550-9189-94d4563b4bb4";
@@ -10,6 +10,13 @@ for (const { ancho, tema } of [
   { ancho: 390, tema: "oscuro" },
 ]) {
   test(`Gestionar reservas después del sorteo en ${tema} a ${ancho} px`, async ({ page }) => {
+    async function abrirRifa(p: Page) {
+      if (ancho === 390) await p.getByRole("button", { name: "Abrir menú" }).click();
+      await p.getByRole("navigation", { name: "Módulos" })
+        .getByRole("button", { name: "Rifas", exact: true }).click();
+      await p.getByRole("article", { name: "Rifa con reservas" })
+        .getByRole("button", { name: /^(Gestionar rifa|Ver detalles)$/ }).click();
+    }
     await page.setViewportSize({ width: ancho, height: 844 });
     const user = { id: usuario, aud: "authenticated", role: "authenticated" };
     const token = [
@@ -132,7 +139,7 @@ for (const { ancho, tema } of [
     await page.getByRole("button", { name: "Ingresar" }).click();
     if (tema === "oscuro") await page.getByRole("button", { name: "Cambiar tema" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-tema", tema);
-    await page.getByRole("button", { name: /Rifa con reservas/ }).click();
+    await abrirRifa(page);
     await page.getByRole("button", { name: "Configuración", exact: true }).click();
     await page.getByRole("button", { name: /^Reglas del sorteo/ }).click();
     const interruptor = page.getByRole("switch", { name: opcion });
@@ -147,7 +154,7 @@ for (const { ancho, tema } of [
       .click();
     await expect.poll(() => mantener).toBe(true);
     await page.reload();
-    await page.getByRole("button", { name: /Rifa con reservas/ }).click();
+    await abrirRifa(page);
     await page.getByRole("button", { name: "Configuración", exact: true }).click();
     await page.getByRole("button", { name: /^Reglas del sorteo/ }).click();
     await expect(interruptor).toBeChecked();
@@ -158,8 +165,7 @@ for (const { ancho, tema } of [
     // El backend se prueba por separado. Aquí se simula la rifa recién finalizada.
     estado = "terminada";
     await page.reload();
-    await page.getByText("Terminadas (1)", { exact: true }).click();
-    await page.getByRole("button", { name: /Rifa con reservas/ }).click();
+    await abrirRifa(page);
     const sorteo = page.getByRole("button", { name: "Sorteo", exact: true });
     await sorteo.click();
     const ganadora = page.getByText("Canasta · 006 · Sol", { exact: true }).last();
@@ -182,8 +188,7 @@ for (const { ancho, tema } of [
     await envios.setViewportSize({ width: ancho, height: 844 });
     await envios.clock.install();
     await envios.goto("/");
-    await envios.getByText("Terminadas (1)", { exact: true }).click();
-    await envios.getByRole("button", { name: /Rifa con reservas/ }).click();
+    await abrirRifa(envios);
     await envios.getByRole("button", { name: "Boletos", exact: true }).click();
     await expect(envios.getByText("0 boletos disponibles para envío.")).toBeVisible();
     await expect(envios.getByText("Aún no hay boletos emitidos para enviar.")).toBeVisible();

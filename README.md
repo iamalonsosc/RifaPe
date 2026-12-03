@@ -69,7 +69,7 @@ supabase functions deploy consultar-boleto --no-verify-jwt
 supabase functions deploy consultar-disponibilidad --no-verify-jwt
 ```
 
-Configura el secreto `ORIGEN_APLICACION` con el origen exacto, sin barra final. En desarrollo, Vite reenvía la consulta de disponibilidad al Supabase de `VITE_SUPABASE_URL` desde el mismo origen local. Para probar directamente las demás funciones públicas, configura el origen local exacto en un proyecto de desarrollo.
+Configura el secreto `ORIGEN_APLICACION` con el origen exacto, sin barra final. En desarrollo, Vite reenvía las consultas públicas de rifas, boletos y disponibilidad al Supabase de `VITE_SUPABASE_URL` desde el mismo origen local.
 
 Las dos funciones validan el UUID y comparten un límite de 60 consultas por minuto y por clave de origen. Cada una llama exclusivamente a su propia consulta SQL. Comprueba el comportamiento del encabezado del proxy en el despliegue. Si el proxy agrupa varias conexiones bajo una IP, compartirán el límite. El boleto conserva los datos históricos de emisión y se presenta con la plantilla vigente de la rifa. El destino de transmisión se consulta en el momento. Los boletos anulados solo muestran su estado.
 
@@ -95,7 +95,7 @@ Configura la Site URL de Auth y `ORIGEN_APLICACION` con el dominio definitivo. E
 | Fase | Implementación y comprobación |
 |---|---|
 | Base de datos | Migraciones ordenadas sobre PostgreSQL temporal con dos conexiones. Los esquemas mínimos de Auth y Storage del entorno de pruebas están en `pruebas/servicios-locales.sql`. |
-| Auth, rifas, premios y dashboard | Ruta privada, login, tema persistido, indicadores y edición. Playwright cubre login, creación de rifa, navegación móvil y tema con API simulada. |
+| Auth, rifas, premios y dashboard | Ruta privada, inicio y cierre de sesión, tema persistido, indicadores y edición. Playwright cubre la creación de rifas y el panel adaptable en ambos temas con API simulada. |
 | Participantes y operaciones | Una persona participa en varias ventas. Pruebas SQL de venta simultánea, reserva, conversión, vencimiento, pagos parciales, cancelación, precio histórico y devolución. |
 | Boletos | Pruebas SQL de emisión y consulta. Playwright verifica el QR, el enlace y las dos descargas en navegador con un boleto de prueba. |
 | Sorteos | PostgreSQL comprueba factibilidad, reglas de ganadores, idempotencia, bloqueo por premio, migración con resultados históricos, 25 premios y concurrencia desde otra conexión. Playwright recorre ambas modalidades de incorporación, las rondas y la reapertura del sorteo. |

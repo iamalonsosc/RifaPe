@@ -124,6 +124,7 @@ export function DecisionDevolucion({
       accion={
         cancelar ? "Confirmar cancelación o anulación" : "Guardar nuevo acuerdo"
       }
+      peligro={cancelar}
       alCompletar={alGuardar}
       deshabilitado={!modalidad || (devuelve && cancelar && !momento)}
       guardar={async (f) => {

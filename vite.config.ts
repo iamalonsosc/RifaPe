@@ -7,7 +7,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [tailwind()],
     server: supabase ? {
       proxy: {
-        "^/functions/v1/consultar-disponibilidad(?:\\?|$)": {
+        "^/functions/v1/consultar-(?:boleto|disponibilidad)(?:\\?|$)": {
           target: supabase,
           changeOrigin: true,
           configure: (proxy) => {

@@ -6,14 +6,20 @@ Aplicación de una sola página con React 19, TypeScript y Vite. Supabase aporta
 
 | Módulo | Entrada principal | Conexiones |
 |---|---|---|
-| Acceso, navegación y resumen | `src/main.tsx` | Sesión de Supabase, perfil, rifas y vistas de indicadores. |
+| Acceso y navegación | `src/main.tsx`, `src/panel.tsx`, `src/panel.css` | Sesión de Supabase, perfil, módulos y estilos compartidos de administración. |
+| Resumen general | `src/resumen.tsx`, `src/resumen.css` | Reutiliza las rifas y las vistas de indicadores y estados que carga `src/main.tsx`. Gestionar abre la ficha de rifa y Vender inicia en su pestaña Números y ventas. |
+| Biblioteca de rifas | `src/biblioteca-rifas.tsx`, `src/biblioteca-rifas.css` | Usa el catálogo y los indicadores de `vw_resumen_rifa` que ya carga el panel tras verificar el perfil. Filtra, ordena y pagina en el navegador. Conserva la preferencia de vista en `localStorage` y abre el mismo `PanelRifa`, con acceso directo a Sorteo cuando corresponde. |
+| Administración individual | `src/gestion.tsx`, `src/administracion-rifa.tsx`, `src/administracion-rifa.css` | `PanelRifa` pasa a la cabecera la fila de `vw_resumen_rifa` de la rifa abierta y la cantidad de premios de su lectura existente. La expansión pertenece a la cabecera. La pestaña y su contenido se administran en `PanelRifa`. `src/main.tsx` mantiene montada la biblioteca mientras muestra la ficha y registra si se abrió desde el Resumen. |
 | Rifas, premios y participantes | `src/gestion.tsx`, `src/seleccion-persona.tsx` | Configuración por rifa, fotos en Storage, selección de comprador e historial. |
+| Premios de la rifa | `src/premios.tsx`, `src/editor-premio.tsx`, `src/premios.css` | `PanelRifa` comparte su lectura de premios y costos con la pestaña administrativa. El editor también atiende Reportes. El organizador previsualiza el desplazamiento de un premio y guarda con `guardar_premio`, que bloquea la rifa y desplaza el tramo afectado en una sola transacción. |
 | Operaciones y finanzas | `src/operaciones.tsx`, `src/ofertas.tsx`, `src/pagos.tsx` | Reservas, cotización, venta, abonos, anulaciones y devoluciones. |
 | Reportes administrativos | `src/reportes.tsx`, `src/finanzas.ts`, `src/tablas-reportes.ts`, `src/excel-reportes.ts` | Alcance por rifa y estado, cortes de Perú, cálculos en céntimos, las seis pestañas y exportación XLSX. |
 | Boletos y transmisión | `src/boletos.tsx`, `src/plataformas.tsx` | Plantilla, consulta pública, descargas, catálogo y envío del organizador. |
 | Disponibilidad pública | `src/disponibilidad.tsx`, `src/catalogo-premios.tsx` | Configuración por propietaria, inventario de `numero_rifa` y catálogo compartido con boletos. |
 | Sorteo en vivo | `src/sorteo.tsx`, `src/tombola.tsx` | PostgreSQL determina candidatos y resultados. Canvas representa los números; la pantalla consulta los cambios durante el evento. |
 | Compartido | `src/datos.ts`, `src/controles.tsx`, `src/ayuda.tsx`, `src/estilo.css` | Cliente Supabase, lecturas paginadas, RPC, formatos y componentes reutilizables. |
+
+El panel aplica su paleta y tipografía bajo `.app`. Los estilos base siguen sirviendo a las consultas públicas y a las plantillas de boletos. La sesión sigue usando Supabase Auth y el tema se guarda en la preferencia local existente `tema`.
 
 ## Datos y límites de acceso
 

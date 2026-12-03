@@ -591,6 +591,7 @@ export function Operaciones({
                     {(r.estado !== "terminada" || conservada) && (
                       <Accion
                         texto={conservada ? "Cancelar reserva" : "Liberar"}
+                        peligro
                         ejecutar={async () => {
                           if (!confirm("¿Liberar los números y anular sus boletos?"))
                             throw Error("Reserva conservada.");
@@ -811,10 +812,11 @@ export function Operaciones({
               />
             )}
             {((r.estado === "activa" && v.estado !== "cancelada") || cobrarReserva) && (
-              (disponible > 0 ? <button type="button" onClick={() => abrirDecision()}>
+              (disponible > 0 ? <button className="peligro" type="button" onClick={() => abrirDecision()}>
                 {cobrarReserva ? "Cancelar reserva" : "Anular venta"}
               </button> : <Formulario
                 accion={cobrarReserva ? "Cancelar reserva" : "Cancelar venta"}
+                peligro
                 ayuda="Cancelar"
                 guardar={async (f) => {
                   if (!confirm("¿Anular boletos y liberar estos números?"))

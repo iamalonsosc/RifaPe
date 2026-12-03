@@ -4,6 +4,15 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 3 de diciembre de 2026 · Mejora UI/UX 04 local | Premios con tarjetas y lista compacta, búsqueda, filtros, indicadores, panel lateral de alta y edición, confirmación de eliminación y vista previa de un movimiento por guardado. |
+| 3 de diciembre de 2026 · confirmación de copia en la ficha | El botón indica que está copiando y muestra «Copiado» cuando el navegador confirma la escritura. Si la solicitud queda pendiente durante dos segundos o falla, se abre el enlace seleccionado para copiarlo manualmente. |
+| 3 de diciembre de 2026 · corrección UI/UX 03.2 | Página pública y Copiar enlace apuntan a la disponibilidad habilitada. La confirmación de copia conserva la altura de la cabecera y el enlace se puede seleccionar si el navegador bloquea el portapapeles. |
+| 3 de diciembre de 2026 · Mejora UI/UX 03.2 local | Cabecera de rifa plegable con imagen, estado, datos del sorteo, acciones rápidas e inventario segmentado. Barra de módulos con iconos y desplazamiento móvil. Retorno al Resumen o a la biblioteca con sus filtros, orden y página. |
+| 3 de diciembre de 2026 · Mejora UI/UX 03.1 local | Biblioteca Mis rifas con indicadores globales, búsqueda, filtros por estado y fecha del sorteo, ordenamiento, tarjetas y lista paginadas y preferencia persistente. Muestra imágenes de la rifa, progreso de ventas y accesos a la ficha, al sorteo, a los resultados y a la disponibilidad pública según corresponda. |
+| 3 de diciembre de 2026 · acceso público en el Resumen | Página pública abre el enlace de disponibilidad habilitado. El botón queda deshabilitado cuando la rifa carece de ese enlace. |
+| 3 de diciembre de 2026 · consulta pública en desarrollo | Vite reenvía también la consulta pública de rifas y boletos desde el origen local. Se comprobó la apertura de la rifa reportada en Edge desde `127.0.0.1:5173`. |
+| 3 de diciembre de 2026 · Mejora UI/UX 02 local | Rediseño del Resumen general con rifa destacada, indicadores, grupos por estado y accesos rápidos a la gestión, ventas y página pública. Reutiliza los datos y la navegación existentes. |
+| 3 de diciembre de 2026 · Mejora UI/UX 01 local | Estructura global del panel con menú lateral plegable, navegación móvil, encabezado fijo, selector de tema y menú de cuenta. Paleta verde y dorada, Inter local y estados visuales específicos para las acciones destructivas. |
 | 30 de noviembre de 2026 · Mejora 05 local | Reportes con cortes en Perú y seis hojas XLSX seleccionables. Costos privados de premios, gastos con historial, acuerdos de devolución explícitos y desembolsos parciales. Migraciones 24 y 25. |
 | 30 de noviembre de 2026 · Mejora 05.1 local | Rendimiento por modalidad, cotizaciones históricas, detalle por número y proyección con punto de equilibrio en Reportes. Se amplían tres hojas XLSX. Migración 26. |
 | 29 de noviembre de 2026 · ajuste visual de la Mejora 07 | Acciones agrupadas por enlace y mensaje en difusión, con regeneración aparte. Selección de Yape, Plin y Otros en tarjetas horizontales. |
@@ -27,6 +36,18 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 | `56e9dc9`, migraciones 1–10 | Base de rifas, participantes, reservas, ventas, abonos, resumen financiero, sorteos, boletos públicos, imágenes y edición de plantillas. |
 
 ## Evidencia de verificación
+
+Para el ajuste de confirmación pasaron 9 recorridos en Edge local con Supabase simulado, ESLint y la compilación. El recorrido de la ficha comprobó el portapapeles real, una solicitud rechazada y una sin respuesta, con confirmación visible y sin desplazamiento en móvil. Queda pendiente comprobarlo en Opera GX.
+
+Para la corrección del enlace de la etapa 03.2 pasaron 9 recorridos en Edge con Supabase simulado que cubren la ficha, la biblioteca, el Resumen y la disponibilidad pública. A 320 px se comprobó que copiar el enlace o cerrar el diálogo de copia manual conserva la altura de la cabecera y la posición de desplazamiento. También pasaron ESLint y la compilación.
+
+Para la Mejora UI/UX 03.2 pasaron 42 pruebas de Node con PostgreSQL 17 temporal y 24 recorridos en Edge con Supabase simulado. Se comprobaron los cuatro estados de la rifa, el acceso durante las ventas en vivo, los datos incompletos, la fecha vencida, la imagen transparente y su alternativa, un nombre largo, el avance sobre 100 000 números, la apertura y copia de la página pública y el retorno al origen. La ficha se probó en ambos temas a 320, 768 y 1440 px, con navegación por teclado y conservación de una selección de números y un borrador al plegar. También pasaron ESLint y la compilación.
+
+Para la Mejora UI/UX 03.1 pasaron 42 pruebas de Node con PostgreSQL 17 temporal y 23 recorridos de Edge con Supabase simulado, incluidos los tres recorridos nuevos de la biblioteca. Se verificaron la creación, los accesos por estado, el cambio de mes en Lima, la paginación, los filtros combinados, la imagen transparente, los estados vacíos y de error, y ambos temas entre 320 y 1600 px. También pasaron ESLint y la compilación.
+
+Para la Mejora UI/UX 02 pasaron 42 pruebas de Node con PostgreSQL 17 temporal y 20 recorridos de Edge con Supabase simulado. Se comprobaron las cuentas con y sin rifas activas, el filtro y los totales, las acciones de gestión, venta y página pública, los anchos de 320 a 1280 px en ambos temas y la carga del Resumen con las consultas originales. También pasaron ESLint y la compilación.
+
+Para la Mejora UI/UX 01 pasaron 42 pruebas de Node con PostgreSQL 17 temporal y 17 recorridos de Edge con Supabase simulado. Se comprobaron el menú expandido y contraído, los cambios de foco, la ruta activa, ambos temas, el ancho de 320 a 1280 px, el cierre de sesión y las descargas de boletos. También pasaron ESLint y la compilación.
 
 Para la Mejora 05 pasaron 40 pruebas de Node con PostgreSQL 17 temporal y dos conexiones, y 14 recorridos de Edge con Supabase simulado. Se comprobaron permisos, fechas de corte, costos después del sorteo, historia de gastos, devolución concurrente y una rifa con 1006 pagos. Microsoft Excel 16 abrió las seis hojas de la descarga de prueba y conservó los importes numéricos, los ceros iniciales y los textos que comienzan por `=`. También pasaron ESLint y la compilación. La integración con el proyecto de pruebas queda pendiente.
 

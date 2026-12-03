@@ -28,7 +28,9 @@ import {
 import { Operaciones } from "./operaciones";
 import { Boletos } from "./boletos";
 import { Sorteo } from "./sorteo";
+import { ModuloPremios } from "./premios";
 import type { CostoPremio } from "./finanzas";
+import { CabeceraRifa, PestanasRifa, type PestanaRifa } from "./administracion-rifa";
 function VentasEnVivo({ r, children }: { r: Rifa; children: ReactNode }) {
   const [permitir, cambiar] = useState(!!r.permitir_ventas_sorteo);
   const [importe, precio] = useState(
@@ -474,159 +476,6 @@ export function EditarRifa({
   return categoria ? formulario : <section>{formulario}</section>;
 }
 
-export function EditorPremio({
-  r,
-  p,
-  siguiente,
-  premios,
-  recargar,
-  costo,
-}: {
-  r: Rifa;
-  p?: Premio;
-  siguiente: number;
-  premios: Premio[];
-  recargar: () => void;
-  costo?: { costo: number | null; fecha_adquisicion: string | null };
-}) {
-  const sorpresaId = useId();
-  const [destacar, cambiar] = useState(p?.prioridad != null);
-  const ocupados = premios.filter(
-    (x) => x.prioridad != null && x.id_premio_rifa !== p?.id_premio_rifa,
-  );
-  const prioridades = Array.from(
-    new Set([
-      ...Array.from(
-        { length: Math.max(3, premios.length + 1) },
-        (_, i) => i + 1,
-      ),
-      ...premios.flatMap((x) => (x.prioridad ? [x.prioridad] : [])),
-    ]),
-  ).sort((a, b) => a - b);
-  const soloCosto = r.estado !== "activa";
-  const camposCosto = <>
-    <Campo titulo="Costo del premio (S/)">
-      <input type="number" min="0" max="9999999999.99" step="0.01" name="costo" defaultValue={costo?.costo ?? ""} />
-    </Campo>
-    <Campo titulo="Fecha de adquisición">
-      <input type="date" name="fecha_adquisicion" defaultValue={costo?.fecha_adquisicion ?? ""} />
-    </Campo>
-  </>;
-  if (soloCosto) return (
-    <Formulario guardar={async (f) => {
-      await rpc("guardar_costo_premio", {
-        p_rifa: r.id_rifa, p_premio: p?.id_premio_rifa,
-        p_costo: campo(f, "costo") === "" ? null : Number(campo(f, "costo")), p_fecha: campo(f, "fecha_adquisicion") || null,
-      });
-      recargar();
-    }}>
-      {camposCosto}
-    </Formulario>
-  );
-  return (
-    <Formulario
-      limpiar={!p}
-      guardar={async (f) => {
-        const p_costo = campo(f, "costo") === "" ? null : Number(campo(f, "costo"));
-        const p_fecha = campo(f, "fecha_adquisicion") || null;
-        const conCosto = p_costo !== null || p_fecha !== null || costo?.costo != null || costo?.fecha_adquisicion != null;
-        await rpc(conCosto ? "guardar_premio_con_costo" : "guardar_premio_con_prioridad", {
-          p_rifa: r.id_rifa,
-          p_premio: p?.id_premio_rifa ?? null,
-          p_nombre: campo(f, "nombre"),
-          p_descripcion: campo(f, "desc"),
-          p_imagen: await imagen(f, "foto", p?.imagen_url),
-          p_orden: Number(f.get("orden")),
-          p_extraccion: Number(f.get("extraccion")),
-          p_sorpresa: f.has("sorpresa"),
-          p_prioridad: destacar ? Number(f.get("prioridad")) : null,
-          ...(conCosto && { p_costo, p_fecha }),
-        });
-        recargar();
-      }}
-    >
-      <Campo titulo="Nombre del premio">
-        <input name="nombre" required defaultValue={p?.nombre} />
-      </Campo>
-      {camposCosto}
-      <Campo titulo="Descripción">
-        <input name="desc" defaultValue={p?.descripcion || ""} />
-      </Campo>
-      <Campo titulo="Posición">
-        <input
-          type="number"
-          name="orden"
-          min="1"
-          required
-          defaultValue={p?.orden_sorteo ?? siguiente}
-        />
-      </Campo>
-      <Campo titulo="Número ganador" ayuda="Número ganador">
-        <input
-          name="extraccion"
-          type="number"
-          min="1"
-          required
-          defaultValue={p?.numero_extraccion_ganadora ?? 1}
-        />
-      </Campo>
-      <div className="interruptor">
-        <span className="etiqueta">
-          <label htmlFor={sorpresaId}>Sorpresa</label>
-          <Ayuda tema="Sorpresa" />
-        </span>
-        <input
-          role="switch"
-          name="sorpresa"
-          id={sorpresaId}
-          type="checkbox"
-          defaultChecked={p?.es_sorpresa}
-        />
-      </div>
-      <label className="interruptor">
-        Destacar en boleto
-        <input
-          role="switch"
-          type="checkbox"
-          checked={destacar}
-          onChange={(e) => cambiar(e.target.checked)}
-        />
-      </label>
-      {destacar && (
-        <Campo titulo="Prioridad en el boleto" ayuda="Prioridad">
-          <select
-            name="prioridad"
-            defaultValue={
-              p?.prioridad ??
-              prioridades.find((n) => !ocupados.some((x) => x.prioridad === n))
-            }
-          >
-            {prioridades.map((n) => {
-              const otro = ocupados.find((x) => x.prioridad === n);
-              return (
-                <option key={n} value={n} disabled={!!otro && !p?.prioridad}>
-                  {n}
-                  {otro
-                    ? " · " +
-                      otro.nombre +
-                      (p?.prioridad ? " (intercambiar)" : "")
-                    : ""}
-                </option>
-              );
-            })}
-          </select>
-        </Campo>
-      )}
-      <Campo titulo="Foto del premio · 800 × 800 px recomendados">
-        <input
-          type="file"
-          name="foto"
-          accept="image/png,image/jpeg,image/webp"
-        />
-      </Campo>
-    </Formulario>
-  );
-}
 function ConfiguracionRifa({
   r,
   cantidad,
@@ -739,6 +588,7 @@ function ConfiguracionRifa({
                   </p>
                   <Accion
                     texto="Eliminar rifa sin movimientos"
+                    peligro
                     ejecutar={async () => {
                       if (confirm("¿Eliminar esta rifa y sus premios?")) {
                         await rpc("eliminar_rifa_sin_movimientos", {
@@ -803,17 +653,28 @@ function ConfiguracionRifa({
 
 export function PanelRifa({
   rifa: r,
+  resumen,
+  vencida,
+  pestanaInicial = "Premios",
+  volverARifas,
+  volverAlResumen,
   version,
   recargar,
 }: {
   rifa: Rifa;
+  resumen?: Fila;
+  vencida: boolean;
+  pestanaInicial?: PestanaRifa;
+  volverARifas: () => void;
+  volverAlResumen?: () => void;
   version: number;
   recargar: () => void;
 }) {
-  const [tab, set] = useState("Premios"),
-    [premios, guardar] = useState<Premio[]>([]),
+  const [tab, set] = useState<PestanaRifa>(pestanaInicial),
+    [premiosConsultados, guardar] = useState<Premio[]>(),
     [costos, guardarCostos] = useState<CostoPremio[]>([]),
     [err, error] = useState("");
+  const premios = premiosConsultados ?? [];
   useEffect(() => {
     let vivo = true;
     Promise.all([
@@ -826,7 +687,9 @@ export function PanelRifa({
           error("");
         }
       })
-      .catch((e) => error(e.message));
+      .catch((e) => {
+        if (vivo) error(e.message);
+      });
     return () => {
       vivo = false;
     };
@@ -873,128 +736,28 @@ export function PanelRifa({
   }, [r.id_rifa, r.estado, r.ventas_abiertas, tab]);
   return (
     <>
-      <p className="ceja">{r.estado.toUpperCase().replace("_", " ")}</p>
-      <h1>{r.nombre}</h1>
-      {r.token_consulta && (
-        <a href={"/rifa/" + r.token_consulta} target="_blank" rel="noreferrer">
-          Abrir página pública de la rifa
-        </a>
-      )}
-      <p>
-        {fecha(r.fecha_sorteo)} · {soles(r.precio_numero)} por número
-      </p>
-      {r.imagen_premio_url && (tab !== "Configuración" || r.estado !== "activa") && (
-        <img
-          className="foto"
-          src={r.imagen_premio_url}
-          alt="Premio de la rifa"
-        />
-      )}
-      <div className="pestanas">
-        {[
-          "Premios",
-          "Números y ventas",
-          "Boletos",
-          "Sorteo",
-          "Configuración",
-        ].map((s) => (
-          <button key={s} aria-pressed={s === tab} onClick={() => set(s)}>
-            {s}
-          </button>
-        ))}
-      </div>
-      {err && <p role="alert">{err}</p>}
+      <CabeceraRifa
+        rifa={r}
+        resumen={resumen}
+        vencida={vencida}
+        cantidadPremios={premiosConsultados?.length}
+        volverARifas={volverARifas}
+        volverAlResumen={volverAlResumen}
+        gestionarVentas={() => set("Números y ventas")}
+      />
+      <PestanasRifa activa={tab} seleccionar={set} />
+      {err && tab !== "Premios" && <p role="alert">{err}</p>}
       {tab === "Configuración" ? (
         <ConfiguracionRifa key={r.id_rifa} r={r} cantidad={premios.length} recargar={recargar} />
       ) : tab === "Premios" ? (
-        <>
-          <h2>Premios en orden de sorteo</h2>
-          {premios.map((p) => {
-            const costo = costos.find((c) => c.id_premio_rifa === p.id_premio_rifa);
-            return (
-              <details key={p.id_premio_rifa}>
-                <summary>
-                  {p.orden_sorteo}. {p.nombre} · número ganador en la selección{" "}
-                  {p.numero_extraccion_ganadora}
-                  {p.es_sorpresa ? " · Sorpresa" : ""}
-                </summary>
-                {(p.es_sorpresa || p.imagen_url) && (
-                  <img
-                    className="foto"
-                    src={p.es_sorpresa ? "/regalo-sorpresa.svg" : p.imagen_url!}
-                    alt={p.es_sorpresa ? "Premio sorpresa" : p.nombre}
-                  />
-                )}
-                <p>{p.descripcion}</p>
-                <EditorPremio
-                  key={JSON.stringify([p, costo])}
-                  premios={premios}
-                  r={r}
-                  p={p}
-                  costo={costo}
-                  siguiente={1}
-                  recargar={recargar}
-                />
-                {r.estado === "activa" && (
-                  <>
-                    {costo && <p>El historial de costos de este premio debe conservarse.</p>}
-                    <Accion
-                      texto="Eliminar premio"
-                      deshabilitado={!!costo}
-                      ejecutar={async () => {
-                        if (confirm("¿Eliminar este premio?")) {
-                          await rpc("eliminar_premio", {
-                            p_rifa: r.id_rifa,
-                            p_premio: p.id_premio_rifa,
-                          });
-                          recargar();
-                        }
-                      }}
-                    />
-                  </>
-                )}
-              </details>
-            );
-          })}
-          {r.estado === "activa" && (
-            <section>
-              <details>
-                <summary>Agregar sorteo por puestos</summary>
-                <Formulario
-                  accion="Agregar los tres puestos"
-                  limpiar
-                  guardar={async (f) => {
-                    await rpc("agregar_puestos", {
-                      p_rifa: r.id_rifa,
-                      p_tercero: campo(f, "tercero"),
-                      p_segundo: campo(f, "segundo"),
-                      p_primero: campo(f, "primero"),
-                    });
-                    recargar();
-                  }}
-                >
-                  <p>
-                    Se sortearán en este orden. Puedes editar la foto y la
-                    prioridad de cada puesto después.
-                  </p>
-                  {["tercero", "segundo", "primero"].map((puesto) => (
-                    <Campo key={puesto} titulo={"Premio del puesto " + puesto}>
-                      <input name={puesto} required />
-                    </Campo>
-                  ))}
-                </Formulario>
-              </details>
-              <h3>Agregar premio</h3>
-              <EditorPremio
-                key={premios.length}
-                premios={premios}
-                r={r}
-                siguiente={(premios.at(-1)?.orden_sorteo ?? 0) + 1}
-                recargar={recargar}
-              />
-            </section>
-          )}
-        </>
+        <ModuloPremios
+          key={r.id_rifa}
+          r={r}
+          premios={premiosConsultados}
+          costos={costos}
+          error={err}
+          recargar={recargar}
+        />
       ) : tab === "Números y ventas" ? (
         <Operaciones r={r} version={version} recargar={recargar} />
       ) : tab === "Sorteo" ? (
@@ -1193,7 +956,7 @@ export function Participantes({
         >
           Editar
         </button>
-        <button onClick={() => eliminar(p)}>Eliminar</button>
+        <button className="peligro" onClick={() => eliminar(p)}>Eliminar</button>
       </div>
     );
   }

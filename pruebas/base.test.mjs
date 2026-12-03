@@ -798,6 +798,35 @@ test("Migraciones y reglas con dos conexiones PostgreSQL", async (t) => {
       await q("set role authenticated");
     });
     await t.test(
+      "Mover un premio desplaza el tramo con posiciones espaciadas y conserva la prioridad",
+      async () => {
+        const rifa = await crear("numero");
+        for (const [orden, prioridad] of [[1, 2], [3, 1], [5, null], [7, null]]) {
+          await q(
+            "select guardar_premio_con_prioridad($1,$2,$3,4,true,null,'Descripción',null,$4)",
+            [rifa, `Premio ${orden}`, orden, prioridad],
+          );
+        }
+        const id = await uno(
+          "select id_premio_rifa from premio_rifa where id_rifa=$1 and orden_sorteo=1",
+          [rifa],
+        );
+        await q(
+          "select guardar_premio($1,'Premio 1',5,4,true,null,'Descripción',$2)",
+          [rifa, id],
+        );
+        const orden = await q(
+          "select nombre,orden_sorteo,prioridad,numero_extraccion_ganadora,es_sorpresa from vw_premios_rifa where id_rifa=$1 order by orden_sorteo",
+          [rifa],
+        );
+        assert.deepEqual(
+          orden.map((p) => [p.nombre, p.orden_sorteo, p.prioridad]),
+          [["Premio 3", 2, 1], ["Premio 5", 4, null], ["Premio 1", 5, 2], ["Premio 7", 7, null]],
+        );
+        assert(orden.every((p) => p.es_sorpresa && p.numero_extraccion_ganadora === 4));
+      },
+    );
+    await t.test(
       "Boleto vigente, prioridades sin tope, intercambio y conservación de identidad",
       async () => {
         const rifa = await crear("numero");

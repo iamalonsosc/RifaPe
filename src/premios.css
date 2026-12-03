@@ -1,0 +1,571 @@
+.premios-modulo {
+  container-type: inline-size;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.premios-encabezado,
+.premios-herramientas,
+.premio-dialogo-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.premios-encabezado h2,
+.premios-encabezado p,
+.premios-modulo h3,
+.premio-dialogo h3 {
+  margin: 0;
+}
+
+.premios-encabezado p {
+  margin-top: 0.25rem;
+}
+
+.premios-indicadores {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+}
+
+.premios-indicadores > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.premios-indicadores dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.premios-indicadores dd {
+  order: -1;
+  margin: 0;
+  color: var(--accent);
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.premios-aviso {
+  margin: 0;
+}
+
+.premios-aviso:empty {
+  position: absolute;
+}
+
+.premios-aviso:not(:empty) {
+  color: var(--accent);
+  background: var(--soft);
+  border-radius: 0.65rem;
+  padding: 0.65rem 0.8rem;
+}
+
+.premios-buscador {
+  flex: 1 1 13rem;
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  margin: 0;
+}
+
+.premios-buscador svg {
+  position: absolute;
+  inset-inline-start: 0.7rem;
+  width: 1rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.premios-herramientas :is(input, select) {
+  min-height: 2.75rem;
+}
+
+.premios-buscador input {
+  width: 100%;
+  padding-inline-start: 2.2rem;
+}
+
+.premios-herramientas select {
+  width: auto;
+  max-width: 100%;
+}
+
+.premio-boton,
+.premio-icono,
+.premio-acciones,
+.premio-sorpresa {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.premio-boton {
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.premio-boton svg,
+.premio-icono svg {
+  width: 1rem;
+  height: 1rem;
+  pointer-events: none;
+}
+
+.premio-icono {
+  justify-content: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  padding: 0;
+}
+
+.premios-selector {
+  gap: 0.2rem;
+  padding: 0.125rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.premios-selector .premio-icono {
+  border-color: transparent;
+}
+
+.premios-selector [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--soft);
+}
+
+.premios-catalogo,
+.premios-orden-lista {
+  display: grid;
+  gap: 0.85rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.premios-tarjetas {
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+
+.premio-item {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  gap: 0.4rem;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--panel);
+  box-shadow: 0 2px 9px #102c1e0c;
+}
+
+.premio-foto {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.65rem;
+  background: color-mix(in srgb, var(--soft) 65%, var(--bg));
+  color: var(--accent);
+}
+
+.premio-foto > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.premio-foto > span {
+  display: grid;
+  place-items: center;
+  width: 47%;
+  aspect-ratio: 1;
+  max-width: 4rem;
+  border-radius: 50%;
+  background: var(--panel);
+}
+
+.premio-foto > span svg {
+  width: 53%;
+  height: auto;
+}
+
+.premios-tarjetas .premio-foto {
+  height: 9.5rem;
+}
+
+.premio-posicion {
+  display: grid;
+  place-items: center;
+  justify-self: start;
+  min-width: 1.9rem;
+  min-height: 1.9rem;
+  padding-inline: 0.35rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.premios-tarjetas .premio-posicion {
+  position: absolute;
+  inset: 1rem auto auto 1rem;
+}
+
+.premio-identidad {
+  min-width: 0;
+}
+
+.premio-identidad h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  font-size: 0.95rem;
+}
+
+.premios-tarjetas .premio-identidad {
+  min-height: 3.9rem;
+}
+
+.premio-descripcion {
+  margin: 0.15rem 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+}
+
+.premio-etiquetas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.premio-estado,
+.premio-sorpresa {
+  width: fit-content;
+  padding: 0.23rem 0.48rem;
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.premio-estado[data-estado="sorteado"] {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.premio-sorpresa {
+  gap: 0.26rem;
+  background: color-mix(in srgb, var(--dorado) 22%, var(--panel));
+  color: var(--ink);
+}
+
+.premio-sorpresa img {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.2rem;
+}
+
+.premio-seleccion {
+  margin: 0;
+  font-size: 0.79rem;
+}
+
+.premios-tarjetas .premio-seleccion {
+  min-height: 2.15em;
+  align-content: end;
+}
+
+.premios-tarjetas .premio-etiquetas {
+  align-content: start;
+  min-height: 1.85rem;
+}
+
+.premios-tarjetas .premio-item {
+  grid-template-rows: auto auto 1fr auto auto;
+}
+
+.premios-lista {
+  gap: 0.4rem;
+}
+
+.premios-lista .premio-item {
+  grid-template-columns: auto 2.75rem minmax(0, 1fr) minmax(
+      7rem,
+      0.75fr
+    ) minmax(8rem, 0.85fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.55rem;
+}
+
+.premios-lista .premio-foto {
+  order: 1;
+  height: 2.65rem;
+}
+
+.premios-lista .premio-foto > span {
+  width: 72%;
+}
+
+.premios-lista .premio-posicion {
+  order: 0;
+}
+
+.premios-lista .premio-item > :nth-child(n + 3) {
+  order: 2;
+}
+
+.premios-vacio {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  padding: 2rem 1rem;
+  margin: 0;
+  border: 1px dashed var(--line);
+  border-radius: 0.9rem;
+  background: var(--panel);
+  text-align: center;
+}
+
+.premios-vacio > svg {
+  box-sizing: content-box;
+  width: 1.65rem;
+  padding: 0.8rem;
+  border-radius: 0.85rem;
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.premios-puestos {
+  margin: 0;
+}
+
+.premios-orden {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--panel);
+}
+
+.premios-orden-lista {
+  gap: 0.35rem;
+}
+
+.premios-orden-lista li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+
+.premios-orden-lista li[draggable="true"] {
+  cursor: grab;
+}
+
+.premios-orden-lista li[data-seleccionado="true"] {
+  background: var(--soft);
+  border-color: var(--accent);
+}
+
+.premios-orden-lista strong,
+.premio-dialogo p {
+  overflow-wrap: anywhere;
+}
+
+.premio-dialogo {
+  width: min(29rem, calc(100% - 2rem));
+  max-width: none;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 1.25rem;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--sombra-menu);
+  overscroll-behavior: contain;
+}
+
+.premio-dialogo::backdrop {
+  background: #07171090;
+}
+
+.premio-dialogo-lateral {
+  inset: 0 0 0 auto;
+  width: min(33rem, 100%);
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border-radius: 1rem 0 0 1rem;
+  overflow: auto;
+}
+
+html:has(.premio-dialogo[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.premio-dialogo-titulo {
+  margin-bottom: 0.8rem;
+}
+
+.premio-acciones-dialogo,
+.premio-dialogo .accion-form,
+.premios-orden .accion-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.premio-dialogo form {
+  margin: 0;
+}
+
+.premio-dialogo-lateral fieldset {
+  display: grid;
+  align-items: stretch;
+}
+
+.premio-dialogo-lateral input:not([type="checkbox"]),
+.premio-dialogo-lateral select {
+  width: 100%;
+}
+
+.premio-dialogo .premio-foto {
+  height: 8.5rem;
+}
+
+.premio-regla {
+  margin: 0;
+  padding: 0.55rem 0.65rem 0.55rem 1.75rem;
+  border-radius: 0.65rem;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+
+@container (min-width: 31rem) {
+  .premios-tarjetas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 52rem) {
+  .premios-tarjetas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 69rem) {
+  .premios-tarjetas {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 44rem) {
+  .premios-lista .premio-item {
+    grid-template-columns: auto 2.5rem minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+  }
+
+  .premios-lista .premio-posicion,
+  .premios-lista .premio-foto,
+  .premios-lista .premio-identidad {
+    grid-row: 1 / span 2;
+  }
+
+  .premios-lista .premio-etiquetas {
+    grid-column: 4;
+  }
+  .premios-lista .premio-seleccion {
+    grid-column: 3;
+    grid-row: 3;
+  }
+  .premios-lista .premio-acciones {
+    grid-column: 4;
+    grid-row: 2 / span 2;
+    align-self: end;
+  }
+}
+
+@container (max-width: 30rem) {
+  .premios-indicadores > div {
+    gap: 0.1rem;
+    flex-direction: column;
+    padding: 0.35rem 0.45rem;
+  }
+  .premios-indicadores dt {
+    font-size: 0.69rem;
+  }
+  .premios-buscador {
+    flex-basis: 100%;
+  }
+
+  .premios-lista .premio-item {
+    grid-template-columns: auto 2.5rem minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    gap: 0.25rem 0.45rem;
+  }
+
+  .premios-lista .premio-identidad {
+    grid-column: 3 / -1;
+    grid-row: 1;
+  }
+  .premios-lista .premio-etiquetas {
+    grid-column: 3 / -1;
+    grid-row: 2;
+  }
+  .premios-lista .premio-seleccion {
+    grid-column: 1 / 4;
+    grid-row: 3;
+  }
+  .premios-lista .premio-acciones {
+    grid-column: 4;
+    grid-row: 3;
+    justify-content: end;
+  }
+  .premio-icono {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+@media (max-width: 36rem) {
+  .premio-dialogo-lateral {
+    border-radius: 0;
+    padding-inline: 0.9rem;
+  }
+}
