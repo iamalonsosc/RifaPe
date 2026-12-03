@@ -15,6 +15,7 @@ export default defineConfig({
     env: {
       VITE_SUPABASE_URL: "https://pruebas.supabase.co",
       VITE_SUPABASE_PUBLISHABLE_KEY: "clave-publica-de-prueba",
+      VITE_PUBLIC_BASE_URL: process.env.BASE_PUBLICA_PRUEBAS || "",
     },
   },
 });

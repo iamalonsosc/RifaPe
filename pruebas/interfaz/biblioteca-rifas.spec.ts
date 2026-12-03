@@ -244,7 +244,7 @@ test("Biblioteca usa los accesos por estado y se adapta en ambos temas", async (
   );
   await expect(
     activa.getByRole("link", { name: "Página pública" }),
-  ).toHaveAttribute("href", "/disponibilidad/publica-alfa");
+  ).toHaveAttribute("href", new URL("/disponibilidad/publica-alfa", page.url()).href);
   const imagen = activa.locator("img");
   await expect
     .poll(() => imagen.evaluate((img: HTMLImageElement) => img.naturalWidth))

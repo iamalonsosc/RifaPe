@@ -1,4 +1,5 @@
 import { TarjetaPago, mensajeMetodo, metodoDe } from "./metodo-pago";
+import { enlaceBoleto } from "./enlaces-publicos";
 import { CatalogoPremios } from './catalogo-premios';
 import { Info, Search, Send } from "lucide-react";
 import { copiarMensaje, enlaceWhatsApp } from "./whatsapp";
@@ -277,7 +278,7 @@ function Tarjeta({
 }) {
   const ref = useRef<HTMLDivElement>(null),
     [qr, setQr] = useState(qrInicial);
-  const url = location.origin + "/boleto/" + (b.codigo_grupo ?? b.codigo);
+  const url = enlaceBoleto(b.codigo_grupo ?? b.codigo);
   const numeros = b.numeros ?? [b.numero];
   useEffect(() => {
     if (qrInicial || b.estado === "anulado") return;
@@ -906,7 +907,7 @@ async function descargarLote(boletos: Ticket[]) {
     await document.fonts.ready;
     for (const b of boletos) {
       const qr = await QRCode.toDataURL(
-        location.origin + "/boleto/" + b.codigo,
+        enlaceBoleto(b.codigo),
         { margin: 4, width: 384 },
       );
       flushSync(() =>
@@ -1400,7 +1401,7 @@ export function Boletos({
       {b && (
         <div id="boleto-seleccionado" tabIndex={-1}>
           <Tarjeta b={b} />
-          <a href={"/boleto/" + b.codigo} target="_blank" rel="noreferrer">
+          <a href={enlaceBoleto(b.codigo)} target="_blank" rel="noreferrer">
             Abrir consulta pública
           </a>
         </div>

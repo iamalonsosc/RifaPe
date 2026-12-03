@@ -181,8 +181,7 @@ export function CabeceraRifa({
   const detalle = useId();
   const titulo = useId();
   const tituloCopia = useId();
-  const enlace = enlaceDisponibilidad(rifa);
-  const urlPublica = enlace ? new URL(enlace, window.location.origin).href : "";
+  const urlPublica = enlaceDisponibilidad(rifa) ?? "";
   const copiado = !!urlPublica && enlaceCopiado === urlPublica;
   const etiquetaCopia = copiando
     ? "Copiando…"
@@ -307,7 +306,7 @@ export function CabeceraRifa({
                 )}
                 {urlPublica && (
                   <>
-                    <a href={enlace} target="_blank" rel="noreferrer">
+                    <a href={urlPublica} target="_blank" rel="noreferrer">
                       <ExternalLink size={17} aria-hidden="true" /> Página
                       pública
                     </a>

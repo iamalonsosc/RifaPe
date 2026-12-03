@@ -151,13 +151,13 @@ test("Resumen con rifa destacada, indicadores, estados y accesos en ambos temas"
     hero.getByRole("link", { name: "Página pública" }),
   ).toHaveAttribute(
     "href",
-    "/disponibilidad/" + destacada.token_disponibilidad,
+    new URL("/disponibilidad/" + destacada.token_disponibilidad, page.url()).href,
   );
   await expect(
     tarjeta.getByRole("link", { name: "Página pública" }),
   ).toHaveAttribute(
     "href",
-    "/disponibilidad/" + destacada.token_disponibilidad,
+    new URL("/disponibilidad/" + destacada.token_disponibilidad, page.url()).href,
   );
   await expect(kpis).toContainText("920.00");
   await expect(
@@ -181,7 +181,7 @@ test("Resumen con rifa destacada, indicadores, estados y accesos en ambos temas"
     registro
       .getByRole("article", { name: "Rifa transmitida" })
       .getByRole("link", { name: "Página pública" }),
-  ).toHaveAttribute("href", "/disponibilidad/publica-en-vivo");
+  ).toHaveAttribute("href", new URL("/disponibilidad/publica-en-vivo", page.url()).href);
   await registro.getByText("Terminadas", { exact: true }).click();
   await expect(
     registro.getByRole("article", { name: terminada.nombre }),

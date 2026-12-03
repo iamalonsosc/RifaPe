@@ -11,7 +11,7 @@ import {
   MessageCircle,
   RefreshCw,
 } from "lucide-react";
-import { db, rpc, soles, fecha, numero, type Rifa, type Ticket } from "./datos";
+import { db, enlaceDisponibilidad, rpc, soles, fecha, numero, type Rifa, type Ticket } from "./datos";
 import { CatalogoPremios } from "./catalogo-premios";
 import { copiarTexto, copiarMensaje, enlaceWhatsApp } from "./whatsapp";
 
@@ -32,10 +32,7 @@ export function ConfiguracionPublica({
 }) {
   const [ocupado, guardarOcupado] = useState(false);
   const [aviso, avisar] = useState("");
-  const url = new URL(
-    "/disponibilidad/" + r.token_disponibilidad,
-    location.origin,
-  ).href;
+  const url = enlaceDisponibilidad(r);
   const mensaje = [
     "🎟️ ¡Consulta nuestra rifa!",
     "Rifa: " + r.nombre,
@@ -51,7 +48,7 @@ export function ConfiguracionPublica({
     "Consulta los números" +
       (r.mostrar_premios_publicos ? " y los premios" : "") +
       " en el siguiente enlace:",
-    url,
+    url ?? "",
     !["terminada", "anulada"].includes(r.estado) && mensajeMetodo(metodoDe(r)),
     !["terminada", "anulada"].includes(r.estado) &&
       "Para adquirir tus números, comunícate directamente con nosotros.",
@@ -97,7 +94,7 @@ export function ConfiguracionPublica({
           />{" "}
           Habilitar enlace público
         </label>
-        {r.disponibilidad_habilitada && (
+        {url && (
           <>
             <div className="configuracion-difusion-grupo">
               <h3>Enlace público de la rifa</h3>
