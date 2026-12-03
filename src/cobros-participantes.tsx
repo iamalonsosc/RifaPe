@@ -1,3 +1,4 @@
+import { Bell, Copy, MessageCircle, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Campo, Formulario } from "./controles";
 import { Ventana } from "./controles-financieros";
@@ -29,6 +30,7 @@ import {
 } from "./datos-cobros";
 import {
   EstadoConsulta,
+  VacioCentro,
   Indicadores,
   NumerosOperacion,
   OpcionesRifa,
@@ -240,9 +242,8 @@ export function CentroCobros({
           <article className="centro-fila centro-cobro" key={c.id_reserva}>
             <div>
               <strong>{p ? nombre(p) : "Participante"}</strong>
-              <small>
-                {p?.telefono || "Sin teléfono"} · {r?.nombre || "Rifa"}
-              </small>
+              <small>{p?.telefono || "Sin teléfono"}</small>
+              <small>{r?.nombre || "Rifa"}</small>
               <small>
                 {estado}
                 {c.fecha_vencimiento && !c.vencimiento_suspendido && (
@@ -257,11 +258,17 @@ export function CentroCobros({
               )}
             </div>
             <div>
-              <dl className="centro-metricas">
+              <dl className="centro-metricas centro-importes">
                 {importes(c).map(([titulo, valor]) => (
                   <div key={titulo}>
                     <dt>{titulo}</dt>
-                    <dd>{valor}</dd>
+                    <dd
+                      data-tono={
+                        titulo === "Saldo pendiente" ? "saldo" : undefined
+                      }
+                    >
+                      {valor}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -280,10 +287,11 @@ export function CentroCobros({
               </small>
               <div className="acciones">
                 <button
+                  className="centro-recordar"
                   onClick={() => recordar(c)}
                   disabled={!telefonoWhatsApp(p?.telefono) || !recordatorios}
                 >
-                  Recordar pago
+                  <Bell size={15} aria-hidden /> Recordar pago
                 </button>
                 <button
                   onClick={() => abrirOperacion(c, abrirRifa)}
@@ -306,11 +314,14 @@ export function CentroCobros({
         );
       })}
       {!filtrados.length && (
-        <p>
-          {disponibles.length
-            ? "Sin reservas que coincidan con los filtros."
-            : "Sin reservas con saldo cobrable."}
-        </p>
+        <VacioCentro
+          titulo="Sin cobros pendientes"
+          descripcion={
+            disponibles.length
+              ? "Ajusta los filtros para ver otras reservas."
+              : "Aquí aparecerán las reservas con saldo cobrable."
+          }
+        />
       )}
       <PieCentro
         pag={pag}
@@ -347,6 +358,7 @@ export function HistorialRecordatorios({
     ? historial.filter((r) => r.reserva.id_persona === idPersona)
     : historial;
   const contactados = new Set(registros.map((r) => r.reserva.id_persona));
+  const operaciones = new Map(registros.map((r) => [r.id_reserva, r]));
   const termino = normalizar(busca);
   const filtrados = registros.filter((r) => {
     const dia = fechaLima(r.fecha_confirmacion),
@@ -357,10 +369,7 @@ export function HistorialRecordatorios({
       (!participante || participante === r.reserva.id_persona) &&
       (!desde || dia >= desde) &&
       (!hasta || dia <= hasta) &&
-      (!operacion.trim() ||
-        [r.id_reserva, r.id_venta].some((id) =>
-          id?.includes(operacion.trim().toLowerCase()),
-        ))
+      (!operacion || operacion === r.id_reserva)
     );
   });
   return (
@@ -445,14 +454,28 @@ export function HistorialRecordatorios({
             }}
           />
         </Campo>
-        <Campo titulo="Identificador de la operación">
-          <input
+        <Campo titulo="Operación">
+          <select
             value={operacion}
             onChange={(e) => {
               elegirOperacion(e.target.value);
               pag.cambiar(1);
             }}
-          />
+          >
+            <option value="">Todas las operaciones</option>
+            {[...operaciones].map(([id, r]) => {
+              const p = personas.get(r.reserva.id_persona);
+              const rifa = rifas.get(r.reserva.id_rifa);
+              return (
+                <option value={id} key={id}>
+                  {p ? nombre(p) : "Participante"} · {rifa?.nombre ?? "Rifa"} ·{" "}
+                  {r.reserva.fecha_creacion
+                    ? fecha(r.reserva.fecha_creacion)
+                    : "Recordatorio " + fecha(r.fecha_confirmacion)}
+                </option>
+              );
+            })}
+          </select>
         </Campo>
         <TamanoPagina pag={pag} />
       </div>
@@ -460,15 +483,15 @@ export function HistorialRecordatorios({
         const p = personas.get(r.reserva.id_persona);
         const rifa = rifas.get(r.reserva.id_rifa);
         return (
-          <article className="centro-fila" key={r.id_recordatorio}>
+          <article
+            className="centro-fila centro-historial"
+            key={r.id_recordatorio}
+          >
             <div>
               <strong>
                 {p ? nombre(p) : "Participante"} · {rifa?.nombre || "Rifa"}
               </strong>
-              <small>
-                Reserva {r.id_reserva}
-                {r.id_venta && <> · Venta {r.id_venta}</>}
-              </small>
+              <small>{r.id_venta ? "Venta de una reserva" : "Reserva"}</small>
               <small>
                 {fecha(r.fecha_confirmacion)} · {r.canal}
                 {r.perfil && <> · {r.perfil.nombre}</>}
@@ -477,7 +500,7 @@ export function HistorialRecordatorios({
             </div>
             <div>
               <small>Saldo informado</small>
-              <strong>{soles(r.saldo_recordado)}</strong>
+              <strong data-tono="saldo">{soles(r.saldo_recordado)}</strong>
             </div>
             <div className="acciones">
               <button onClick={() => consultar(r)}>Ver mensaje</button>
@@ -497,11 +520,14 @@ export function HistorialRecordatorios({
         );
       })}
       {!filtrados.length && (
-        <p>
-          {registros.length
-            ? "Sin recordatorios que coincidan con los filtros."
-            : "Sin recordatorios confirmados."}
-        </p>
+        <VacioCentro
+          titulo="Sin recordatorios confirmados"
+          descripcion={
+            registros.length
+              ? "Ajusta los filtros para ver otros recordatorios."
+              : "Aquí aparecerán los envíos confirmados manualmente."
+          }
+        />
       )}
       <PieCentro
         pag={pag}
@@ -543,7 +569,7 @@ function MensajeRecordatorio({
   );
 }
 
-const plantillas = ["Amigable", "Formal", "Directo"] as const;
+const plantillas = ["Amigable", "Directo", "Formal"] as const;
 type Plantilla = (typeof plantillas)[number];
 type OpcionesMensaje = {
   numeros: boolean;
@@ -568,23 +594,27 @@ function plantillaPago(
     Formal: `Hola, ${nombre(p)}. Le informamos del saldo pendiente de su reserva en ${r.nombre}.`,
     Directo: `${p.nombres}, este es el estado de tu reserva en ${r.nombre}.`,
   };
-  return [
-    introduccion[estilo],
-    "",
+  const detalle = [
+    opciones.numeros && c.numeros.length
+      ? "🎟️ Números: " + c.numeros.map(numero).join(", ")
+      : "",
     `Total de la reserva: ${soles(c.total)}`,
     `Importe abonado: ${soles(c.abonado)}`,
     `Saldo pendiente: ${soles(c.saldo)}`,
-    opciones.numeros && c.numeros.length
-      ? "Números: " + c.numeros.map(numero).join(", ")
-      : "",
     opciones.vencimiento && c.fecha_vencimiento && !c.vencimiento_suspendido
       ? "Vencimiento: " + fecha(c.fecha_vencimiento)
       : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return [
+    introduccion[estilo],
+    detalle,
     opciones.metodo ? mensajeMetodo(metodoDe(r)) : "",
     estilo === "Amigable" ? "¡Gracias por participar!" : "",
   ]
-    .filter((l) => l !== "" && l != null)
-    .join("\n");
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 export async function validarCobro(id: string) {
@@ -619,13 +649,29 @@ export function PrepararRecordatorio({
   );
   const consulta = useConsulta(() => validarCobro(id), intento);
   return (
-    <Ventana titulo="Recordar pago" cerrar={cerrar}>
+    <Ventana
+      titulo="Recordar pago"
+      cerrar={cerrar}
+      clase="centro-modal-recordatorio"
+      encabezado={
+        <header className="centro-modal-cabecera">
+          <span className="centro-campana">
+            <Bell size={20} aria-hidden />
+          </span>
+          <div>
+            <h2>Recordar pago</h2>
+            <p>Prepara un mensaje para el participante</p>
+          </div>
+          <button type="button" onClick={cerrar} aria-label="Cerrar">
+            <X size={18} aria-hidden />
+          </button>
+        </header>
+      }
+    >
       {advertencia && previo ? (
         <>
           <p role="alert">Ya registraste un recordatorio hoy.</p>
-          <p>
-            {fecha(previo.fecha_confirmacion)} · Reserva {id}
-          </p>
+          <p>{fecha(previo.fecha_confirmacion)}</p>
           <div className="acciones">
             <button onClick={cerrar}>Cancelar</button>
             <button onClick={() => advertir(false)}>
@@ -686,6 +732,7 @@ function EditorRecordatorio({
     editar(undefined);
     elegir(estiloNuevo);
     configurar(opcionesNuevas);
+    avisar("");
   }
   async function preparar(accion: "copiar" | "abrir") {
     if (bloqueo.current) return;
@@ -744,107 +791,136 @@ function EditorRecordatorio({
   }
   return (
     <>
-      <p>
-        <strong>{nombre(persona)}</strong> · {persona.telefono} · {rifa.nombre}
-      </p>
-      <small>
-        Reserva {cobro.id_reserva}
-        {cobro.id_venta && <> · Venta {cobro.id_venta}</>}
-      </small>
-      <NumerosOperacion numeros={cobro.numeros} />
-      <dl className="centro-metricas">
-        {importes(cobro).map(([t, v]) => (
-          <div key={t}>
-            <dt>{t}</dt>
-            <dd>{v}</dd>
+      <div className="centro-modal-cuerpo">
+        <section className="centro-recordatorio-datos">
+          <div>
+            <strong>{nombre(persona)}</strong>
+            <small>{persona.telefono}</small>
+            <small>
+              {rifa.nombre} ·{" "}
+              {cobro.id_venta
+                ? "Venta con saldo de una reserva"
+                : "Reserva vigente"}
+            </small>
           </div>
-        ))}
-      </dl>
-      <p>
-        {cobro.vencimiento_suspendido
-          ? "Sin vencimiento automático"
-          : cobro.fecha_vencimiento
-            ? "Vence " + fecha(cobro.fecha_vencimiento)
-            : "Sin vencimiento"}
-      </p>
-      {metodoDe(rifa) && (
-        <p className="centro-mensaje">{mensajeMetodo(metodoDe(rifa))}</p>
-      )}
-      {cobro.tarifa_heredada && (
-        <p>
-          Tarifa heredada. Verifica el importe con el participante antes de
-          enviar.
-        </p>
-      )}
-      <Campo titulo="Plantilla">
-        <select
-          value={estilo}
-          onChange={(e) => cambiar(e.target.value as Plantilla, opciones)}
-        >
-          {plantillas.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-      </Campo>
-      <div className="centro-opciones-mensaje">
-        {(
-          [
-            ["numeros", "Incluir números"],
-            ["vencimiento", "Incluir vencimiento"],
-            ["metodo", "Incluir método de pago"],
-          ] as const
-        ).map(([k, titulo]) => (
-          <label key={k}>
-            <input
-              type="checkbox"
-              checked={opciones[k]}
-              onChange={(e) =>
-                cambiar(estilo, { ...opciones, [k]: e.target.checked })
-              }
-              disabled={
-                (k === "vencimiento" &&
-                  (!cobro.fecha_vencimiento || cobro.vencimiento_suspendido)) ||
-                (k === "metodo" && !metodoDe(rifa))
-              }
-            />
-            {titulo}
-          </label>
-        ))}
+          <NumerosOperacion numeros={cobro.numeros} />
+          <dl className="centro-metricas centro-importes">
+            {importes(cobro).map(([t, v]) => (
+              <div key={t}>
+                <dt>{t}</dt>
+                <dd data-tono={t === "Saldo pendiente" ? "saldo" : undefined}>
+                  {v}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <small>
+            {cobro.vencimiento_suspendido
+              ? "Sin vencimiento automático"
+              : cobro.fecha_vencimiento
+                ? "Vence " + fecha(cobro.fecha_vencimiento)
+                : "Reserva sin vencimiento"}
+          </small>
+          {cobro.tarifa_heredada && (
+            <small>
+              Tarifa heredada. Verifica el importe con el participante antes de
+              enviar.
+            </small>
+          )}
+        </section>
+        <div className="centro-redactar">
+          <div className="centro-configuracion-mensaje">
+            <fieldset className="centro-opciones-mensaje">
+              <legend>Plantilla del mensaje</legend>
+              {plantillas.map((t) => (
+                <label key={t}>
+                  <input
+                    type="radio"
+                    name="plantilla-recordatorio"
+                    value={t}
+                    checked={estilo === t}
+                    onChange={() => cambiar(t, opciones)}
+                  />
+                  {t}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="centro-opciones-mensaje">
+              <legend>Información que se incluirá</legend>
+              {(
+                [
+                  ["numeros", "Incluir números"],
+                  ["vencimiento", "Incluir vencimiento"],
+                  ["metodo", "Incluir método de pago"],
+                ] as const
+              ).map(([k, t]) => {
+                const noDisponible =
+                  k === "vencimiento" &&
+                  (!cobro.fecha_vencimiento || cobro.vencimiento_suspendido)
+                    ? "La reserva no tiene vencimiento aplicable"
+                    : k === "metodo" && !metodoDe(rifa)
+                      ? "La rifa no tiene método de pago configurado"
+                      : undefined;
+                return (
+                  <label key={k} title={noDisponible}>
+                    <input
+                      type="checkbox"
+                      checked={opciones[k] && !noDisponible}
+                      onChange={(e) =>
+                        cambiar(estilo, { ...opciones, [k]: e.target.checked })
+                      }
+                      disabled={!!noDisponible}
+                      aria-description={noDisponible}
+                    />
+                    {t}
+                  </label>
+                );
+              })}
+            </fieldset>
+            <Campo titulo="Editar mensaje">
+              <textarea
+                rows={8}
+                value={mensaje}
+                maxLength={4000}
+                onChange={(e) => {
+                  editar(e.target.value);
+                  avisar("");
+                }}
+              />
+            </Campo>
+          </div>
+          <div className="centro-vista-mensaje">
+            <strong>
+              <MessageCircle size={17} aria-hidden /> Vista previa de WhatsApp
+            </strong>
+            <p className="centro-mensaje">{mensaje}</p>
+          </div>
+        </div>
       </div>
-      <Campo titulo="Editar mensaje">
-        <textarea
-          rows={7}
-          value={mensaje}
-          maxLength={4000}
-          onChange={(e) => editar(e.target.value)}
-        />
-      </Campo>
-      <div className="centro-vista-mensaje">
-        <strong>Vista previa</strong>
-        <p className="centro-mensaje">{mensaje}</p>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {aviso && <p role="status">{aviso}</p>}
-      <div className="acciones">
-        <button disabled={ocupado} onClick={cerrar}>
-          Cancelar
-        </button>
-        {error && (
-          <button disabled={ocupado} onClick={reintentar}>
-            Actualizar datos
+      <footer className="centro-modal-pie">
+        {error && <p role="alert">{error}</p>}
+        {aviso && <p role="status">{aviso}</p>}
+        <div className="acciones">
+          <button disabled={ocupado} onClick={cerrar}>
+            Cancelar
           </button>
-        )}
-        <button disabled={ocupado} onClick={() => void preparar("copiar")}>
-          Copiar mensaje
-        </button>
-        <button
-          className="principal"
-          disabled={ocupado}
-          onClick={() => void preparar("abrir")}
-        >
-          Abrir WhatsApp
-        </button>
-      </div>
+          {error && (
+            <button disabled={ocupado} onClick={reintentar}>
+              Actualizar datos
+            </button>
+          )}
+          <button disabled={ocupado} onClick={() => void preparar("copiar")}>
+            <Copy size={16} aria-hidden /> Copiar mensaje
+          </button>
+          <button
+            className="principal"
+            disabled={ocupado}
+            onClick={() => void preparar("abrir")}
+          >
+            <MessageCircle size={16} aria-hidden /> Abrir WhatsApp
+          </button>
+        </div>
+      </footer>
     </>
   );
 }

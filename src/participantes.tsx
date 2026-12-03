@@ -1,6 +1,14 @@
 import { useId, useMemo, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
+  Bell,
+  CalendarDays,
+  CircleCheck,
+  Hash,
+  Pencil,
+  Ticket,
+  Trophy,
+  Users,
   MessageCircle,
   Plus,
   Star,
@@ -31,7 +39,6 @@ import {
   type DestinoRifa,
   type OperacionPersona,
   type Resultado,
-  type BoletoExistente,
 } from "./datos-participantes";
 import { FormularioPersona } from "./formulario-persona";
 import { ImagenRifa } from "./biblioteca-rifas";
@@ -39,6 +46,7 @@ import { enlaceBoleto } from "./enlaces-publicos";
 import { enlaceWhatsApp, telefonoWhatsApp } from "./whatsapp";
 import {
   EstadoConsulta,
+  VacioCentro,
   Indicadores,
   NumerosOperacion,
   OpcionesRifa,
@@ -75,15 +83,23 @@ function Avatar({ persona }: { persona: Persona }) {
   );
 }
 
-function Clase({ clase }: { clase: (typeof clasificaciones)[number] }) {
+function Clase({
+  clase,
+  reserva,
+}: {
+  clase: (typeof clasificaciones)[number];
+  reserva?: boolean;
+}) {
+  const etiqueta =
+    reserva && clase === "Sin participación" ? "Con reserva" : clase;
   return (
     <span
       className="centro-clase"
-      data-clase={clase}
+      data-clase={etiqueta}
       title="Rifas distintas con compra válida. Sin participación: 0 · Nuevo: 1 · Recurrente: 2–4 · Frecuente: 5 o más"
     >
       {clase === "Frecuente" && <Star size={14} aria-hidden />}
-      {clase}
+      {etiqueta}
     </span>
   );
 }
@@ -92,21 +108,25 @@ export function Contacto({
   persona,
   mensaje = "",
   texto = "WhatsApp",
+  compacto = false,
 }: {
   persona: Persona;
   mensaje?: string;
   texto?: string;
+  compacto?: boolean;
 }) {
   const tel = telefonoWhatsApp(persona.telefono);
   return tel ? (
     <a
-      className="boton boton-centro"
+      className="boton boton-centro centro-whatsapp"
+      title={compacto ? texto : undefined}
+      aria-label={compacto ? texto + " de " + nombre(persona) : undefined}
       href={enlaceWhatsApp(mensaje, tel)}
       target="_blank"
       rel="noreferrer"
     >
       <MessageCircle size={16} aria-hidden />
-      {texto}
+      {!compacto && texto}
     </a>
   ) : (
     <span className="centro-contacto-invalido">
@@ -137,6 +157,7 @@ const tabsPerfil = [
 ] as const;
 type ResumenPersona = ReturnType<typeof resumirPersona>;
 type AbrirRifa = (destino: DestinoRifa) => void;
+type BoletosPerfil = Awaited<ReturnType<typeof cargarPerfil>>["boletos"];
 
 const estados: Record<string, string> = {
   activa: "Vigente",
@@ -160,73 +181,169 @@ function FilaOperacion({
   rifa,
   boletos,
   abrirRifa,
+  recordar,
 }: {
   op: OperacionPersona;
   rifa?: Rifa;
-  boletos: BoletoExistente[];
+  boletos: BoletosPerfil;
   abrirRifa?: AbrirRifa;
+  recordar?: () => void;
 }) {
-  const boleto = ![
-    "anulada",
-    "cancelada",
-    "vencida",
-    "liberada",
-    "convertida",
-  ].includes(op.estado)
-    ? boletos.find((b) => b.id_rifa === op.idRifa && b.estado !== "anulado")
+  const baja =
+    ["anulada", "cancelada", "vencida", "liberada"].includes(op.estado) ||
+    rifa?.estado === "anulada";
+  const reserva = op.tipo === "Reserva";
+  const vigente = reserva && op.estado === "activa" && !baja;
+  const tipo = vigente
+    ? "reservado"
+    : op.tipo === "Venta" && op.estado === "pagada" && !baja
+      ? "pagada"
+      : undefined;
+  const boleto = tipo
+    ? boletos.find((b) => b.id_rifa === op.idRifa && b.estado === "emitido")
     : undefined;
-  const numeroCompartir = boleto?.estados_numeros?.find(
-    (n) =>
-      op.numeros.includes(n.numero) &&
-      (n.estado_numero === "pagada" || n.estado_numero === "reservado"),
-  )?.numero;
+  const numerosVigentes = new Set(
+    boleto?.estados_numeros
+      ?.filter((n) => n.estado_numero === tipo)
+      .map((n) => n.numero),
+  );
+  const emisiones = new Map<number, string>();
+  let numeroCompartir: number | undefined;
+  for (const b of op.emisiones ?? []) {
+    if (b.numero == null) continue;
+    if (
+      b.estado === "emitido" &&
+      op.numeros.includes(b.numero) &&
+      numerosVigentes.has(b.numero)
+    ) {
+      emisiones.set(
+        b.numero,
+        vigente ? "Comprobante de reserva" : "Boleto pagado",
+      );
+      numeroCompartir ??= b.numero;
+    } else if (!emisiones.has(b.numero)) {
+      emisiones.set(
+        b.numero,
+        b.estado === "anulado" || baja ? "Anulado" : "Emisión histórica",
+      );
+    }
+  }
+  const mostrarPago = !baja && op.estado !== "convertida";
   return (
     <article className="centro-fila centro-operacion">
-      {rifa && (
-        <div className="centro-foto">
-          <ImagenRifa url={rifa.imagen_premio_url} />
-        </div>
-      )}
-      <div>
-        <strong>{rifa?.nombre || "Rifa"}</strong>
-        <small>
-          {op.tipo} · {estados[op.estado] || op.estado} · {fecha(op.fecha)}
-        </small>
+      <div className="centro-operacion-cabecera">
         {rifa && (
-          <small>
-            {estadosRifa[rifa.estado] ?? rifa.estado} · Sorteo{" "}
-            {fecha(rifa.fecha_sorteo)}
-          </small>
+          <div className="centro-foto">
+            <ImagenRifa url={rifa.imagen_premio_url} />
+          </div>
         )}
+        <div>
+          <strong>{rifa?.nombre || "Rifa"}</strong>
+          {rifa && (
+            <small>
+              Sorteo {fecha(rifa.fecha_sorteo)} ·{" "}
+              {estadosRifa[rifa.estado] ?? rifa.estado}
+            </small>
+          )}
+        </div>
+        <span
+          className="centro-etiqueta"
+          data-tono={
+            baja
+              ? "baja"
+              : vigente || op.estado === "pendiente"
+                ? "saldo"
+                : op.estado === "pagada"
+                  ? "exito"
+                  : undefined
+          }
+        >
+          {vigente
+            ? "Reserva vigente"
+            : op.estado === "pendiente" && op.abonado > 0
+              ? "Pago parcial"
+              : (estados[op.estado] ?? op.estado)}
+        </span>
+      </div>
+      <div>
+        <small>{reserva ? "Números reservados" : "Números asociados"}</small>
         <NumerosOperacion numeros={op.numeros} />
-        {op.total != null && (
-          <small>
-            Importe {soles(op.total)}
-            {op.totalHistorico != null && op.totalHistorico !== op.total
-              ? ` · Original ${soles(op.totalHistorico)}`
-              : ""}
-          </small>
-        )}
         {op.motivo && <small>{op.motivo}</small>}
-        {!!op.emisiones?.length && (
-          <details>
-            <summary>Boletos registrados ({op.emisiones.length})</summary>
-            <ul>
-              {op.emisiones.map((b) => (
-                <li key={b.id_boleto}>
-                  <small>
-                    {b.estado === "anulado" ? "Anulado" : "Emitido"} ·{" "}
-                    {b.id_boleto}
-                  </small>
-                </li>
-              ))}
-            </ul>
-          </details>
+      </div>
+      {op.total != null && (
+        <dl className="centro-metricas centro-importes">
+          <div>
+            <dt>Importe total</dt>
+            <dd>{soles(op.total)}</dd>
+            {op.totalHistorico != null && op.totalHistorico !== op.total && (
+              <small>Original {soles(op.totalHistorico)}</small>
+            )}
+          </div>
+          {mostrarPago && (
+            <>
+              <div>
+                <dt>Abonado</dt>
+                <dd>{soles(op.abonado)}</dd>
+              </div>
+              <div>
+                <dt>Saldo pendiente</dt>
+                <dd data-tono={op.saldo > 0 ? "saldo" : undefined}>
+                  {soles(op.saldo)}
+                </dd>
+              </div>
+            </>
+          )}
+        </dl>
+      )}
+      <div className="centro-operacion-fechas">
+        <span>
+          <CalendarDays size={15} aria-hidden /> Registro{" "}
+          {fecha(op.registro ?? op.fecha)}
+        </span>
+        {reserva && (
+          <span>
+            {op.vencimientoSuspendido
+              ? "Vencimiento automático suspendido"
+              : op.vencimiento
+                ? "Vencimiento " + fecha(op.vencimiento)
+                : "Reserva sin vencimiento"}
+          </span>
         )}
       </div>
+      {emisiones.size > 0 && (
+        <details className="centro-boletos">
+          <summary>Números del boleto ({emisiones.size})</summary>
+          <ul>
+            {[...emisiones]
+              .sort(([a], [b]) => a - b)
+              .map(([n, estado]) => (
+                <li key={n}>
+                  <span>
+                    <Ticket size={15} aria-hidden /> N.º {numero(n)}
+                  </span>
+                  <span
+                    className="centro-etiqueta"
+                    data-tono={
+                      estado === "Anulado"
+                        ? "baja"
+                        : estado === "Comprobante de reserva"
+                          ? "saldo"
+                          : estado === "Boleto pagado"
+                            ? "exito"
+                            : undefined
+                    }
+                  >
+                    {estado}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </details>
+      )}
       {rifa && abrirRifa && (
         <div className="acciones">
           <button
+            className={vigente ? "principal" : undefined}
             onClick={() =>
               abrirRifa({
                 id: op.idRifa,
@@ -235,14 +352,17 @@ function FilaOperacion({
               })
             }
           >
-            {op.tipo === "Reserva" && op.estado === "activa"
-              ? "Gestionar reserva"
-              : "Ver operación"}
+            {vigente ? "Gestionar reserva" : "Ver operación"}
           </button>
           <button onClick={() => abrirRifa({ id: op.idRifa })}>
             Consultar rifa
           </button>
-          {boleto && numeroCompartir !== undefined && (
+          {recordar && (
+            <button className="centro-recordar" onClick={recordar}>
+              <Bell size={15} aria-hidden /> Recordar pago
+            </button>
+          )}
+          {boleto && numeroCompartir != null && (
             <>
               <a
                 className="boton boton-centro"
@@ -250,22 +370,24 @@ function FilaOperacion({
                 target="_blank"
                 rel="noreferrer"
               >
-                Ver boleto emitido
+                {vigente ? "Ver comprobante de reserva" : "Ver boleto emitido"}
               </a>
-              <button
-                onClick={() =>
-                  abrirRifa({
-                    id: op.idRifa,
-                    pestana: "Boletos",
-                    compartir: {
-                      persona: op.idPersona,
-                      numero: numeroCompartir,
-                    },
-                  })
-                }
-              >
-                Compartir boleto
-              </button>
+              {boleto.compartible && (
+                <button
+                  onClick={() =>
+                    abrirRifa({
+                      id: op.idRifa,
+                      pestana: "Boletos",
+                      compartir: {
+                        persona: op.idPersona,
+                        numero: numeroCompartir,
+                      },
+                    })
+                  }
+                >
+                  {vigente ? "Compartir comprobante" : "Compartir boleto"}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -309,7 +431,9 @@ function TarjetaPremio({
           {fecha(premio.fecha_resultado)}
           {premio.premio_rifa.es_sorpresa ? " · Premio sorpresa" : ""}
         </small>
-        <small>Resultado {premio.id_resultado}</small>
+        <span className="centro-etiqueta" data-tono="premio">
+          Premio adjudicado
+        </span>
       </div>
       <div className="acciones">
         {rifa && (
@@ -330,13 +454,15 @@ function TarjetaPremio({
 }
 
 function OperacionesPerfil({
+  recordarOperacion,
   operaciones,
   boletos,
   rifas,
   abrirRifa,
 }: {
+  recordarOperacion?: (op: OperacionPersona) => (() => void) | undefined;
   operaciones: OperacionPersona[];
-  boletos: BoletoExistente[];
+  boletos: BoletosPerfil;
   rifas: Map<string, Rifa>;
   abrirRifa?: AbrirRifa;
 }) {
@@ -384,15 +510,19 @@ function OperacionesPerfil({
           op={op}
           rifa={rifas.get(op.idRifa)}
           boletos={boletos}
+          recordar={recordarOperacion?.(op)}
           abrirRifa={abrirRifa}
         />
       ))}
       {!filtradas.length && (
-        <p>
-          {operaciones.length
-            ? "Sin operaciones que coincidan con los filtros."
-            : "Sin participaciones registradas."}
-        </p>
+        <VacioCentro
+          titulo="Sin operaciones"
+          descripcion={
+            operaciones.length
+              ? "Ajusta los filtros para ver otras operaciones."
+              : "Aquí aparecerán las ventas y reservas de la persona."
+          }
+        />
       )}
       <PieCentro
         pag={pag}
@@ -430,7 +560,12 @@ function PremiosPerfil({
           abrirRifa={abrirRifa}
         />
       ))}
-      {!premios.length && <p>Esta persona todavía no tiene premios ganados.</p>}
+      {!premios.length && (
+        <VacioCentro
+          titulo="Sin premios ganados"
+          descripcion="Aquí aparecerán los premios adjudicados a esta persona."
+        />
+      )}
       <PieCentro
         pag={pag}
         cantidad={premios.length}
@@ -498,40 +633,61 @@ function PagosPerfil({
       <div className="centro-filtros">
         <TamanoPagina pag={pag} />
       </div>
-      {pag.visibles(movimientos).map((mov) => {
-        const op = mov.venta ? porVenta.get(mov.venta) : undefined;
-        return (
-          <article className="centro-fila" key={mov.clave}>
-            <div>
-              <strong>{mov.descripcion}</strong>
-              <small>
-                {op ? rifas.get(op.idRifa)?.nombre : ""} ·{" "}
-                {mov.fecha ? fecha(mov.fecha) : "Sin fecha registrada"}
-              </small>
-              {op && (
-                <small>
-                  {estados[op.estado]} · Operación {op.id}
-                </small>
-              )}
-            </div>
-            <strong>{soles(mov.importe)}</strong>
-            {op && rifas.has(op.idRifa) && (
-              <button
-                onClick={() =>
-                  abrirRifa({
-                    id: op.idRifa,
-                    pestana: "Números y ventas",
-                    operacion: op.clave,
-                  })
-                }
-              >
-                Consultar pagos
-              </button>
-            )}
-          </article>
-        );
-      })}
-      {!movimientos.length && <p>Sin pagos registrados.</p>}
+      {movimientos.length ? (
+        <div
+          className="centro-tabla-pagos"
+          role="table"
+          aria-label="Historial de pagos"
+        >
+          <div className="centro-movimiento centro-pagos-cabecera" role="row">
+            {["Fecha y rifa", "Movimiento", "Importe", "Acciones"].map((t) => (
+              <span key={t} role="columnheader">
+                {t}
+              </span>
+            ))}
+          </div>
+          {pag.visibles(movimientos).map((mov) => {
+            const op = mov.venta ? porVenta.get(mov.venta) : undefined;
+            return (
+              <div className="centro-movimiento" role="row" key={mov.clave}>
+                <div role="cell">
+                  <strong>
+                    {op ? (rifas.get(op.idRifa)?.nombre ?? "Rifa") : "Rifa"}
+                  </strong>
+                  <small>
+                    {mov.fecha ? fecha(mov.fecha) : "Sin fecha registrada"}
+                  </small>
+                </div>
+                <div role="cell">
+                  {mov.descripcion}
+                  {op && <small>{estados[op.estado] ?? op.estado}</small>}
+                </div>
+                <strong role="cell">{soles(mov.importe)}</strong>
+                <div role="cell">
+                  {op && rifas.has(op.idRifa) && (
+                    <button
+                      onClick={() =>
+                        abrirRifa({
+                          id: op.idRifa,
+                          pestana: "Números y ventas",
+                          operacion: op.clave,
+                        })
+                      }
+                    >
+                      Consultar pagos
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <VacioCentro
+          titulo="Sin pagos registrados"
+          descripcion="Aquí aparecerán los pagos, abonos y devoluciones de la persona."
+        />
+      )}
       <PieCentro
         pag={pag}
         cantidad={movimientos.length}
@@ -551,6 +707,7 @@ function Perfil({
   editar,
   abrirRifa,
   recordar,
+  recordarOperacion,
   historial,
 }: {
   resumen: ResumenPersona;
@@ -561,6 +718,7 @@ function Perfil({
   editar: () => void;
   abrirRifa: AbrirRifa;
   recordar?: () => void;
+  recordarOperacion?: (op: OperacionPersona) => (() => void) | undefined;
   historial?: ReactNode;
 }) {
   const {
@@ -587,7 +745,7 @@ function Perfil({
         </button>
         <span>Participantes / {nombre(persona)}</span>
       </div>
-      <header className="centro-cabecera">
+      <header className="centro-cabecera centro-cabecera-perfil">
         <div className="centro-identidad">
           <Avatar persona={persona} />
           <div>
@@ -600,27 +758,55 @@ function Perfil({
                 <> · Registro {fecha(persona.fecha_creacion)}</>
               )}
             </p>
-            <Clase clase={clase} />
+            <div className="centro-etiquetas">
+              <Clase clase={clase} reserva={reservas > 0} />
+              {reservas > 0 && clase !== "Sin participación" && (
+                <span className="centro-etiqueta" data-tono="saldo">
+                  Con reserva vigente
+                </span>
+              )}
+            </div>
           </div>
         </div>
         <div className="acciones">
-          <button onClick={editar}>Editar datos</button>
+          <button onClick={editar}>
+            <Pencil size={15} aria-hidden /> Editar datos
+          </button>
           <Contacto persona={persona} />
           {recordar && (
-            <button className="principal" onClick={recordar}>
-              <Wallet size={16} aria-hidden /> Recordar pago
+            <button className="centro-recordar" onClick={recordar}>
+              <Bell size={16} aria-hidden /> Recordar pago
             </button>
           )}
         </div>
       </header>
       <Indicadores
         items={[
-          { titulo: "Rifas participadas", valor: participadas.size },
-          { titulo: "Números adquiridos", valor: numeros },
-          { titulo: "Premios ganados", valor: premios },
-          { titulo: "Total pagado", valor: soles(pagado) },
-          { titulo: "Saldo pendiente", valor: soles(saldo) },
-          { titulo: "Reservas vigentes", valor: reservas },
+          {
+            titulo: "Rifas participadas",
+            icono: Ticket,
+            valor: participadas.size,
+          },
+          { titulo: "Números adquiridos", icono: Hash, valor: numeros },
+          {
+            titulo: "Premios ganados",
+            icono: Trophy,
+            tono: "premio",
+            valor: premios,
+          },
+          { titulo: "Total pagado", icono: CircleCheck, valor: soles(pagado) },
+          {
+            titulo: "Saldo pendiente",
+            icono: Wallet,
+            tono: saldo > 0 ? "saldo" : undefined,
+            valor: soles(saldo),
+          },
+          {
+            titulo: "Reservas vigentes",
+            icono: CalendarDays,
+            tono: reservas > 0 ? "saldo" : undefined,
+            valor: reservas,
+          },
         ]}
       />
       <PestanasCentro
@@ -637,6 +823,7 @@ function Perfil({
         <OperacionesPerfil
           operaciones={ficha.operaciones}
           boletos={ficha.boletos}
+          recordarOperacion={recordarOperacion}
           rifas={rifas}
           abrirRifa={abrirRifa}
         />
@@ -669,6 +856,7 @@ function Perfil({
                     op={op}
                     rifa={rifas.get(op.idRifa)}
                     boletos={ficha.boletos}
+                    recordar={recordarOperacion?.(op)}
                     abrirRifa={abrirRifa}
                   />
                 ))
@@ -912,6 +1100,17 @@ export function Participantes({
           editar={() => editar("editar")}
           abrirRifa={abrirRifa}
           historial={historialPara(actual.persona.id_persona)}
+          recordarOperacion={(op) => {
+            const cobro =
+              historial &&
+              telefonoWhatsApp(actual.persona.telefono) &&
+              reservasPersona?.find((c) =>
+                c.id_venta
+                  ? op.tipo === "Venta" && c.id_venta === op.id
+                  : op.tipo === "Reserva" && c.id_reserva === op.id,
+              );
+            return cobro ? () => recordar(cobro) : undefined;
+          }}
           recordar={
             reservasPersona?.length &&
             historial &&
@@ -992,9 +1191,15 @@ export function Participantes({
             <>
               <Indicadores
                 items={[
-                  { titulo: "Participantes registrados", valor: filas.length },
+                  {
+                    titulo: "Participantes registrados",
+                    icono: Users,
+                    valor: filas.length,
+                  },
                   {
                     titulo: "Participantes frecuentes",
+                    icono: Star,
+                    tono: "frecuente",
                     valor: filas.filter((p) => p.clase === "Frecuente").length,
                     activo: clase === "Frecuente",
                     activar: () => {
@@ -1004,6 +1209,8 @@ export function Participantes({
                   },
                   {
                     titulo: "Participantes con saldo pendiente",
+                    icono: Wallet,
+                    tono: "saldo",
                     valor: filas.filter((p) => p.saldo > 0).length,
                     activo: saldo === "con",
                     activar: () => {
@@ -1013,6 +1220,8 @@ export function Participantes({
                   },
                   {
                     titulo: "Participantes ganadores",
+                    icono: Trophy,
+                    tono: "premio",
                     valor: filas.filter((p) => p.premios > 0).length,
                     activo: ganador,
                     activar: () => {
@@ -1087,67 +1296,103 @@ export function Participantes({
                 </Campo>
                 <TamanoPagina pag={pag} />
               </div>
-              {pag
-                .visibles(filtradas)
-                .map(
-                  ({
-                    persona,
-                    clase,
-                    participadas,
-                    numeros,
-                    pagado,
-                    saldo,
-                  }) => (
-                    <article
-                      className="centro-fila centro-persona"
-                      key={persona.id_persona}
-                    >
-                      <div className="centro-identidad">
-                        <Avatar persona={persona} />
-                        <div>
-                          <strong>{nombre(persona)}</strong>
-                          <small>{persona.telefono || "Sin teléfono"}</small>
-                        </div>
-                      </div>
-                      <Clase clase={clase} />
-                      <dl className="centro-metricas">
-                        <div>
-                          <dt>Rifas</dt>
-                          <dd>{participadas.size}</dd>
-                        </div>
-                        <div>
-                          <dt>Números</dt>
-                          <dd>{numeros}</dd>
-                        </div>
-                        <div>
-                          <dt>Pagado</dt>
-                          <dd>{soles(pagado)}</dd>
-                        </div>
-                        <div>
-                          <dt>Saldo</dt>
-                          <dd>{soles(saldo)}</dd>
-                        </div>
-                      </dl>
-                      <div className="acciones">
-                        <button
-                          aria-label={`Consultar a ${nombre(persona)}`}
-                          onClick={() => abrirPerfil(persona.id_persona)}
+              {filtradas.length ? (
+                <div
+                  className="centro-directorio"
+                  role="table"
+                  aria-label="Directorio de participantes"
+                >
+                  <div className="centro-directorio-cabecera" role="row">
+                    {[
+                      "Participante",
+                      "Clasificación",
+                      "Rifas",
+                      "Números",
+                      "Pagado",
+                      "Saldo",
+                      "Acciones",
+                    ].map((t) => (
+                      <span key={t} role="columnheader">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                  {pag
+                    .visibles(filtradas)
+                    .map(
+                      ({
+                        persona,
+                        clase,
+                        participadas,
+                        numeros,
+                        pagado,
+                        saldo,
+                        reservas,
+                      }) => (
+                        <div
+                          className="centro-persona"
+                          key={persona.id_persona}
+                          role="row"
                         >
-                          Ver perfil
-                        </button>
-                        {telefonoWhatsApp(persona.telefono) && (
-                          <Contacto persona={persona} />
-                        )}
-                      </div>
-                    </article>
-                  ),
-                )}
-              {!filtradas.length && (
-                <p>
-                  {filas.length
-                    ? "Sin participantes que coincidan con los filtros."
-                    : "Todavía no hay participantes registrados."}
-                </p>
+                          <div className="centro-identidad" role="cell">
+                            <Avatar persona={persona} />
+                            <div>
+                              <strong title={nombre(persona)}>
+                                {nombre(persona)}
+                              </strong>
+                              <small>
+                                {persona.telefono || "Sin teléfono"}
+                              </small>
+                            </div>
+                          </div>
+                          <div role="cell">
+                            <Clase clase={clase} reserva={reservas > 0} />
+                          </div>
+                          {[
+                            ["Rifas", participadas.size],
+                            ["Números", numeros],
+                            ["Pagado", soles(pagado)],
+                            ["Saldo", soles(saldo)],
+                          ].map(([t, v]) => (
+                            <div
+                              role="cell"
+                              key={t}
+                              className="centro-dato-directorio"
+                              data-tono={
+                                t === "Saldo" && saldo > 0 ? "saldo" : undefined
+                              }
+                            >
+                              <span className="centro-etiqueta-dato">{t}</span>
+                              <span>{v}</span>
+                            </div>
+                          ))}
+                          <div className="acciones" role="cell">
+                            <button
+                              type="button"
+                              aria-label={"Consultar a " + nombre(persona)}
+                              onClick={() => abrirPerfil(persona.id_persona)}
+                            >
+                              Ver perfil
+                            </button>
+                            {telefonoWhatsApp(persona.telefono) && (
+                              <Contacto persona={persona} compacto />
+                            )}
+                          </div>
+                        </div>
+                      ),
+                    )}
+                </div>
+              ) : (
+                <VacioCentro
+                  titulo={
+                    filas.length ? "Sin coincidencias" : "Directorio vacío"
+                  }
+                  descripcion={
+                    filas.length
+                      ? "Prueba con otra búsqueda o ajusta los filtros."
+                      : "Registra a tu primer participante para comenzar."
+                  }
+                />
               )}
               <PieCentro
                 pag={pag}

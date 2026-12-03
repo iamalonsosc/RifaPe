@@ -64,13 +64,18 @@ function venta(
   };
 }
 
-async function escenario(page: Page, cantidad = 68) {
+async function escenario(page: Page, cantidad = 68, soloReserva = false) {
   const personas = Array.from({ length: cantidad }, (_, i) =>
     i === 0
       ? cliente
       : {
           id_persona: "p" + (i + 1),
-          nombres: "Persona " + String(i + 1).padStart(4, "0"),
+          nombres:
+            "Persona " +
+            String(i + 1).padStart(4, "0") +
+            (i === 1
+              ? " de nombre compuesto extraordinariamente largo para comprobar que la tabla mantiene sus columnas"
+              : ""),
           apellidos: "",
           telefono: "",
           fecha_creacion: "2026-11-01T15:00:00Z",
@@ -88,7 +93,7 @@ async function escenario(page: Page, cantidad = 68) {
         .slice(0, rifasCompradas)
         .map((r) => venta(`v-${i}-${r.id_rifa}`, r.id_rifa, `p${i + 2}`)),
     ),
-  ].filter((v) => Number(v.id_persona.slice(1)) <= cantidad);
+  ].filter((v) => !soloReserva && Number(v.id_persona.slice(1)) <= cantidad);
   const lineas = ventas.flatMap((v) =>
     Array.from({ length: v.id_venta === "v1" ? 50 : 1 }, (_, i) => ({
       ...v,
@@ -100,6 +105,8 @@ async function escenario(page: Page, cantidad = 68) {
   );
   const estado = {
     cobro: cantidad ? reserva : (undefined as typeof reserva | undefined),
+    reservaEmitida: false,
+    grupoIncompleto: false,
     errorRecordatorio: false,
     errorPersonas: false,
     confirmaciones: 0,
@@ -152,6 +159,18 @@ async function escenario(page: Page, cantidad = 68) {
         estado: "disponible",
       }));
     if (tabla === "venta") data = ventas;
+    if (tabla === "vw_pagos_historicos" && !soloReserva && cantidad)
+      data = [
+        {
+          id_pago: "pago-prueba",
+          id_venta: "v1",
+          fecha_pago: fecha,
+          importe: 50,
+          total_historico: 50,
+          medio_pago: "Yape",
+          referencia: "Operación Yape",
+        },
+      ];
     if (tabla === "movimiento_devolucion" && cantidad)
       data = [
         {
@@ -202,8 +221,58 @@ async function escenario(page: Page, cantidad = 68) {
           id_persona: "p1",
           estado: "emitido",
           token_grupo: "boleto-prueba",
-          estados_numeros: [{ numero: 1, estado_numero: "pagada" }],
+          numeros: [
+            ...(!soloReserva ? [1] : []),
+            ...(estado.reservaEmitida ? [91] : []),
+            ...(!estado.reservaEmitida || estado.grupoIncompleto ? [92] : []),
+          ],
+          estados_numeros: [
+            ...(!soloReserva ? [{ numero: 1, estado_numero: "pagada" }] : []),
+            { numero: 92, estado_numero: "reservado" },
+            ...(estado.reservaEmitida
+              ? [{ numero: 91, estado_numero: "reservado" }]
+              : []),
+          ],
         },
+      ];
+    if (
+      tabla === "vw_boletos_rifa" &&
+      cantidad &&
+      url.searchParams.has("id_persona")
+    )
+      data = [
+        ...(!soloReserva
+          ? [
+              {
+                id_boleto: "boleta-pagada",
+                id_rifa: "r1",
+                id_venta: "v1",
+                id_reserva: null,
+                numero: 1,
+                estado: "emitido",
+              },
+            ]
+          : []),
+        ...(estado.reservaEmitida
+          ? [
+              {
+                id_boleto: "043788bf-463d-49cd-9a62-45764471f4d0",
+                id_rifa: "r1",
+                id_venta: null,
+                id_reserva: reserva.id_reserva,
+                numero: 91,
+                estado: "emitido",
+              },
+              {
+                id_boleto: "boleta-anulada",
+                id_rifa: "r1",
+                id_venta: null,
+                id_reserva: reserva.id_reserva,
+                numero: 92,
+                estado: "anulado",
+              },
+            ]
+          : []),
       ];
     if (tabla === "recordatorio_pago") data = recordatorios;
     if (tabla === "guardar_persona") {
@@ -341,13 +410,19 @@ test("Perfil conserva filtros y distingue compras, bajas, números, boletos y pr
     .click();
   await page.getByText(/Ver los 50 números/).click();
   await expect(
-    page.getByText(/048 · 049 · 050/, { exact: false }),
+    page
+      .locator(".centro-operacion details[open] .centro-fichas")
+      .getByText("050", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Ver boleto emitido" }).first(),
   ).toHaveAttribute("href", /boleto\/boleto-prueba/);
   await page.getByLabel("Estado de la operación").selectOption("anulada");
   await expect(page.locator(".centro-operacion")).toHaveCount(1);
+  await page.getByRole("button", { name: "Pagos", exact: true }).click();
+  const pagos = page.getByRole("table", { name: "Historial de pagos" });
+  await expect(pagos.getByText(/Yape/).first()).toBeVisible();
+  await expect(pagos).not.toContainText("pago-prueba");
   await page
     .getByRole("button", { name: "Premios ganados", exact: true })
     .click();
@@ -376,9 +451,7 @@ test("La frecuencia distingue 0, 1, 2, 4, 5 y 10 rifas válidas", async ({
   ] as const) {
     const fila = page.locator(".centro-persona").filter({ hasText: nombres });
     await expect(fila.getByText(clase, { exact: true })).toBeVisible();
-    await expect(
-      fila.getByText("Rifas", { exact: true }).locator(".."),
-    ).toHaveText(`Rifas${rifas}`);
+    await expect(fila.getByRole("cell").nth(2)).toContainText(String(rifas));
   }
 });
 
@@ -420,6 +493,7 @@ test("Alta y edición usan coincidencias autorizadas con confirmación invalidab
 test("Cobros abren la operación, revalidan saldo y registran únicamente un envío declarado", async ({
   page,
 }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const estado = await escenario(page);
   await entrar(page);
   await page
@@ -436,11 +510,28 @@ test("Cobros abren la operación, revalidan saldo y registran únicamente un env
   await expect(page.getByRole("searchbox")).toHaveValue("091");
   await fila.getByRole("button", { name: "Recordar pago" }).click();
   let dialogo = page.getByRole("dialog");
-  await dialogo.getByLabel("Plantilla").selectOption("Formal");
+  await dialogo.getByRole("radio", { name: "Formal" }).check();
   await dialogo.getByLabel("Incluir método de pago").check();
   await expect(dialogo.getByLabel("Editar mensaje")).toHaveValue(
     /Caja de prueba/,
   );
+  const mensaje =
+    (await dialogo.getByLabel("Editar mensaje").inputValue()) +
+    "\nTexto revisado.";
+  await dialogo.getByLabel("Editar mensaje").fill(mensaje);
+  page.once("dialog", (d) => d.dismiss());
+  await dialogo.getByRole("radio", { name: "Directo" }).click();
+  await expect(dialogo.getByLabel("Editar mensaje")).toHaveValue(mensaje);
+  await dialogo.getByRole("button", { name: "Copiar mensaje" }).click();
+  await expect(dialogo.getByText("Mensaje copiado.")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(async () =>
+        (await navigator.clipboard.readText()).replaceAll("\r\n", "\n"),
+      ),
+    )
+    .toBe(mensaje);
+  expect(estado.confirmaciones).toBe(0);
   estado.cobro = undefined;
   await dialogo.getByRole("button", { name: "Abrir WhatsApp" }).click();
   await expect(dialogo.getByRole("alert")).toContainText(
@@ -494,37 +585,89 @@ test("Cobros abren la operación, revalidan saldo y registran únicamente un env
   expect(estado.confirmaciones).toBe(2);
 });
 
-for (const [ancho, tema] of [
-  [320, "oscuro"],
-  [768, "claro"],
-  [1280, "oscuro"],
-] as const) {
-  test(`Participantes a ${ancho}px, tema ${tema} y navegación con teclado`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: ancho, height: 800 });
-    await page.addInitScript((t) => localStorage.setItem("tema", t), tema);
-    await escenario(page);
-    await entrar(page);
-    await expect(page.locator("html")).toHaveAttribute("data-tema", tema);
-    const perfil = page.getByRole("button", {
-      name: "Consultar a María García",
+for (const ancho of [360, 390, 768, 1024, 1440, 1920]) {
+  for (const tema of ["claro", "oscuro"] as const) {
+    test(`Participantes a ${ancho}px, tema ${tema} y navegación con teclado`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      await page.addInitScript((t) => localStorage.setItem("tema", t), tema);
+      await escenario(page);
+      await entrar(page);
+      await expect(page.locator("html")).toHaveAttribute("data-tema", tema);
+      const perfil = page.getByRole("button", {
+        name: "Consultar a María García",
+      });
+      await expect(
+        page.getByRole("table", { name: "Directorio de participantes" }),
+      ).toBeVisible();
+      if (ancho === 1440) {
+        const filas = page.locator(".centro-persona");
+        const primera = await filas
+          .nth(0)
+          .getByRole("cell")
+          .nth(1)
+          .boundingBox();
+        const segunda = await filas
+          .nth(1)
+          .getByRole("cell")
+          .nth(1)
+          .boundingBox();
+        expect(segunda!.x).toBe(primera!.x);
+        const nombreLargo = page
+          .getByText(/^Persona 0002 de nombre compuesto/)
+          .first();
+        expect(
+          await nombreLargo.evaluate(
+            (elemento) => elemento.scrollWidth > elemento.clientWidth,
+          ),
+        ).toBe(true);
+      }
+      if ([360, 1440].includes(ancho))
+        await page.screenshot({
+          path: test.info().outputPath("directorio.png"),
+        });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(ancho);
+      await perfil.focus();
+      await perfil.press("Enter");
+      await expect(
+        page.getByRole("heading", { name: "María García" }),
+      ).toBeFocused();
+      await expect(
+        page.locator(".centro-foto .biblioteca-imagen").first(),
+      ).toHaveCSS("height", "48px");
+      if ([360, 768, 1440].includes(ancho))
+        await page.screenshot({ path: test.info().outputPath("perfil.png") });
+      await page.getByRole("button", { name: "Editar datos" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).not.toBeVisible();
+      await page
+        .locator(".centro-cabecera-perfil")
+        .getByRole("button", { name: "Recordar pago" })
+        .click();
+      const modal = page.getByRole("dialog", { name: "Recordar pago" });
+      await expect(modal.getByText("Vista previa de WhatsApp")).toBeVisible();
+      const caja = await modal.boundingBox();
+      expect(caja!.width).toBeLessThan(ancho);
+      expect(caja!.height).toBeLessThan(800);
+      await modal
+        .getByRole("button", { name: "Cancelar", exact: true })
+        .focus();
+      await expect(
+        modal.getByRole("button", { name: "Cancelar", exact: true }),
+      ).toBeFocused();
+      if ([360, 1440].includes(ancho))
+        await page.screenshot({
+          path: test.info().outputPath("recordatorio.png"),
+        });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(ancho);
     });
-    await perfil.focus();
-    await perfil.press("Enter");
-    await expect(
-      page.getByRole("heading", { name: "María García" }),
-    ).toBeFocused();
-    await expect(page.locator(".centro-foto .biblioteca-imagen").first()).toHaveCSS("height", "48px");
-    await page.screenshot({ path: test.info().outputPath("perfil.png") });
-    await page.getByRole("button", { name: "Editar datos" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).not.toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(ancho);
-  });
+  }
 }
 
 for (const modo of ["Venta", "Reserva"]) {
@@ -603,3 +746,48 @@ for (const modo of ["Venta", "Reserva"]) {
     expect(estado.guardadosPersona).toBe(0);
   });
 }
+
+test("Una reserva conserva su clasificación y solo ofrece su propio comprobante vigente", async ({
+  page,
+}) => {
+  const estado = await escenario(page, 1, true);
+  await entrar(page);
+  await expect(
+    page.locator(".centro-persona").getByText("Con reserva", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Consultar a María García" }).click();
+  const tarjeta = page.locator(".centro-operacion").first();
+  await expect(
+    tarjeta.getByText("Reserva vigente", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    tarjeta.getByRole("link", { name: "Ver comprobante de reserva" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Volver al directorio" }).click();
+  estado.reservaEmitida = true;
+  await page.getByRole("button", { name: "Consultar a María García" }).click();
+  await expect(
+    tarjeta.getByRole("link", { name: "Ver comprobante de reserva" }),
+  ).toHaveAttribute("href", /boleto-prueba/);
+  await expect(
+    tarjeta.getByRole("button", { name: "Compartir comprobante" }),
+  ).toBeVisible();
+  await expect(
+    tarjeta.getByRole("link", { name: "Ver boleto emitido" }),
+  ).toHaveCount(0);
+  await tarjeta.getByText("Números del boleto (2)").click();
+  await expect(tarjeta.getByText("N.º 091", { exact: true })).toBeVisible();
+  await expect(tarjeta.getByText("Anulado", { exact: true })).toBeVisible();
+  await expect(tarjeta).not.toContainText(
+    "043788bf-463d-49cd-9a62-45764471f4d0",
+  );
+  await page.getByRole("button", { name: "Volver al directorio" }).click();
+  estado.grupoIncompleto = true;
+  await page.getByRole("button", { name: "Consultar a María García" }).click();
+  await expect(
+    tarjeta.getByRole("link", { name: "Ver comprobante de reserva" }),
+  ).toBeVisible();
+  await expect(
+    tarjeta.getByRole("button", { name: "Compartir comprobante" }),
+  ).toHaveCount(0);
+});

@@ -24,7 +24,7 @@ export type Recordatorio = {
   fecha_confirmacion: string;
   canal: "WhatsApp";
   saldo_recordado: number;
-  reserva: { id_persona: string; id_rifa: string };
+  reserva: { id_persona: string; id_rifa: string; fecha_creacion?: string };
   perfil: { nombre: string } | null;
 };
 
@@ -35,7 +35,7 @@ export const cargarRecordatorios = () =>
     "recordatorio_pago",
     undefined,
     "id_recordatorio",
-    "id_recordatorio,id_reserva,id_venta,id_perfil,fecha_confirmacion,canal,saldo_recordado,reserva(id_persona,id_rifa),perfil(nombre)",
+    "id_recordatorio,id_reserva,id_venta,id_perfil,fecha_confirmacion,canal,saldo_recordado,reserva(id_persona,id_rifa,fecha_creacion),perfil(nombre)",
   );
 
 export async function obtenerCobro(id: string) {

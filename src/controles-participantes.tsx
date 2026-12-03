@@ -2,6 +2,25 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Campo } from "./controles";
 import { numero, type Rifa } from "./datos";
 import { Paginacion } from "./paginacion";
+import { Inbox, type LucideIcon } from "lucide-react";
+
+export function VacioCentro({
+  titulo,
+  descripcion,
+}: {
+  titulo: string;
+  descripcion: string;
+}) {
+  return (
+    <div className="centro-vacio">
+      <Inbox size={20} aria-hidden />
+      <div>
+        <strong>{titulo}</strong>
+        <p>{descripcion}</p>
+      </div>
+    </div>
+  );
+}
 
 export function useConsulta<T>(
   consultar: () => Promise<T>,
@@ -63,23 +82,38 @@ export function Indicadores({
     valor: ReactNode;
     activar?: () => void;
     activo?: boolean;
+    icono?: LucideIcon;
+    tono?: string;
   }[];
 }) {
   return (
     <div className="centro-indicadores">
-      {items.map(({ titulo, valor, activar, activo }) =>
-        activar ? (
-          <button key={titulo} onClick={activar} aria-pressed={activo}>
-            <small>{titulo}</small>
+      {items.map(({ titulo, valor, activar, activo, icono: Icono, tono }) => {
+        const contenido = (
+          <>
+            {Icono && (
+              <Icono size={17} aria-hidden className="centro-icono-indicador" />
+            )}
             <strong>{valor}</strong>
+            <small>{titulo}</small>
+          </>
+        );
+        return activar ? (
+          <button
+            key={titulo}
+            type="button"
+            onClick={activar}
+            aria-pressed={activo}
+            data-tono={tono}
+          >
+            {contenido}
           </button>
         ) : (
-          <div key={titulo}>
-            <small>{titulo}</small>
-            <strong>{valor}</strong>
+          <div key={titulo} data-tono={tono}>
+            {contenido}
           </div>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }
@@ -194,17 +228,19 @@ export function PieCentro({
 
 export function NumerosOperacion({ numeros }: { numeros: number[] }) {
   if (!numeros.length) return <span>Sin números registrados</span>;
+  const fichas = (lista: number[]) =>
+    lista.map((n) => <span key={n}>{numero(n)}</span>);
   if (numeros.length <= 8)
-    return (
-      <span className="centro-numeros">{numeros.map(numero).join(" · ")}</span>
-    );
+    return <div className="centro-fichas">{fichas(numeros)}</div>;
   return (
-    <details className="centro-numeros">
-      <summary>
-        {numeros.slice(0, 8).map(numero).join(" · ")} · Ver los {numeros.length}{" "}
-        números
-      </summary>
-      <p>{numeros.map(numero).join(" · ")}</p>
-    </details>
+    <div className="centro-fichas-con-detalle">
+      <div className="centro-fichas centro-fichas-previas">
+        {fichas(numeros.slice(0, 8))}
+      </div>
+      <details className="centro-numeros">
+        <summary>Ver los {numeros.length} números</summary>
+        <div className="centro-fichas">{fichas(numeros)}</div>
+      </details>
+    </div>
   );
 }

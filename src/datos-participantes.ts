@@ -50,12 +50,15 @@ export type BoletoExistente = {
   estados_numeros:
     { numero: number; estado_numero: "pagada" | "reservado" }[] | null;
   estado: string;
+  numeros: number[];
 };
 type Emision = {
   id_boleto: string;
+  id_rifa: string;
   id_venta: string | null;
   id_reserva: string | null;
   estado: string;
+  numero: number | null;
 };
 export type PagoPersona = {
   id_pago: string;
@@ -101,6 +104,7 @@ export type OperacionPersona = {
   idPersona: string;
   idRifa: string;
   fecha: string;
+  registro?: string;
   tipo: "Venta" | "Reserva" | "Anulación parcial";
   estado: string;
   numeros: number[];
@@ -413,8 +417,15 @@ function operacionReserva(
     idPersona: s.id_persona,
     idRifa: s.id_rifa,
     fecha: s.fecha_cambio ?? s.fecha_creacion,
+    registro: s.fecha_creacion,
     tipo: "Reserva",
-    estado: s.estado,
+    estado:
+      s.estado === "activa" &&
+      !conserva(r) &&
+      s.fecha_vencimiento &&
+      Date.parse(s.fecha_vencimiento) <= Date.now()
+        ? "vencida"
+        : s.estado,
     numeros,
     total: s.saldo == null ? null : Number(s.saldo),
     abonado: 0,
@@ -437,6 +448,7 @@ function operacionVenta(
     idPersona: v.id_persona,
     idRifa: v.id_rifa,
     fecha: v.fecha_cancelacion ?? v.fecha_venta,
+    registro: v.fecha_venta,
     tipo: "Venta",
     estado:
       v.estado === "cancelada" && v.estado_antes_anulacion === "pagada"
@@ -495,7 +507,7 @@ export async function cargarPerfil(id: string, rifas: Map<string, Rifa>) {
       "vw_comprobantes_operacion",
       filtro,
       "token_grupo",
-      "id_rifa,token_grupo,estados_numeros,estado",
+      "id_rifa,token_grupo,estados_numeros,estado,numeros",
     ),
     filas<Ajuste>(
       "vw_anulaciones_parciales",
@@ -507,7 +519,7 @@ export async function cargarPerfil(id: string, rifas: Map<string, Rifa>) {
       "vw_boletos_rifa",
       filtro,
       "id_boleto",
-      "id_boleto,id_venta,id_reserva,estado",
+      "id_boleto,id_rifa,id_venta,id_reserva,estado,numero:datos_emision_historicos->numero",
     ),
   ]);
   const lineasVenta = agrupar(lineas, (l) => l.id_venta);
@@ -515,6 +527,14 @@ export async function cargarPerfil(id: string, rifas: Map<string, Rifa>) {
   const saldosVenta = saldosPorVenta(saldos);
   const emisionesPorOperacion = agrupar(emisiones, (b) =>
     b.id_venta ? "venta:" + b.id_venta : "reserva:" + b.id_reserva,
+  );
+  const emisionesVigentes = new Set(
+    emisiones
+      .filter((b) => b.estado === "emitido" && b.numero != null)
+      .map(
+        (b) =>
+          `${b.id_rifa}:${b.numero}:${b.id_venta ? "pagada" : "reservado"}`,
+      ),
   );
   const operaciones = [
     ...ventas.map((v) => {
@@ -573,7 +593,23 @@ export async function cargarPerfil(id: string, rifas: Map<string, Rifa>) {
       ...op,
       emisiones: emisionesPorOperacion.get(op.clave),
     })),
-    boletos,
+    boletos: boletos.map((b) => {
+      const estados = new Map(
+        b.estados_numeros?.map(({ numero, estado_numero }) => [
+          numero,
+          estado_numero,
+        ]),
+      );
+      return {
+        ...b,
+        compartible:
+          b.estado === "emitido" &&
+          b.numeros.length > 0 &&
+          b.numeros.every((n) =>
+            emisionesVigentes.has(`${b.id_rifa}:${n}:${estados.get(n)}`),
+          ),
+      };
+    }),
     premios: premios.sort(
       (a, b) =>
         porFecha(a.fecha_resultado, b.fecha_resultado) ||
