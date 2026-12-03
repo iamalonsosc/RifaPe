@@ -498,12 +498,12 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   const ventasOrdenadas = page.locator("summary[data-operacion=Ventas]");
   await expect(ventasOrdenadas.first()).toContainText("Pendiente de pago");
   await expect(ventasOrdenadas.last()).toContainText("15.00");
-  await page.getByRole("button", { name: "Anuladas · 1", exact: true }).click();
+  await page.getByRole("button", { name: "Anulados · 1", exact: true }).click();
   await expect(page.locator("summary[data-operacion=Anulados]")).toContainText(
     "30.00",
   );
   await page
-    .getByRole("button", { name: "Canceladas · 1", exact: true })
+    .getByRole("button", { name: "Cancelados · 1", exact: true })
     .click();
   await page.locator(".operacion-historica > summary").click();
   await page.getByRole("button", { name: "Detalles", exact: true }).click();

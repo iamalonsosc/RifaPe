@@ -42,6 +42,11 @@
   --estado-fondo: var(--reserva-fondo);
 }
 
+.historial-operaciones .filtros-operaciones [data-tono="ventas"] {
+  --estado-tinta: var(--pagada-tinta);
+  --estado-fondo: var(--soft);
+}
+
 .historial-operaciones .filtros-operaciones button,
 .estado-operacion {
   display: inline-flex;

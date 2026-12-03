@@ -141,7 +141,7 @@ for (const cantidad of [0, 1, 10, 11, 500, 1001]) {
   test(`Paginar un historial con ${cantidad} operaciones`, async ({ page }) => {
     const consultas = await simularOperaciones(page, cantidad);
     await abrirHistorial(page);
-    await expect(categoria(page, `Todas · ${cantidad}`)).toBeVisible();
+    await expect(categoria(page, `Total · ${cantidad}`)).toBeVisible();
     await expect(ventasVisibles(page)).toHaveCount(Math.min(cantidad, 10));
     await expect(page.getByLabel("Operaciones por página")).toHaveValue("10");
     if (cantidad <= 10) {
@@ -184,6 +184,21 @@ test("Combinar búsqueda, categorías y tamaño persistente en móvil oscuro", a
   await simularOperaciones(page, 68, true);
   await abrirHistorial(page);
   await expect(page.locator("html")).toHaveAttribute("data-tema", "oscuro");
+  const filtros = page.getByRole("navigation", { name: "Operaciones", exact: true }).getByRole("button");
+  await expect(filtros).toHaveText(["Total · 68", "Ventas · 65", "Reservas · 1", "Cancelados · 1", "Anulados · 1"]);
+  const estilos = [
+    ["layers", "rgb(238, 245, 240)"],
+    ["ticket", "rgb(103, 223, 154)"],
+    ["clock", "rgb(247, 213, 146)"],
+    ["circle-x", "rgb(255, 119, 119)"],
+    ["ban", "rgb(255, 119, 119)"],
+  ];
+  for (const [i, [icono, color]] of estilos.entries()) {
+    await expect(filtros.nth(i).locator("svg")).toHaveClass(new RegExp(`lucide-${icono}`));
+    await expect(filtros.nth(i)).toHaveCSS("color", color);
+  }
+  await expect(filtros.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(filtros.first()).toHaveCSS("border-top-color", "rgb(99, 214, 160)");
   await expect(page.getByText("Mostrando 1–10 de 68 operaciones.")).toBeVisible();
   const nav = navegacion(page);
   await nav.getByRole("button", { name: "Página 3", exact: true }).click();
@@ -192,6 +207,7 @@ test("Combinar búsqueda, categorías y tamaño persistente en móvil oscuro", a
   await expect(page.getByText("Mostrando 1–25 de 68 operaciones.")).toBeVisible();
   await nav.getByRole("button", { name: "Última página" }).click();
   await categoria(page, "Ventas · 65").click();
+  await expect(categoria(page, "Ventas · 65")).toHaveCSS("border-top-color", "rgb(103, 223, 154)");
   await expect(page.getByText("Mostrando 1–25 de 65 operaciones.")).toBeVisible();
   await nav.getByRole("button", { name: "Última página" }).click();
   const buscar = page.getByLabel("Buscar operaciones");
@@ -209,13 +225,14 @@ test("Combinar búsqueda, categorías y tamaño persistente en móvil oscuro", a
   await buscar.fill("70");
   await expect(page.getByText("Mostrando 1–1 de 1 operación.")).toBeVisible();
   await buscar.fill("+51 987-654-321");
-  await categoria(page, "Canceladas · 1").click();
+  await categoria(page, "Cancelados · 1").click();
   await expect(page.getByText("Mostrando 1–1 de 1 operación.")).toBeVisible();
   await buscar.fill("777");
-  await categoria(page, "Anuladas · 1").click();
+  await categoria(page, "Anulados · 1").click();
   await expect(ventasVisibles(page)).toContainText("Anulación parcial");
+  await expect(filtros).toHaveText(["Total · 68", "Ventas · 65", "Reservas · 1", "Cancelados · 1", "Anulados · 1"]);
   await buscar.clear();
-  await categoria(page, "Todas · 68").click();
+  await categoria(page, "Total · 68").click();
   await tamano.selectOption("50");
   await expect(page.getByText("Mostrando 1–50 de 68 operaciones.")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -240,12 +257,12 @@ test("Actualizar historial y contadores tras venta, reserva, cancelación y anul
   page.once("dialog", (dialog) => dialog.accept());
   await detalle.getByRole("button", { name: "Confirmar cancelación", exact: true }).click();
   await expect(categoria(page, "Ventas · 10")).toHaveAttribute("aria-pressed", "true");
-  await expect(categoria(page, "Canceladas · 1")).toBeVisible();
+  await expect(categoria(page, "Cancelados · 1")).toBeVisible();
   await expect(buscar).toHaveValue("persona");
   await expect(page.getByText("Mostrando 1–10 de 10 operaciones.")).toBeVisible();
 
   await buscar.clear();
-  await categoria(page, "Todas · 11").click();
+  await categoria(page, "Total · 11").click();
   await navegacion(page).getByRole("button", { name: "Última página" }).click();
   async function asignar(numero: number, modo: "venta" | "reserva") {
     await page.getByRole("button", { name: `Número ${numero}, disponible` }).click();
@@ -273,9 +290,9 @@ test("Actualizar historial y contadores tras venta, reserva, cancelación y anul
   await dialogo.getByRole("combobox", { name: "¿Qué deseas hacer con el dinero recibido?" }).selectOption("sin_devolucion");
   await dialogo.getByLabel("Motivo de cancelación o anulación").fill("Anulación de prueba");
   await dialogo.getByRole("button", { name: "Confirmar cancelación o anulación" }).click();
-  await categoria(page, "Anuladas · 1").click();
+  await categoria(page, "Anulados · 1").click();
   await expect(ventasVisibles(page).locator(".estado-operacion")).toHaveText("Anulado");
-  await expect(categoria(page, "Todas · 13")).toBeVisible();
+  await expect(categoria(page, "Total · 13")).toBeVisible();
 });
 
 for (const { cantidad, ancho, tema } of [
@@ -546,16 +563,16 @@ test("Acordeón, borrador, filtros y registro idempotente de abonos", async ({ p
   const cabecera = tarjeta.locator(":scope > summary");
   const importe = tarjeta.getByLabel("Importe del abono");
   const registrar = tarjeta.getByRole("button", { name: "Registrar abono", exact: true });
-  const pendientes = categoria(page, "Pendientes · 2");
+  const ventas = categoria(page, "Ventas · 3");
   await expect(page.locator(".operacion-historica[open]")).toHaveCount(0);
-  await pendientes.click();
+  await ventas.click();
   await buscar.fill("050");
   await expect(cabecera).toContainText("50 números");
   await expect(cabecera).toContainText("004 + 46 más");
   const etiqueta = tarjeta.locator(".estado-operacion");
   await expect(etiqueta).toHaveCSS("color", "rgb(255, 173, 85)");
   await expect(etiqueta.locator("svg")).toHaveClass(/lucide-clock/);
-  await expect(pendientes).toBeVisible();
+  await expect(ventas).toBeVisible();
   await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
   await cabecera.click();
   await expect(importe).toBeHidden();
@@ -587,12 +604,12 @@ test("Acordeón, borrador, filtros y registro idempotente de abonos", async ({ p
   await expect(importe).toHaveValue("20");
   await registrar.click();
   await expect(page.getByText("Abono registrado.")).toBeVisible();
-  await expect(tarjeta).toHaveCount(0);
-  await expect(categoria(page, "Pendientes · 1")).toHaveAttribute("aria-pressed", "true");
+  await expect(tarjeta).toHaveAttribute("open", "");
+  await expect(importe).toBeHidden();
+  await expect(ventas).toHaveAttribute("aria-pressed", "true");
   expect(solicitudes[1]).toBe(solicitudes[0]);
 
-  await categoria(page, "Pago parcial · 1").click();
-  await buscar.fill("Luz");
+  await buscar.fill("Participante inexistente");
   await expect(page.getByText("Sin operaciones que coincidan con la búsqueda.")).toBeVisible();
   await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
   await cabecera.click();
@@ -604,11 +621,9 @@ test("Acordeón, borrador, filtros y registro idempotente de abonos", async ({ p
   await expect(importe).toHaveValue("30.00");
   expect(pagos).toHaveLength(1);
   await registrar.click();
-  await expect(categoria(page, "Pagadas · 2")).toBeVisible();
-  await expect(categoria(page, "Pago parcial · 0")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Sin operaciones en esta sección.")).toBeVisible();
-  await categoria(page, "Pagadas · 2").click();
-  await cabecera.click();
+  await expect(ventas).toHaveAttribute("aria-pressed", "true");
+  await expect(tarjeta).toHaveAttribute("open", "");
+  await expect(importe).toBeHidden();
   await expect(tarjeta.getByRole("progressbar")).toHaveAttribute("value", "100");
   await expect(etiqueta).toHaveCSS("color", "rgb(103, 223, 154)");
   await expect(etiqueta.locator("svg")).toHaveClass(/lucide-circle-check/);

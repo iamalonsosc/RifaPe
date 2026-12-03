@@ -19,28 +19,24 @@ import { HistorialPagosCompacto } from "./pagos";
 export const estadosOperacion = {
   pendiente: {
     etiqueta: "Pendiente de pago",
-    filtro: "Pendientes",
     Icono: Clock,
   },
-  parcial: { etiqueta: "Pago parcial", filtro: "Pago parcial", Icono: Wallet },
-  pagada: { etiqueta: "Pagado", filtro: "Pagadas", Icono: CircleCheck },
-  cancelada: { etiqueta: "Cancelado", filtro: "Canceladas", Icono: CircleX },
-  anulada: { etiqueta: "Anulado", filtro: "Anuladas", Icono: Ban },
-  reservada: { etiqueta: "Reservado", filtro: "Reservas", Icono: Clock },
+  parcial: { etiqueta: "Pago parcial", Icono: Wallet },
+  pagada: { etiqueta: "Pagado", Icono: CircleCheck },
+  cancelada: { etiqueta: "Cancelado", Icono: CircleX },
+  anulada: { etiqueta: "Anulado", Icono: Ban },
+  reservada: { etiqueta: "Reservado", Icono: Clock },
   convertida: { etiqueta: "Convertida en venta", Icono: CircleCheck },
   ajuste: { etiqueta: "Anulación parcial", Icono: Ban },
 };
 export type EstadoOperacion = keyof typeof estadosOperacion;
 
 export const filtrosOperaciones = [
-  { id: "todas", texto: "Todas", Icono: Layers },
-  { id: "pendiente", texto: "Pendientes", Icono: Clock },
-  { id: "parcial", texto: "Pago parcial", Icono: Wallet },
-  { id: "pagada", texto: "Pagadas", Icono: CircleCheck },
-  { id: "cancelada", texto: "Canceladas", Icono: CircleX },
-  { id: "anulada", texto: "Anuladas", Icono: Ban },
-  { id: "ventas", texto: "Ventas", Icono: Ticket },
-  { id: "reservas", texto: "Reservas", Icono: Clock },
+  { id: "Total", tono: "neutro", Icono: Layers },
+  { id: "Ventas", tono: "ventas", Icono: Ticket },
+  { id: "Reservas", tono: "reservas", Icono: Clock },
+  { id: "Cancelados", tono: "cancelada", Icono: CircleX },
+  { id: "Anulados", tono: "anulada", Icono: Ban },
 ] as const;
 export type FiltroOperacion = (typeof filtrosOperaciones)[number]["id"];
 

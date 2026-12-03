@@ -69,7 +69,7 @@ type RegistroHistorial = {
   fila: Fila;
   clave: string;
   numeros: string[];
-  tipo: string;
+  tipo: Exclude<FiltroOperacion, "Total">;
   estado: EstadoOperacion;
   fecha: number;
   venta?: {
@@ -79,15 +79,6 @@ type RegistroHistorial = {
     cobrado: number;
   };
 };
-
-function filtrosDe(tipo: string, estado: EstadoOperacion): FiltroOperacion[] {
-  if (tipo === "Cancelados") return ["todas", "cancelada"];
-  if (tipo === "Anulados") return ["todas", "anulada"];
-  if (tipo === "Reservas") return ["todas", "reservas"];
-  return estado === "pendiente" || estado === "parcial" || estado === "pagada"
-    ? ["todas", "ventas", estado]
-    : ["todas", "ventas"];
-}
 
 function EtiquetasSeleccion({
   fichas,
@@ -451,7 +442,7 @@ export function Operaciones({
   const errorCotizacion =
     precio?.clave === clavePrecio ? precio.error : undefined;
   const [vence, ponerVence] = useState(false);
-  const [pestana, verPestana] = useState<FiltroOperacion>("todas");
+  const [pestana, verPestana] = useState<FiltroOperacion>("Total");
   const [busquedaHistorial, buscarHistorial] = useState("");
   const [paginaHistorial, paginarHistorial] = useState(1);
   const [tamanoHistorial, cambiarTamanoHistorial] = useState(() => {
@@ -629,10 +620,11 @@ export function Operaciones({
     ds,
   ]);
   const totales = useMemo(() => {
-    const cantidades = new Map<FiltroOperacion, number>();
-    for (const { tipo, estado } of operaciones)
-      for (const filtro of filtrosDe(tipo, estado))
-        cantidades.set(filtro, (cantidades.get(filtro) ?? 0) + 1);
+    const cantidades = new Map<FiltroOperacion, number>([
+      ["Total", operaciones.length],
+    ]);
+    for (const { tipo } of operaciones)
+      cantidades.set(tipo, (cantidades.get(tipo) ?? 0) + 1);
     return cantidades;
   }, [operaciones]);
   const filtradas = useMemo(() => {
@@ -641,8 +633,8 @@ export function Operaciones({
     const telefonoBuscado = /^[+\d().\s-]+$/.test(termino)
       ? termino.replace(/\D/g, "")
       : "";
-    return operaciones.filter(({ fila, tipo, estado, numeros }) => {
-      if (!filtrosDe(tipo, estado).includes(pestana)) return false;
+    return operaciones.filter(({ fila, tipo, numeros }) => {
+      if (pestana !== "Total" && tipo !== pestana) return false;
       if (!termino) return true;
       const p = personasPorId.get(String(fila.id_persona));
       return (
@@ -951,11 +943,11 @@ export function Operaciones({
       >
         <h2>Historial de operaciones</h2>
         <nav className="filtros-operaciones" aria-label="Operaciones">
-          {filtrosOperaciones.map(({ id, texto, Icono }) => (
+          {filtrosOperaciones.map(({ id, tono, Icono }) => (
             <button
               type="button"
               key={id}
-              data-tono={id}
+              data-tono={tono}
               aria-pressed={pestana === id}
               onClick={() => {
                 if (pestana === id) return;
@@ -963,7 +955,7 @@ export function Operaciones({
                 paginarHistorial(1);
               }}
             >
-              <Icono size={16} aria-hidden /> {texto} · {totales.get(id) ?? 0}
+              <Icono size={16} aria-hidden /> {id} · {totales.get(id) ?? 0}
             </button>
           ))}
         </nav>

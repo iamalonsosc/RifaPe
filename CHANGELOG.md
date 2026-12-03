@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 3 de diciembre de 2026 · Corrección UI/UX 05.1 local | El historial muestra cinco filtros por tipo de operación con contadores de toda la rifa. Las tarjetas presentan su estado financiero individual. |
 | 3 de diciembre de 2026 · Ajuste UI/UX 05.1 local | Las reservas confirmadas muestran el aviso flotante en ámbar. Ventas, reservas y abonos comparten el mecanismo de confirmación visual. |
 | 3 de diciembre de 2026 · Etapa UI/UX 05.1 local | Acordeón de operaciones, estados financieros por color, resumen y abonos compactos, historial y detalles a demanda, filtros de pago y accesos a boleto y WhatsApp. |
 | 3 de diciembre de 2026 · Paleta del inventario UI/UX 05 local | Gris para disponibles, azul pizarra para vendidos, ámbar para reservados y verde para seleccionados en los indicadores, la leyenda y la cuadrícula. |
