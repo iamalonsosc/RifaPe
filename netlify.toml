@@ -1,5 +1,6 @@
 [build]
-command = "npm run build"
+# Netlify aplica las reglas de abajo. El archivo _headers incluye sintaxis de Cloudflare Pages.
+command = "npm run build && node -e \"require('node:fs').rmSync('dist/_headers', { force: true })\""
 publish = "dist"
 [build.environment]
 NODE_VERSION = "24"
