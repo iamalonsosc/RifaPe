@@ -1,0 +1,327 @@
+.historial-operaciones {
+  --pendiente-tinta: #843e07;
+  --pendiente-fondo: #fff0dc;
+  --parcial-tinta: #135579;
+  --parcial-fondo: #e4f3fc;
+  --pagada-tinta: var(--accent);
+  --baja-tinta: var(--peligro-texto);
+}
+
+[data-tema="oscuro"] .historial-operaciones {
+  --pendiente-tinta: #ffad55;
+  --pendiente-fondo: #492f1b;
+  --parcial-tinta: #7dd3fc;
+  --parcial-fondo: #203b49;
+  --pagada-tinta: #67df9a;
+  --baja-tinta: #ff7777;
+}
+
+.historial-operaciones [data-tono="pendiente"] {
+  --estado-tinta: var(--pendiente-tinta);
+  --estado-fondo: var(--pendiente-fondo);
+}
+
+.historial-operaciones [data-tono="parcial"] {
+  --estado-tinta: var(--parcial-tinta);
+  --estado-fondo: var(--parcial-fondo);
+}
+
+.historial-operaciones :is([data-tono="pagada"], [data-tono="convertida"]) {
+  --estado-tinta: var(--pagada-tinta);
+  --estado-fondo: var(--soft);
+}
+
+.historial-operaciones
+  :is([data-tono="cancelada"], [data-tono="anulada"], [data-tono="ajuste"]) {
+  --estado-tinta: var(--baja-tinta);
+  --estado-fondo: var(--peligro-fondo);
+}
+
+.historial-operaciones :is([data-tono="reservada"], [data-tono="reservas"]) {
+  --estado-tinta: var(--reserva-tinta);
+  --estado-fondo: var(--reserva-fondo);
+}
+
+.historial-operaciones .filtros-operaciones button,
+.estado-operacion {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 0.65rem;
+  padding: 0.35rem 0.55rem;
+  color: var(--estado-tinta, var(--ink));
+  background: var(--estado-fondo, var(--bg));
+}
+
+.historial-operaciones .filtros-operaciones [aria-pressed="true"] {
+  border-color: var(--estado-tinta, var(--accent));
+  box-shadow: inset 0 0 0 1px var(--estado-tinta, var(--accent));
+  font-weight: 700;
+}
+
+.operacion-historica .cabecera-operacion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "nombre estado flecha" "meta meta meta" "numeros numeros numeros";
+  align-items: center;
+  column-gap: 0.5rem;
+  row-gap: 0.2rem;
+  list-style: none;
+}
+
+.cabecera-operacion::-webkit-details-marker {
+  display: none;
+}
+
+.persona-operacion {
+  grid-area: nombre;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.estado-operacion {
+  grid-area: estado;
+  font-size: 0.77rem;
+  font-weight: 650;
+  max-inline-size: min(42vw, 12rem);
+}
+
+.estado-operacion > svg,
+.resumen-financiero-operacion svg,
+.acciones-operacion svg {
+  flex: none;
+}
+
+.flecha-operacion {
+  grid-area: flecha;
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+
+.operacion-historica[open] > .cabecera-operacion .flecha-operacion {
+  transform: rotate(180deg);
+}
+
+.meta-operacion {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.65rem;
+  color: var(--muted);
+}
+
+.meta-operacion strong {
+  color: var(--pendiente-tinta);
+}
+
+.operacion-historica[open] .meta-operacion .importe-meta {
+  display: none;
+}
+
+.cabecera-operacion .numeros-previos {
+  grid-area: numeros;
+}
+
+.resumen-financiero-operacion {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.45rem;
+  margin: 0 0 0.55rem;
+}
+
+.resumen-financiero-operacion > div {
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--bg);
+  color: var(--estado-tinta, var(--ink));
+}
+
+.resumen-financiero-operacion dt,
+.acciones-operacion :is(button, a),
+.historial-pagos-vacio {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.resumen-financiero-operacion dt {
+  font-size: 0.78rem;
+}
+
+.resumen-financiero-operacion dd {
+  margin: 0.15rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.progreso-financiero-operacion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+  color: var(--accent);
+}
+
+.progreso-financiero-operacion progress {
+  height: 0.45rem;
+  border: 0;
+  border-radius: 1rem;
+  accent-color: var(--accent);
+  background: var(--soft);
+}
+
+.progreso-financiero-operacion progress::-webkit-progress-bar {
+  border-radius: 1rem;
+  background: var(--soft);
+}
+
+.progreso-financiero-operacion progress::-webkit-progress-value {
+  border-radius: 1rem;
+  background: var(--accent);
+}
+
+.acciones-operacion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+.acciones-operacion :is(button, a) {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.acciones-operacion [aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--soft);
+}
+
+.panel-accion-operacion {
+  overflow-wrap: anywhere;
+  padding-top: 0.55rem;
+  margin-top: 0.55rem;
+  border-top: 1px solid var(--line);
+}
+
+.panel-accion-operacion > p {
+  margin: 0.4rem 0;
+}
+
+.campos-abono-operacion {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.form-abono-compacto > fieldset {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.form-abono-compacto :is(.abonar-saldo, .accion-form) {
+  justify-self: start;
+}
+
+.form-abono-compacto .previa-pago {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.45rem;
+}
+
+.form-abono-compacto .previa-pago > div {
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--bg);
+}
+
+.form-abono-compacto .previa-pago dd {
+  margin: 0.15rem 0 0;
+  text-align: start;
+  font-weight: 650;
+}
+
+.form-abono-compacto [data-liquida="true"],
+.tabla-abonos-operacion td strong {
+  color: var(--accent);
+}
+
+.tabla-abonos-operacion {
+  max-height: 20rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+
+.tabla-abonos-operacion table {
+  width: 100%;
+  min-width: 27rem;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.tabla-abonos-operacion :is(th, td) {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  text-align: left;
+}
+
+.tabla-abonos-operacion th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+}
+
+.tabla-abonos-operacion small {
+  display: block;
+  color: var(--muted);
+}
+
+.tabla-abonos-operacion > small {
+  padding: 0.4rem 0.6rem;
+}
+
+.baja-operacion > summary {
+  color: var(--peligro-texto);
+}
+
+.accion-baja-operacion > svg {
+  display: inline-block;
+  margin-inline-end: 0.25rem;
+  vertical-align: middle;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .operacion-historica[open] > .detalle-operacion {
+    animation: aparecer-detalle-operacion 150ms ease-out;
+  }
+}
+
+@keyframes aparecer-detalle-operacion {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flecha-operacion {
+    transition: none;
+  }
+}

@@ -4,7 +4,19 @@ import {
   type Oferta,
   type Cotizacion,
 } from "./ofertas";
-import { ResumenPagos, FormularioAbono } from "./pagos";
+import {
+  ResumenFinanciero,
+  FormularioAbono,
+  type BorradorAbono,
+} from "./pagos";
+import {
+  CabeceraOperacion,
+  PanelOperacion,
+  filtrosOperaciones,
+  type EstadoOperacion,
+  type FiltroOperacion,
+} from "./panel-operacion";
+import { enlaceBoleto } from "./enlaces-publicos";
 import { Ayuda } from "./ayuda";
 import {
   useCallback,
@@ -15,11 +27,13 @@ import {
   useState,
 } from "react";
 import {
+  Ban,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
+  CircleX,
   X,
 } from "lucide-react";
 import { Campo, Formulario, Accion } from "./controles";
@@ -28,7 +42,7 @@ import {
   DecisionDevolucion,
   Ventana,
 } from "./controles-financieros";
-import { centimos, type CuentaDevolucion } from "./finanzas";
+import { agrupar, centimos, type CuentaDevolucion } from "./finanzas";
 import {
   campo,
   filas,
@@ -47,16 +61,33 @@ import { normalizar, SeleccionPersona } from "./seleccion-persona";
 import { InventarioOperaciones } from "./inventario-operaciones";
 import type { FuentesComerciales } from "./comercial";
 import "./operaciones.css";
+import "./panel-operacion.css";
 
-const categoriasHistorial = [
-  "Todas",
-  "Ventas",
-  "Reservas",
-  "Cancelados",
-  "Anulados",
-] as const;
-const tamanosHistorial = ["10", "20", "50"];
+const tamanosHistorial = ["10", "25", "50"];
 const claveTamanoHistorial = "operacionesPorPagina";
+type RegistroHistorial = {
+  fila: Fila;
+  clave: string;
+  numeros: string[];
+  tipo: string;
+  estado: EstadoOperacion;
+  fecha: number;
+  venta?: {
+    movimientos: Fila[];
+    devoluciones: Fila[];
+    bruto: number;
+    cobrado: number;
+  };
+};
+
+function filtrosDe(tipo: string, estado: EstadoOperacion): FiltroOperacion[] {
+  if (tipo === "Cancelados") return ["todas", "cancelada"];
+  if (tipo === "Anulados") return ["todas", "anulada"];
+  if (tipo === "Reservas") return ["todas", "reservas"];
+  return estado === "pendiente" || estado === "parcial" || estado === "pagada"
+    ? ["todas", "ventas", estado]
+    : ["todas", "ventas"];
+}
 
 function EtiquetasSeleccion({
   fichas,
@@ -102,20 +133,6 @@ function EtiquetasSeleccion({
   );
 }
 
-function VistaNumeros({ numeros }: { numeros: string[] }) {
-  if (!numeros.length) return null;
-  return (
-    <small className="numeros-previos">
-      ·{" "}
-      {numeros
-        .slice(0, 5)
-        .map((n) => numero(Number(n)))
-        .join(", ")}
-      {numeros.length > 5 && ` +${numeros.length - 5}`}
-    </small>
-  );
-}
-
 function OfertasHistoricas({
   id,
   cantidad,
@@ -130,7 +147,9 @@ function OfertasHistoricas({
   const [estado, mostrar] = useState<
     "pendiente" | "cargando" | "error" | "listo"
   >("pendiente");
-  const [datos, ponerDatos] = useState<Cotizacion | null>(null);
+  const [datos, ponerDatos] = useState<
+    (Cotizacion & { modalidad?: string; descuento: number }) | null
+  >(null);
   if (estado === "listo")
     return datos ? (
       <div className="ofertas-historicas">
@@ -138,6 +157,10 @@ function OfertasHistoricas({
           Importe de la cotización histórica{" "}
           <strong>{soles(datos.total)}</strong>
         </p>
+        {datos.modalidad && <p>Modalidad: {datos.modalidad}</p>}
+        {datos.descuento > 0 && (
+          <p>Descuento aplicado {soles(datos.descuento)}</p>
+        )}
         {datos.ofertas.length ? (
           <ul>
             {datos.ofertas.map((o) => (
@@ -165,13 +188,28 @@ function OfertasHistoricas({
           mostrar("cargando");
           try {
             const fuentes = await consultar();
-            const cotizacion =
-              fuentes.operaciones[id]?.versiones[cantidad]?.cotizacion;
+            const fuente = fuentes.operaciones[id];
+            const cotizacion = fuente?.versiones[cantidad]?.cotizacion;
+            const precio = fuente?.precio_normal;
             ponerDatos(
               cotizacion &&
                 (importeConfirmado === null ||
                   centimos(cotizacion.total) === centimos(importeConfirmado))
-                ? cotizacion
+                ? {
+                    ...cotizacion,
+                    modalidad:
+                      fuente?.modalidad === "vivo"
+                        ? "Precio en vivo"
+                        : fuente?.modalidad === "normal"
+                          ? "Precio normal"
+                          : undefined,
+                    descuento:
+                      typeof precio === "number"
+                        ? (centimos(precio) * cantidad -
+                            centimos(cotizacion.total)) /
+                          100
+                        : 0,
+                  }
                 : null,
             );
             mostrar("listo");
@@ -241,10 +279,12 @@ export function Operaciones({
   r,
   version,
   recargar,
+  compartirBoleto,
 }: {
   r: Rifa;
   version: number;
   recargar: () => void;
+  compartirBoleto: (persona: string, numero: number) => void;
 }) {
   const [ns, poner] = useState<Numero[]>([]),
     [ps, personas] = useState<Persona[]>([]),
@@ -271,6 +311,14 @@ export function Operaciones({
   const [ocupado, procesar] = useState(false);
   const [resultado, mostrarResultado] = useState("");
   const idAsignacion = useId();
+  const grupoOperaciones = useId();
+  const borradoresAbono = useRef(new Map<string, BorradorAbono>());
+  const [abonoGuardado, confirmarAbono] = useState<object | null>(null);
+  useEffect(() => {
+    if (!abonoGuardado) return;
+    const aviso = window.setTimeout(() => confirmarAbono(null), 8000);
+    return () => window.clearTimeout(aviso);
+  }, [abonoGuardado]);
   const fuentesHistoricas = useRef<{
     clave: string;
     consulta: Promise<FuentesComerciales>;
@@ -396,15 +444,20 @@ export function Operaciones({
   const errorCotizacion =
     precio?.clave === clavePrecio ? precio.error : undefined;
   const [vence, ponerVence] = useState(false);
-  const [pestana, verPestana] =
-    useState<(typeof categoriasHistorial)[number]>("Todas");
+  const [pestana, verPestana] = useState<FiltroOperacion>("todas");
   const [busquedaHistorial, buscarHistorial] = useState("");
   const [paginaHistorial, paginarHistorial] = useState(1);
   const [tamanoHistorial, cambiarTamanoHistorial] = useState(() => {
     const guardado = localStorage.getItem(claveTamanoHistorial) ?? "";
-    return tamanosHistorial.includes(guardado) ? guardado : tamanosHistorial[0];
+    return guardado === "20"
+      ? "25"
+      : tamanosHistorial.includes(guardado)
+        ? guardado
+        : tamanosHistorial[0];
   });
-  const [ventaGuardada, confirmarVenta] = useState<ParticipacionVenta[] | null>(null);
+  const [ventaGuardada, confirmarVenta] = useState<ParticipacionVenta[] | null>(
+    null,
+  );
   useEffect(() => {
     if (!ventaGuardada || ventaGuardada.length > 0) return;
     const aviso = window.setTimeout(() => confirmarVenta(null), 8000);
@@ -446,7 +499,7 @@ export function Operaciones({
   const abiertos =
       r.estado === "activa" ||
       (r.estado === "en_sorteo" &&
-      (estadoVentas?.abiertas ?? r.ventas_abiertas ?? false)),
+        (estadoVentas?.abiertas ?? r.ventas_abiertas ?? false)),
     nombreDe = (id: unknown) => {
       const p = personasPorId.get(String(id));
       return p ? nombre(p) : "Participante";
@@ -463,6 +516,7 @@ export function Operaciones({
   }
   async function registrarVenta(args: Record<string, unknown>) {
     confirmarVenta(null);
+    confirmarAbono(null);
     if (r.estado !== "en_sorteo") {
       await ejecutar("registrar_venta_cotizada", args);
       confirmarVenta([]);
@@ -478,8 +532,9 @@ export function Operaciones({
       recargar();
     }
   }
-  const operaciones = useMemo(() => {
-    const ventasConPagos = new Set(pagos.map((p) => p.id_venta));
+  const operaciones = useMemo<RegistroHistorial[]>(() => {
+    const pagosPorVenta = agrupar(pagos, (p) => p.id_venta);
+    const devolucionesPorPago = agrupar(dev, (d) => d.id_pago);
     const numerosVenta = new Map<unknown, string[]>();
     for (const detalle of lineas)
       agregarNumero(numerosVenta, detalle.id_venta, detalle.numero);
@@ -493,47 +548,93 @@ export function Operaciones({
       );
 
     return [
-      ...vs.map((v) => ({
-        fila: v,
-        clave: "venta:" + v.id_venta,
-        numeros: numerosVenta.get(v.id_venta) ?? [],
-        tipo:
+      ...vs.map<RegistroHistorial>((v) => {
+        const movimientos = pagosPorVenta.get(v.id_venta) ?? [];
+        const devoluciones = movimientos.flatMap(
+          (p) => devolucionesPorPago.get(p.id_pago) ?? [],
+        );
+        const bruto =
+          movimientos.reduce((s, p) => s + centimos(Number(p.importe)), 0) /
+          100;
+        const cobrado =
+          v.estado === "cancelada"
+            ? bruto
+            : bruto - devoluciones.reduce((s, d) => s + Number(d.importe), 0);
+        const tipo =
           v.estado === "cancelada"
             ? v.estado_antes_anulacion === "pagada" ||
-              (!v.estado_antes_anulacion && ventasConPagos.has(v.id_venta))
+              (!v.estado_antes_anulacion && movimientos.length > 0)
               ? "Anulados"
               : "Cancelados"
             : gestionarReservasConservadas &&
                 v.estado === "pendiente" &&
                 v.id_reserva_origen
               ? "Reservas"
-              : "Ventas",
-        fecha: fechaHistorial(v.fecha_cancelacion || v.fecha_venta),
-      })),
-      ...ajustes.map((fila) => ({
+              : "Ventas";
+        const estado =
+          tipo === "Anulados"
+            ? "anulada"
+            : tipo === "Cancelados"
+              ? "cancelada"
+              : tipo === "Reservas"
+                ? "reservada"
+                : v.estado === "pagada"
+                  ? "pagada"
+                  : cobrado > 0
+                    ? "parcial"
+                    : "pendiente";
+        return {
+          fila: v,
+          clave: "venta:" + v.id_venta,
+          numeros: numerosVenta.get(v.id_venta) ?? [],
+          tipo,
+          estado,
+          fecha: fechaHistorial(v.fecha_cancelacion || v.fecha_venta),
+          venta: { movimientos, devoluciones, bruto, cobrado },
+        };
+      }),
+      ...ajustes.map<RegistroHistorial>((fila) => ({
         fila,
         clave: "ajuste:" + fila.id_ajuste,
         numeros: Array.isArray(fila.numeros_retirados)
           ? fila.numeros_retirados.map((n) => String(Number(n)))
           : [],
         tipo: "Anulados",
+        estado: "ajuste",
         fecha: fechaHistorial(fila.fecha),
       })),
-      ...rs.map((b) => ({
-        fila: b,
-        clave: "reserva:" + b.id_reserva,
-        numeros: numerosReserva.get(b.id_reserva) ?? [],
-        tipo: ["liberada", "vencida"].includes(String(b.estado))
-          ? "Cancelados"
-          : "Reservas",
-        fecha: fechaHistorial(b.fecha_cambio || b.fecha_creacion),
-      })),
+      ...rs.map<RegistroHistorial>((b) => {
+        const cancelada = ["liberada", "vencida"].includes(String(b.estado));
+        return {
+          fila: b,
+          clave: "reserva:" + b.id_reserva,
+          numeros: numerosReserva.get(b.id_reserva) ?? [],
+          tipo: cancelada ? "Cancelados" : "Reservas",
+          estado: cancelada
+            ? "cancelada"
+            : b.estado === "activa"
+              ? "reservada"
+              : "convertida",
+          fecha: fechaHistorial(b.fecha_cambio || b.fecha_creacion),
+        };
+      }),
     ].sort((a, b) => b.fecha - a.fecha || a.clave.localeCompare(b.clave));
-  }, [vs, rs, ajustes, pagos, gestionarReservasConservadas, ns, lineas, ds]);
+  }, [
+    vs,
+    rs,
+    ajustes,
+    pagos,
+    dev,
+    gestionarReservasConservadas,
+    ns,
+    lineas,
+    ds,
+  ]);
   const totales = useMemo(() => {
-    const cantidades = new Map<string, number>([["Todas", operaciones.length]]);
-    for (const { tipo } of operaciones)
-      cantidades.set(tipo, (cantidades.get(tipo) ?? 0) + 1);
+    const cantidades = new Map<FiltroOperacion, number>();
+    for (const { tipo, estado } of operaciones)
+      for (const filtro of filtrosDe(tipo, estado))
+        cantidades.set(filtro, (cantidades.get(filtro) ?? 0) + 1);
     return cantidades;
   }, [operaciones]);
   const filtradas = useMemo(() => {
@@ -542,8 +643,8 @@ export function Operaciones({
     const telefonoBuscado = /^[+\d().\s-]+$/.test(termino)
       ? termino.replace(/\D/g, "")
       : "";
-    return operaciones.filter(({ fila, tipo, numeros }) => {
-      if (pestana !== "Todas" && tipo !== pestana) return false;
+    return operaciones.filter(({ fila, tipo, estado, numeros }) => {
+      if (!filtrosDe(tipo, estado).includes(pestana)) return false;
       if (!termino) return true;
       const p = personasPorId.get(String(fila.id_persona));
       return (
@@ -609,23 +710,47 @@ export function Operaciones({
           <p>{resultado}</p>
         </div>
       )}
-      <div className="notificacion-venta" data-visible={ventaGuardada !== null}>
+      <div
+        className="notificacion-venta"
+        data-visible={ventaGuardada !== null || abonoGuardado !== null}
+      >
         <div role="status">
           {ventaGuardada && (
             <>
-              <strong><CircleCheck size={18} aria-hidden /> Venta registrada.</strong>
+              <strong>
+                <CircleCheck size={18} aria-hidden /> Venta registrada.
+              </strong>
               {ventaGuardada.length > 0 && (
                 <ul tabIndex={0} aria-label="Participación en el sorteo">
                   {ventaGuardada.map(({ numero: valor, participacion }) => (
-                    <li key={valor}>El número {numero(valor)} {destinoParticipacion[participacion]}</li>
+                    <li key={valor}>
+                      El número {numero(valor)}{" "}
+                      {destinoParticipacion[participacion]}
+                    </li>
                   ))}
                 </ul>
               )}
             </>
           )}
+          {abonoGuardado && !ventaGuardada && (
+            <strong>
+              <CircleCheck size={18} aria-hidden /> Abono registrado.
+            </strong>
+          )}
         </div>
-        {ventaGuardada && (
-          <button type="button" aria-label="Cerrar notificación de venta" onClick={() => confirmarVenta(null)}>
+        {(ventaGuardada || abonoGuardado) && (
+          <button
+            type="button"
+            aria-label={
+              ventaGuardada
+                ? "Cerrar notificación de venta"
+                : "Cerrar notificación de abono"
+            }
+            onClick={() => {
+              confirmarVenta(null);
+              confirmarAbono(null);
+            }}
+          >
             <X size={17} aria-hidden />
           </button>
         )}
@@ -658,7 +783,9 @@ export function Operaciones({
         />
         {admiteVentas && (
           <section className="panel-asignacion" aria-labelledby={idAsignacion}>
-            <h3 id={idAsignacion} tabIndex={-1}>Asignar números</h3>
+            <h3 id={idAsignacion} tabIndex={-1}>
+              Asignar números
+            </h3>
             {sel.length ? (
               <div className="seleccion-operaciones">
                 <div className="cabecera-seleccion">
@@ -776,7 +903,9 @@ export function Operaciones({
                   elegir([]);
                   seleccionar(null);
                   if (modo === "reserva")
-                    mostrarResultado("Reserva registrada. Puedes gestionarla en el historial.");
+                    mostrarResultado(
+                      "Reserva registrada. Puedes gestionarla en el historial.",
+                    );
                 }}
               >
                 <Campo titulo="Operación">
@@ -843,17 +972,19 @@ export function Operaciones({
       >
         <h2>Historial de operaciones</h2>
         <nav className="filtros-operaciones" aria-label="Operaciones">
-          {categoriasHistorial.map((t) => (
+          {filtrosOperaciones.map(({ id, texto, Icono }) => (
             <button
-              key={t}
-              aria-pressed={pestana === t}
+              type="button"
+              key={id}
+              data-tono={id}
+              aria-pressed={pestana === id}
               onClick={() => {
-                if (pestana === t) return;
-                verPestana(t);
+                if (pestana === id) return;
+                verPestana(id);
                 paginarHistorial(1);
               }}
             >
-              {t} · {totales.get(t) ?? 0}
+              <Icono size={16} aria-hidden /> {texto} · {totales.get(id) ?? 0}
             </button>
           ))}
         </nav>
@@ -869,6 +1000,17 @@ export function Operaciones({
               }}
             />
           </Campo>
+          {busquedaHistorial && (
+            <button
+              type="button"
+              onClick={() => {
+                buscarHistorial("");
+                paginarHistorial(1);
+              }}
+            >
+              Limpiar búsqueda
+            </button>
+          )}
           <Campo titulo="Operaciones por página">
             <select
               value={tamanoHistorial}
@@ -891,232 +1033,122 @@ export function Operaciones({
               : "Sin operaciones en esta sección."}
           </p>
         )}
-        {filtradas
-          .slice(desde, hasta)
-          .map(({ fila: v, tipo, clave, numeros: vistaNumeros }) => {
-            const nombreParticipante = nombreDe(v.id_persona);
-            const telefonoParticipante = personasPorId.get(
-              String(v.id_persona),
-            )?.telefono;
-            if (v.id_ajuste)
-              return (
-                <details className="operacion-historica" key={clave}>
-                  <summary>
-                    <strong>{nombreParticipante}</strong> · Anulación parcial ·{" "}
-                    {soles(Number(v.total_nuevo))}
-                    <small> · {fecha(String(v.fecha))}</small>
-                    <VistaNumeros numeros={vistaNumeros} />
-                  </summary>
-                  <div className="detalle-operacion">
-                    {telefonoParticipante && (
-                      <p>Teléfono {telefonoParticipante}</p>
-                    )}
-                    <p>
-                      {v.motivo} · Importe anterior{" "}
-                      {soles(Number(v.total_anterior))} · Importe ajustado{" "}
-                      {soles(Number(v.total_nuevo))}
-                    </p>
-                    <p>
-                      Venta {v.id_venta} · {fecha(String(v.fecha_venta))} ·
-                      Responsable {v.id_perfil}
-                    </p>
-                    {Array.isArray(v.numeros_retirados) && (
+        {filtradas.slice(desde, hasta).map((op) => {
+          const { fila: v, tipo, clave, estado, numeros } = op;
+          const participante = personasPorId.get(String(v.id_persona));
+          const nombreParticipante = nombreDe(v.id_persona);
+          const persona = (
+            <p>
+              Participante <strong>{nombreParticipante}</strong>
+              {participante?.telefono && (
+                <> · Teléfono {participante.telefono}</>
+              )}
+            </p>
+          );
+          const alGuardarAbono = () => {
+            confirmarVenta(null);
+            confirmarAbono({});
+          };
+          if (v.id_ajuste)
+            return (
+              <details
+                className="operacion-historica"
+                name={grupoOperaciones}
+                key={clave}
+              >
+                <CabeceraOperacion
+                  nombre={nombreParticipante}
+                  tipo={tipo}
+                  estado={estado}
+                  numeros={numeros}
+                  momento={v.fecha}
+                  total={Number(v.total_nuevo)}
+                />
+                <PanelOperacion
+                  detalles={
+                    <>
+                      {persona}
                       <p>
-                        Números anulados:{" "}
-                        {v.numeros_retirados.map(numero).join(", ")}
+                        {v.motivo} · Importe anterior{" "}
+                        {soles(Number(v.total_anterior))} · Importe ajustado{" "}
+                        {soles(Number(v.total_nuevo))}
                       </p>
-                    )}
-                  </div>
-                </details>
-              );
-            if (v.id_reserva) {
-              const b = v;
-              const idsNumeros = ds
-                .filter((d) => d.id_reserva === b.id_reserva)
-                .map((d) => String(d.id_numero_rifa));
-              const numeros = ns
-                .filter((n) => idsNumeros.includes(n.id_numero_rifa))
-                .map((n) => numero(n.numero))
-                .join(", ");
-              const conservada =
-                gestionarReservasConservadas && b.estado === "activa";
-              const saldoReserva = Number(b.saldo);
-              const estadoReserva =
-                b.estado === "activa"
-                  ? "Reservado"
-                  : b.estado === "liberada"
-                    ? "Cancelado"
-                    : b.estado === "vencida"
-                      ? "Cancelado por vencimiento"
-                      : "Convertida en venta";
-              const boletosReserva = boletos.filter(
-                (t) => t.id_reserva === b.id_reserva,
-              );
-              const identidadReserva = [numeros, nombreDe(b.id_persona)]
-                .filter(Boolean)
-                .join(" · ");
-              return (
-                <details className="operacion-historica" key={clave}>
-                  <summary>
-                    <strong>{nombreParticipante}</strong> · {estadoReserva}
-                    {b.saldo != null && <> · Saldo {soles(saldoReserva)}</>}
-                    <small>
-                      {" "}
-                      · {fecha(String(b.fecha_cambio || b.fecha_creacion))}
-                    </small>
-                    <VistaNumeros numeros={vistaNumeros} />
-                  </summary>
-                  <div className="detalle-operacion">
-                    {telefonoParticipante && (
-                      <p>Teléfono {telefonoParticipante}</p>
-                    )}
-                    <p>Números: {numeros || "Sin números registrados"}</p>
-                    <p>
-                      {conservada
-                        ? "Sin vencimiento automático"
-                        : b.fecha_vencimiento
-                          ? "Vence " + fecha(String(b.fecha_vencimiento))
-                          : "Sin vencimiento"}
-                    </p>
-                    <p>
-                      Registro {fecha(String(b.fecha_creacion))}
-                      {b.fecha_cambio && (
-                        <> · Actualización {fecha(String(b.fecha_cambio))}</>
-                      )}
-                    </p>
-                    {b.precio_unitario != null && (
                       <p>
-                        Precio individual histórico{" "}
-                        {soles(Number(b.precio_unitario))}
+                        Venta {v.id_venta} · {fecha(String(v.fecha_venta))} ·
+                        Responsable {v.id_perfil}
                       </p>
-                    )}
-                    {!b.tarifa_heredada &&
-                      (b.saldo == null ||
-                        (Array.isArray(b.ofertas_pactadas) &&
-                          b.ofertas_pactadas.length > 0)) &&
-                      b.ofertas_pactadas != null && (
-                        <OfertasHistoricas
-                          key={version}
-                          id={String(b.id_reserva)}
-                          cantidad={idsNumeros.length}
-                          importeConfirmado={
-                            b.saldo == null ? null : saldoReserva
-                          }
-                          consultar={consultarFuentes}
-                        />
+                      {numeros.length > 0 && (
+                        <p>
+                          Números anulados:{" "}
+                          {numeros.map((n) => numero(Number(n))).join(", ")}
+                        </p>
                       )}
-                    <p>
-                      Boleto ·{" "}
-                      {boletosReserva.some((t) => t.estado === "emitido")
-                        ? "Emitido"
-                        : boletosReserva.some((t) => t.estado === "anulado")
-                          ? "Anulado"
-                          : "Pendiente de emisión"}{" "}
-                      <Ayuda tema="Emitir" />
-                    </p>
-                    {b.estado === "activa" && (
-                      <>
-                        {b.saldo != null && (
-                          <ResumenPagos
-                            reserva
-                            total={saldoReserva}
-                            cobrado={0}
-                            cancelada={false}
-                            identidad={identidadReserva}
-                            cantidad={idsNumeros.length}
-                            movimientos={[]}
-                            mostrarProgreso
-                          />
-                        )}
-                        {b.tarifa_heredada && (
-                          <p>
-                            Reserva anterior a la actualización. Verifica el
-                            importe con el participante. Se conservó el precio
-                            base y la promoción disponible al actualizar.
-                          </p>
-                        )}
-                        <div className="acciones">
-                          {(r.estado !== "terminada" || conservada) &&
-                            !boletosReserva.length && (
-                              <Accion
-                                texto="Emitir boleto"
-                                ejecutar={() =>
-                                  ejecutar("emitir_boletos_reserva", {
-                                    p_reserva: b.id_reserva,
-                                  })
-                                }
-                              />
-                            )}
-                          {r.estado !== "terminada" && (
-                            <Accion
-                              deshabilitado={!abiertos}
-                              texto="Convertir en venta"
-                              ejecutar={async () => {
-                                const c = await rpc<Cotizacion>(
-                                  "cotizar_reserva",
-                                  {
-                                    p_reserva: b.id_reserva,
-                                  },
-                                );
-                                if (
-                                  !confirm(
-                                    (b.tarifa_heredada
-                                      ? "Reserva histórica. Confirma que el importe coincide con lo acordado. "
-                                      : "") +
-                                      "¿Convertir la reserva por " +
-                                      soles(c.total) +
-                                      "?",
-                                  )
-                                )
-                                  throw Error("Reserva conservada.");
-                                await registrarVenta({
-                                  p_total: c.total,
-                                  p_rifa: r.id_rifa,
-                                  p_persona: b.id_persona,
-                                  p_numeros: idsNumeros,
-                                  p_reserva: b.id_reserva,
-                                });
-                              }}
-                            />
-                          )}
-                          {(r.estado !== "terminada" || conservada) && (
-                            <Accion
-                              texto={
-                                conservada ? "Cancelar reserva" : "Liberar"
-                              }
-                              peligro
-                              ejecutar={async () => {
-                                if (
-                                  !confirm(
-                                    "¿Liberar los números y anular sus boletos?",
-                                  )
-                                )
-                                  throw Error("Reserva conservada.");
-                                await ejecutar("liberar_reserva", {
-                                  p_reserva: b.id_reserva,
-                                });
-                              }}
-                            />
-                          )}
-                        </div>
-                        {conservada && saldoReserva > 0 && (
+                    </>
+                  }
+                />
+              </details>
+            );
+
+          if (!op.venta) {
+            const idsNumeros = ds
+              .filter((d) => d.id_reserva === v.id_reserva)
+              .map((d) => String(d.id_numero_rifa));
+            const activa = v.estado === "activa";
+            const conservada = gestionarReservasConservadas && activa;
+            const saldo = v.saldo == null ? null : Number(v.saldo);
+            const boletosReserva = boletos.filter(
+              (t) => t.id_reserva === v.id_reserva,
+            );
+            const acciones = activa && (r.estado !== "terminada" || conservada);
+            return (
+              <details
+                className="operacion-historica"
+                name={grupoOperaciones}
+                key={clave}
+              >
+                <CabeceraOperacion
+                  nombre={nombreParticipante}
+                  tipo={tipo}
+                  estado={estado}
+                  numeros={numeros}
+                  momento={v.fecha_cambio || v.fecha_creacion}
+                  saldo={saldo}
+                />
+                <PanelOperacion
+                  resumen={
+                    activa &&
+                    saldo !== null && (
+                      <ResumenFinanciero
+                        total={saldo}
+                        cobrado={0}
+                        saldo={saldo}
+                        vigente
+                      />
+                    )
+                  }
+                  total={saldo ?? undefined}
+                  abono={
+                    conservada && saldo !== null && saldo > 0
+                      ? (cerrar) => (
                           <FormularioAbono
-                            identidad={identidadReserva}
-                            total={saldoReserva}
-                            saldo={saldoReserva}
+                            clave={clave}
+                            borradores={borradoresAbono.current}
+                            saldo={saldo}
+                            cerrar={cerrar}
+                            alGuardar={alGuardarAbono}
                             guardar={async (importe, medio, ref, solicitud) => {
                               if (
-                                b.tarifa_heredada &&
+                                v.tarifa_heredada &&
                                 !confirm(
                                   "¿Confirmas que el total de " +
-                                    soles(saldoReserva) +
+                                    soles(saldo) +
                                     " coincide con el acuerdo original?",
                                 )
                               )
                                 throw Error("Reserva conservada.");
                               await ejecutar("registrar_abono_reserva", {
-                                p_reserva: b.id_reserva,
-                                p_total: saldoReserva,
+                                p_reserva: v.id_reserva,
+                                p_total: saldo,
                                 p_importe: importe,
                                 p_medio: medio,
                                 p_referencia: ref || null,
@@ -1124,298 +1156,435 @@ export function Operaciones({
                               });
                             }}
                           />
+                        )
+                      : undefined
+                  }
+                  detalles={
+                    <>
+                      {persona}
+                      <p>
+                        Números:{" "}
+                        {numeros.map((n) => numero(Number(n))).join(", ") ||
+                          "Sin números registrados"}
+                      </p>
+                      <p>
+                        Registro {fecha(String(v.fecha_creacion))}
+                        {v.fecha_cambio && (
+                          <> · Actualización {fecha(String(v.fecha_cambio))}</>
                         )}
-                      </>
-                    )}
-                  </div>
-                </details>
-              );
-            }
-            const movimientos = pagos
-              .filter((p) => p.id_venta === v.id_venta)
-              .sort(
-                (a, b) =>
-                  String(a.fecha_pago).localeCompare(String(b.fecha_pago)) ||
-                  String(a.id_pago).localeCompare(String(b.id_pago)),
-              );
-
-            const lineasVenta = lineas.filter((l) => l.id_venta === v.id_venta);
-            const numerosVenta = lineasVenta.map(
-              (l) =>
-                "N.º " +
-                numero(Number(l.numero)) +
-                (l.estado_detalle === "cancelado" ? " (anulado)" : ""),
-            );
-            const emitidos = boletos.filter((t) => t.id_venta === v.id_venta);
-            const estadoBoleto = resumenBoletos(lineasVenta, emitidos);
-            const importeOriginal = Number(
-              lineasVenta[0]?.total_original ?? v.total,
-            );
-            const identidad = [
-              numerosVenta.join(", "),
-              nombreDe(v.id_persona),
-              estadoBoleto.includes("anulado") ? estadoBoleto : "",
-            ]
-              .filter(Boolean)
-              .join(" · ");
-            const devVenta = dev.filter((d) =>
-              movimientos.some((p) => p.id_pago === d.id_pago),
-            );
-            const bruto =
-              movimientos.reduce(
-                (s, p) => s + Math.round(Number(p.importe) * 100),
-                0,
-              ) / 100;
-            const cobrado =
-              v.estado === "cancelada"
-                ? bruto
-                : bruto - devVenta.reduce((a, d) => a + Number(d.importe), 0);
-            const pendiente = pend.find((p) => p.id_venta === v.id_venta);
-            const saldo = pendiente ? Number(pendiente.saldo) : null;
-            const reservaConservada =
-              gestionarReservasConservadas && !!v.id_reserva_origen;
-            const cobrarReserva = reservaConservada && v.estado === "pendiente";
-            const anteriorPendiente = devVenta
-              .filter((d) => d.estado === "pendiente")
-              .reduce((total, d) => total + centimos(Number(d.importe)), 0);
-            const anteriorDevuelto = devVenta
-              .filter((d) => d.estado === "realizada")
-              .reduce((total, d) => total + centimos(Number(d.importe)), 0);
-            const disponible =
-              centimos(bruto) - anteriorDevuelto - anteriorPendiente;
-            const abrirDecision = (motivo?: string, detalles?: string[]) =>
-              decidir({
-                titulo: cobrarReserva ? "Cancelar reserva" : "Anular venta",
-                detalle: [
-                  nombreDe(v.id_persona),
-                  numerosVenta.join(", "),
-                  "Importe original " + soles(importeOriginal),
-                  "Recibido " + soles(bruto),
-                  "Devuelto " + soles(anteriorDevuelto / 100),
-                  "Devolución pendiente " + soles(anteriorPendiente / 100),
-                  "Saldo de cobranza " + soles(saldo ?? 0),
-                ].join(" · "),
-                cuenta: {
-                  id: String(v.id_venta),
-                  bruto: centimos(bruto),
-                  devuelto: anteriorDevuelto,
-                  pendiente: anteriorPendiente,
-                  disponible,
-                  comprometido: anteriorDevuelto + anteriorPendiente,
-                  anteriorPendiente,
-                  anteriorDevuelto,
-                  historial: [],
-                  desembolsos: [],
-                },
-                motivo,
-                detalles,
-              });
-            return (
-              <details
-                className="operacion-historica"
-                key={clave}
-                onToggle={(e) => {
-                  if (!e.currentTarget.open)
-                    e.currentTarget
-                      .querySelector<HTMLButtonElement>('button[type="reset"]')
-                      ?.click();
-                }}
-              >
-                <summary data-operacion={tipo}>
-                  <strong>{nombreParticipante}</strong> ·{" "}
-                  {v.estado === "pendiente" && saldo !== null
-                    ? (cobrarReserva
-                        ? "Reservado"
-                        : cobrado > 0
-                          ? "Pago parcial"
-                          : "Sin pagos") +
-                      " · Saldo " +
-                      soles(saldo)
-                    : (v.estado === "cancelada"
-                        ? tipo === "Anulados"
-                          ? "Anulado"
-                          : "Cancelado"
-                        : v.estado === "pagada"
-                          ? "Vendido"
-                          : v.estado) +
-                      " · " +
-                      soles(Number(v.total))}
-                  <small>
-                    {" "}
-                    · {numerosVenta.length} números ·{" "}
-                    {fecha(String(v.fecha_cancelacion || v.fecha_venta))}
-                  </small>
-                  <VistaNumeros numeros={vistaNumeros} />
-                </summary>
-                <div className="detalle-operacion">
-                  {telefonoParticipante && (
-                    <p>Teléfono {telefonoParticipante}</p>
-                  )}
-                  <p>
-                    {fecha(String(v.fecha_venta))}
-                    {v.durante_sorteo && " · Venta en vivo"}
-                  </p>
-                  <p>
-                    Importe original {soles(importeOriginal)}
-                    {v.precio_base != null && (
-                      <>
-                        {" "}
-                        · Precio individual histórico{" "}
-                        {soles(Number(v.precio_base))}
-                      </>
-                    )}
-                  </p>
-                  {Array.isArray(v.ofertas_originales) &&
-                    v.ofertas_originales.length > 0 &&
-                    numerosVenta.length > 0 && (
-                      <OfertasHistoricas
-                        key={version}
-                        id={String(v.id_venta)}
-                        cantidad={numerosVenta.length}
-                        importeConfirmado={importeOriginal}
-                        consultar={consultarFuentes}
-                      />
-                    )}
-                  {v.fecha_cancelacion && (
-                    <p>
-                      {tipo} · {fecha(String(v.fecha_cancelacion))} ·{" "}
-                      {v.motivo_anulacion} · Responsable{" "}
-                      {v.responsable_anulacion} · Operación {v.id_venta} ·
-                      Boletos {emitidos.map((b) => b.id_boleto).join(", ")}
-                    </p>
-                  )}
-                  <ResumenPagos
-                    reserva={reservaConservada}
-                    total={Number(v.total)}
-                    cobrado={cobrado}
-                    anulada={tipo === "Anulados"}
-                    cancelada={v.estado === "cancelada"}
-                    identidad={identidad}
-                    cantidad={numerosVenta.length}
-                    movimientos={movimientos}
-                    mostrarProgreso
-                  />
-                  <p>
-                    {v.estado === "cancelada"
-                      ? "Asignación cancelada"
-                      : cobrarReserva
-                        ? "Número reservado"
-                        : "Número asignado"}{" "}
-                    · {estadoBoleto} <Ayuda tema="Emitir" />
-                  </p>
-
-                  {!emitidos.length && v.estado !== "cancelada" && (
-                    <Accion
-                      texto="Emitir boleto"
-                      ejecutar={() =>
-                        ejecutar("emitir_boletos", { p_venta: v.id_venta })
-                      }
-                    />
-                  )}
-
-                  {(abiertos || cobrarReserva) &&
-                    v.estado === "pendiente" &&
-                    saldo !== null &&
-                    saldo > 0 && (
-                      <FormularioAbono
-                        identidad={identidad}
-                        total={Number(v.total)}
-                        key={saldo}
-                        saldo={saldo}
-                        guardar={(importe, medio, ref, solicitud) =>
-                          ejecutar("confirmar_pago", {
-                            p_venta: v.id_venta,
-                            p_importe: importe,
-                            p_medio: medio,
-                            p_referencia: ref || null,
-                            ...(cobrarReserva && { p_solicitud: solicitud }),
-                          })
-                        }
-                      />
-                    )}
-                  {r.estado === "activa" && v.estado !== "cancelada" && (
-                    <CancelarNumeros
-                      venta={String(v.id_venta)}
-                      lineas={lineasVenta.filter(
-                        (l) => l.estado_detalle !== "cancelado",
+                      </p>
+                      <p>
+                        {conservada
+                          ? "Sin vencimiento automático"
+                          : v.fecha_vencimiento
+                            ? "Vence " + fecha(String(v.fecha_vencimiento))
+                            : "Sin vencimiento"}
+                      </p>
+                      {v.estado === "vencida" && (
+                        <p>Cancelado por vencimiento</p>
                       )}
-                      recargar={recargar}
-                      confirmarBaja={disponible > 0 ? abrirDecision : undefined}
-                    />
-                  )}
-                  {((r.estado === "activa" && v.estado !== "cancelada") ||
-                    cobrarReserva) &&
-                    (disponible > 0 ? (
-                      <button
-                        className="peligro"
-                        type="button"
-                        onClick={() => abrirDecision()}
-                      >
-                        {cobrarReserva ? "Cancelar reserva" : "Anular venta"}
-                      </button>
-                    ) : (
-                      <Formulario
-                        accion={
-                          cobrarReserva ? "Cancelar reserva" : "Cancelar venta"
-                        }
-                        peligro
-                        ayuda="Cancelar"
-                        guardar={async (f) => {
-                          if (
-                            !confirm("¿Anular boletos y liberar estos números?")
-                          )
-                            throw Error(
-                              cobrarReserva
-                                ? "Reserva conservada."
-                                : "Venta conservada.",
-                            );
-                          await ejecutar("cancelar_venta", {
-                            p_venta: v.id_venta,
-                            p_motivo: campo(f, "motivo"),
-                          });
-                        }}
-                      >
-                        <Campo titulo="Motivo de cancelación">
-                          <input name="motivo" required />
-                        </Campo>
-                      </Formulario>
-                    ))}
-                  {v.estado === "cancelada" && bruto > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => abrirDevolucion(String(v.id_venta))}
-                    >
-                      Gestionar devoluciones
-                    </button>
-                  )}
-                  {dev
-                    .filter((d) =>
-                      pagos.some(
-                        (p) =>
-                          p.id_pago === d.id_pago && p.id_venta === v.id_venta,
-                      ),
-                    )
-                    .map((d) => (
-                      <div key={String(d.id_devolucion)}>
+                      {v.precio_unitario != null && (
                         <p>
-                          Devolución {d.estado} · {soles(Number(d.importe))}
+                          Precio individual histórico{" "}
+                          {soles(Number(v.precio_unitario))}
                         </p>
-                        {d.estado === "pendiente" && (
+                      )}
+                      {!v.tarifa_heredada &&
+                        v.ofertas_pactadas != null &&
+                        (saldo === null ||
+                          (Array.isArray(v.ofertas_pactadas) &&
+                            v.ofertas_pactadas.length > 0)) && (
+                          <OfertasHistoricas
+                            key={version}
+                            id={String(v.id_reserva)}
+                            cantidad={idsNumeros.length}
+                            importeConfirmado={saldo}
+                            consultar={consultarFuentes}
+                          />
+                        )}
+                      {v.tarifa_heredada && (
+                        <p>
+                          Reserva anterior a la actualización. Verifica el
+                          importe con el participante. Se conservó el precio
+                          base y la promoción disponible al actualizar.
+                        </p>
+                      )}
+                      <p>
+                        Boleto ·{" "}
+                        {boletosReserva.some((t) => t.estado === "emitido")
+                          ? "Emitido"
+                          : boletosReserva.some((t) => t.estado === "anulado")
+                            ? "Anulado"
+                            : "Pendiente de emisión"}{" "}
+                        <Ayuda tema="Emitir" />
+                      </p>
+                    </>
+                  }
+                  mas={
+                    acciones && (
+                      <div className="acciones">
+                        {!boletosReserva.length && (
                           <Accion
-                            texto="Marcar dinero devuelto"
+                            texto="Emitir boleto"
+                            ejecutar={() =>
+                              ejecutar("emitir_boletos_reserva", {
+                                p_reserva: v.id_reserva,
+                              })
+                            }
+                          />
+                        )}
+                        {r.estado !== "terminada" && (
+                          <Accion
+                            texto="Convertir en venta"
+                            deshabilitado={!abiertos}
+                            ejecutar={async () => {
+                              const c = await rpc<Cotizacion>(
+                                "cotizar_reserva",
+                                { p_reserva: v.id_reserva },
+                              );
+                              if (
+                                !confirm(
+                                  (v.tarifa_heredada
+                                    ? "Reserva histórica. Confirma que el importe coincide con lo acordado. "
+                                    : "") +
+                                    "¿Convertir la reserva por " +
+                                    soles(c.total) +
+                                    "?",
+                                )
+                              )
+                                throw Error("Reserva conservada.");
+                              await registrarVenta({
+                                p_total: c.total,
+                                p_rifa: r.id_rifa,
+                                p_persona: v.id_persona,
+                                p_numeros: idsNumeros,
+                                p_reserva: v.id_reserva,
+                              });
+                            }}
+                          />
+                        )}
+                        <Accion
+                          texto={conservada ? "Cancelar reserva" : "Liberar"}
+                          peligro
+                          ejecutar={async () => {
+                            if (
+                              !confirm(
+                                "¿Liberar los números y anular sus boletos?",
+                              )
+                            )
+                              throw Error("Reserva conservada.");
+                            await ejecutar("liberar_reserva", {
+                              p_reserva: v.id_reserva,
+                            });
+                          }}
+                        />
+                      </div>
+                    )
+                  }
+                />
+              </details>
+            );
+          }
+
+          const { movimientos, devoluciones, bruto, cobrado } = op.venta;
+          const lineasVenta = lineas.filter((l) => l.id_venta === v.id_venta);
+          const numerosVenta = lineasVenta.map(
+            (l) =>
+              "N.º " +
+              numero(Number(l.numero)) +
+              (l.estado_detalle === "cancelado" ? " (anulado)" : ""),
+          );
+          const emitidos = boletos.filter((t) => t.id_venta === v.id_venta);
+          const estadoBoleto = resumenBoletos(lineasVenta, emitidos);
+          const total = Number(v.total);
+          const importeOriginal = Number(
+            lineasVenta[0]?.total_original ?? total,
+          );
+          const vigente = v.estado !== "cancelada";
+          const pendiente = pend.find((p) => p.id_venta === v.id_venta);
+          const saldo = pendiente ? Number(pendiente.saldo) : null;
+          const saldoResumen =
+            estado === "pagada"
+              ? 0
+              : (saldo ??
+                Math.max(0, (centimos(total) - centimos(cobrado)) / 100));
+          const cobrarReserva =
+            gestionarReservasConservadas &&
+            !!v.id_reserva_origen &&
+            v.estado === "pendiente";
+          const cobra =
+            (abiertos || cobrarReserva) &&
+            v.estado === "pendiente" &&
+            saldo !== null &&
+            saldo > 0;
+          const gestionaActiva = r.estado === "activa" && vigente;
+          const puedeCancelar = gestionaActiva || cobrarReserva;
+          const puedeEmitir = vigente && !emitidos.length;
+          const gestionaDevoluciones = !vigente && bruto > 0;
+          const anteriorPendiente = devoluciones
+            .filter((d) => d.estado === "pendiente")
+            .reduce((s, d) => s + centimos(Number(d.importe)), 0);
+          const anteriorDevuelto = devoluciones
+            .filter((d) => d.estado === "realizada")
+            .reduce((s, d) => s + centimos(Number(d.importe)), 0);
+          const disponible =
+            centimos(bruto) - anteriorDevuelto - anteriorPendiente;
+          const accionBaja = cobrarReserva
+            ? "Cancelar reserva"
+            : estado === "pagada" || disponible > 0
+              ? "Anular venta"
+              : "Cancelar venta";
+          const IconoBaja = accionBaja === "Anular venta" ? Ban : CircleX;
+          const abrirDecision = (motivo?: string, detalles?: string[]) =>
+            decidir({
+              titulo: accionBaja,
+              detalle: [
+                nombreParticipante,
+                numerosVenta.join(", "),
+                "Importe original " + soles(importeOriginal),
+                "Recibido " + soles(bruto),
+                "Devuelto " + soles(anteriorDevuelto / 100),
+                "Devolución pendiente " + soles(anteriorPendiente / 100),
+                "Saldo de cobranza " + soles(saldo ?? 0),
+              ].join(" · "),
+              cuenta: {
+                id: String(v.id_venta),
+                bruto: centimos(bruto),
+                devuelto: anteriorDevuelto,
+                pendiente: anteriorPendiente,
+                disponible,
+                comprometido: anteriorDevuelto + anteriorPendiente,
+                anteriorPendiente,
+                anteriorDevuelto,
+                historial: [],
+                desembolsos: [],
+              },
+              motivo,
+              detalles,
+            });
+          const emision =
+            estado === "pagada" &&
+            r.estado !== "anulada" &&
+            emitidos.find(
+              (t) =>
+                t.estado === "emitido" &&
+                typeof t.token_publico === "string" &&
+                t.token_publico,
+            );
+          const numeroBoleto =
+            emision &&
+            lineasVenta.find(
+              (l) =>
+                l.id_detalle_venta === emision.id_detalle_venta &&
+                l.estado_detalle !== "cancelado",
+            )?.numero;
+          const boleto = emision
+            ? {
+                url: enlaceBoleto(String(emision.token_publico)),
+                compartir:
+                  typeof numeroBoleto === "number"
+                    ? () => compartirBoleto(String(v.id_persona), numeroBoleto)
+                    : undefined,
+              }
+            : undefined;
+          return (
+            <details
+              className="operacion-historica"
+              name={grupoOperaciones}
+              key={clave}
+            >
+              <CabeceraOperacion
+                nombre={nombreParticipante}
+                tipo={tipo}
+                estado={estado}
+                numeros={numeros}
+                momento={v.fecha_cancelacion || v.fecha_venta}
+                saldo={vigente ? saldoResumen : null}
+                total={total}
+              />
+              <PanelOperacion
+                resumen={
+                  <ResumenFinanciero
+                    total={total}
+                    cobrado={cobrado}
+                    saldo={saldoResumen}
+                    vigente={vigente}
+                  />
+                }
+                movimientos={movimientos}
+                total={total}
+                completar={
+                  estado === "parcial" || (cobrarReserva && cobrado > 0)
+                }
+                boleto={boleto}
+                abono={
+                  cobra
+                    ? (cerrar) => (
+                        <FormularioAbono
+                          clave={clave}
+                          borradores={borradoresAbono.current}
+                          saldo={saldo}
+                          cerrar={cerrar}
+                          alGuardar={alGuardarAbono}
+                          guardar={(importe, medio, ref, solicitud) =>
+                            ejecutar("confirmar_pago", {
+                              p_venta: v.id_venta,
+                              p_importe: importe,
+                              p_medio: medio,
+                              p_referencia: ref || null,
+                              p_solicitud: solicitud,
+                            })
+                          }
+                        />
+                      )
+                    : undefined
+                }
+                detalles={
+                  <>
+                    {persona}
+                    <p>
+                      Registro {fecha(String(v.fecha_venta))}
+                      {v.durante_sorteo && " · Venta en vivo"}
+                    </p>
+                    <p>
+                      Números:{" "}
+                      {numerosVenta.join(", ") || "Sin números registrados"}
+                    </p>
+                    <p>
+                      Importe original {soles(importeOriginal)}
+                      {v.precio_base != null && (
+                        <>
+                          {" "}
+                          · Precio individual histórico{" "}
+                          {soles(Number(v.precio_base))}
+                        </>
+                      )}
+                    </p>
+                    {Array.isArray(v.ofertas_originales) &&
+                      v.ofertas_originales.length > 0 &&
+                      numerosVenta.length > 0 && (
+                        <OfertasHistoricas
+                          key={version}
+                          id={String(v.id_venta)}
+                          cantidad={numerosVenta.length}
+                          importeConfirmado={importeOriginal}
+                          consultar={consultarFuentes}
+                        />
+                      )}
+                    {v.fecha_cancelacion && (
+                      <p>
+                        {tipo} · {fecha(String(v.fecha_cancelacion))} · Motivo:{" "}
+                        {v.motivo_anulacion || "—"} · Responsable{" "}
+                        {v.responsable_anulacion} · Operación {v.id_venta} ·
+                        Boletos {emitidos.map((b) => b.id_boleto).join(", ")}
+                      </p>
+                    )}
+                    <p>
+                      {!vigente
+                        ? "Asignación cancelada"
+                        : cobrarReserva
+                          ? "Número reservado"
+                          : "Número asignado"}{" "}
+                      · {estadoBoleto} <Ayuda tema="Emitir" />
+                    </p>
+                    {devoluciones.map((d) => (
+                      <p key={String(d.id_devolucion)}>
+                        Devolución {d.estado} · {soles(Number(d.importe))}
+                      </p>
+                    ))}
+                  </>
+                }
+                mas={
+                  (puedeEmitir ||
+                    puedeCancelar ||
+                    gestionaDevoluciones ||
+                    devoluciones.some((d) => d.estado === "pendiente")) && (
+                    <>
+                      {puedeEmitir && (
+                        <Accion
+                          texto="Emitir boleto"
+                          ejecutar={() =>
+                            ejecutar("emitir_boletos", { p_venta: v.id_venta })
+                          }
+                        />
+                      )}
+                      {gestionaActiva && (
+                        <CancelarNumeros
+                          venta={String(v.id_venta)}
+                          lineas={lineasVenta.filter(
+                            (l) => l.estado_detalle !== "cancelado",
+                          )}
+                          recargar={recargar}
+                          confirmarBaja={
+                            disponible > 0 ? abrirDecision : undefined
+                          }
+                        />
+                      )}
+                      {puedeCancelar &&
+                        (disponible > 0 ? (
+                          <button
+                            className="peligro accion-baja-operacion"
+                            type="button"
+                            onClick={() => abrirDecision()}
+                          >
+                            <IconoBaja size={16} aria-hidden /> {accionBaja}
+                          </button>
+                        ) : (
+                          <details className="baja-operacion">
+                            <summary className="peligro accion-baja-operacion">
+                              <IconoBaja size={16} aria-hidden /> {accionBaja}
+                            </summary>
+                            <Formulario
+                              accion="Confirmar cancelación"
+                              peligro
+                              ayuda="Cancelar"
+                              guardar={async (f) => {
+                                if (
+                                  !confirm(
+                                    "¿Confirmas la baja? Se liberarán los números y se anularán los boletos de la operación.",
+                                  )
+                                )
+                                  throw Error("La operación se conserva.");
+                                await ejecutar("cancelar_venta", {
+                                  p_venta: v.id_venta,
+                                  p_motivo: campo(f, "motivo"),
+                                });
+                              }}
+                            >
+                              <Campo titulo="Motivo de cancelación">
+                                <input name="motivo" required />
+                              </Campo>
+                            </Formulario>
+                          </details>
+                        ))}
+                      {gestionaDevoluciones && (
+                        <button
+                          type="button"
+                          onClick={() => abrirDevolucion(String(v.id_venta))}
+                        >
+                          Gestionar devoluciones
+                        </button>
+                      )}
+                      {devoluciones
+                        .filter((d) => d.estado === "pendiente")
+                        .map((d) => (
+                          <Accion
+                            key={String(d.id_devolucion)}
+                            texto={`Marcar dinero devuelto · ${soles(Number(d.importe))}`}
                             ejecutar={() =>
                               ejecutar("confirmar_devolucion", {
                                 p_devolucion: d.id_devolucion,
                               })
                             }
                           />
-                        )}
-                      </div>
-                    ))}
-                </div>
-              </details>
-            );
-          })}
+                        ))}
+                    </>
+                  )
+                }
+              />
+            </details>
+          );
+        })}
         <footer className="pie-historial">
           <div className="estado-historial" role="status">
             <span>

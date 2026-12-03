@@ -10,6 +10,7 @@ for (const { ancho, tema } of [
   { ancho: 390, tema: "oscuro" },
 ]) {
   test(`Gestionar reservas después del sorteo en ${tema} a ${ancho} px`, async ({ page }) => {
+    test.setTimeout(55_000);
     async function abrirRifa(p: Page) {
       if (ancho === 390) await p.getByRole("button", { name: "Abrir menú" }).click();
       await p.getByRole("navigation", { name: "Módulos" })
@@ -102,7 +103,7 @@ for (const { ancho, tema } of [
       }));
       if (ruta === "vw_boletos_rifa") data = [
         ...(saldo ? [1] : [1, 2, 3, 4, 5]).map((n) => ({
-          id_boleto: String(n), id_venta: "cobro", id_persona: "parcial", id_detalle_venta: String(n),
+          id_boleto: String(n), id_venta: "cobro", token_publico: `individual-${n}`, id_persona: "parcial", id_detalle_venta: String(n),
           estado: "emitido", fecha_emision: n === 1 ? fecha : "2026-11-30T15:00:00Z", datos_emision_historicos: historico("Elena", n),
         })),
         ...(emitida ? [{ id_boleto: "6", id_venta: null, id_reserva: "sin-abono", id_persona: "sin-abono", estado: liberada ? "anulado" : "emitido", fecha_emision: fecha, datos_emision_historicos: historico("Sol", 6) }] : []),
@@ -173,17 +174,19 @@ for (const { ancho, tema } of [
     await page.getByRole("button", { name: "Números y ventas" }).click();
     await expect(page.getByRole("heading", { name: "Asignar números" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Número 7, disponible" })).toBeDisabled();
-    const reserva = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: "Elena · Reservado" }) });
+    const reserva = page.locator(".operacion-historica").filter({ has: page.locator('summary[data-operacion="Reservas"]', { hasText: "Elena" }) });
     await reserva.locator("summary").click();
-    await expect(reserva.locator("summary")).toContainText("30.00");
+    await expect(reserva.locator(".resumen-financiero-operacion")).toContainText("30.00");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
     await reserva.screenshot({ path: test.info().outputPath("abono-reserva.png") });
-    await expect(page.getByRole("button", { name: "Registrar abono" })).toHaveCount(1);
+    await expect(page.getByLabel("Importe del abono")).toBeHidden();
+    await reserva.getByRole("button", { name: "Completar pago" }).click();
     await reserva.getByLabel("Importe del abono").fill("31");
     await expect(reserva.getByRole("button", { name: "Registrar abono" })).toBeDisabled();
     await reserva.getByLabel("Importe del abono").fill("10");
     await reserva.getByRole("button", { name: "Registrar abono" }).click();
-    await expect(reserva.locator("summary")).toContainText("20.00");
+    await expect(reserva.locator(".resumen-financiero-operacion")).toContainText("20.00");
+    await expect(page.getByLabel("Importe del abono")).toBeHidden();
     const envios = await page.context().newPage();
     await envios.setViewportSize({ width: ancho, height: 844 });
     await envios.clock.install();
@@ -193,8 +196,9 @@ for (const { ancho, tema } of [
     await expect(envios.getByText("0 boletos disponibles para envío.")).toBeVisible();
     await expect(envios.getByText("Aún no hay boletos emitidos para enviar.")).toBeVisible();
     await expect(envios.getByRole("button", { name: "Selecciona un boleto" })).toBeDisabled();
-    const sol = page.locator(".operacion-historica").filter({ has: page.locator("summary", { hasText: "Sol · Reservado" }) });
-    await sol.locator("summary").click();
+    const sol = page.locator(".operacion-historica").filter({ has: page.locator("summary", { hasText: "Sol" }) });
+    await sol.locator(":scope > summary").click();
+    await sol.getByRole("button", { name: "Más acciones" }).click();
     await sol.getByRole("button", { name: "Emitir boleto", exact: true }).click();
     await expect.poll(() => emitida).toBe(true);
     await envios.bringToFront();
@@ -218,12 +222,17 @@ for (const { ancho, tema } of [
     await envios.getByText("Compartir por WhatsApp", { exact: true }).click();
     await expect(envios.getByRole("link", { name: "Abrir WhatsApp" })).toHaveAttribute("href", /phone=51991654321/);
     await boletoSol.click();
+    await page.bringToFront();
+    await reserva.locator(":scope > summary").click();
+    await reserva.getByRole("button", { name: "Completar pago" }).click();
     await reserva.getByRole("button", { name: "Pagar saldo completo" }).click();
     await reserva.getByRole("button", { name: "Registrar abono" }).click();
-    const vendida = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: "Elena · Vendido" }) });
-    await expect(vendida.locator("summary")).toContainText("50.00");
-    await expect(vendida).toContainText("3 movimientos registrados");
-    await expect(vendida).toContainText("Boleto vigente");
+    const vendida = page.locator(".operacion-historica").filter({ has: page.locator('summary[data-operacion="Ventas"]', { hasText: "Elena" }).filter({ hasText: "Pagado" }) });
+    await expect(vendida.locator(".resumen-financiero-operacion")).toContainText("50.00");
+    await expect(vendida.getByRole("button", { name: "Historial de pagos (3)" })).toBeVisible();
+    await vendida.getByRole("button", { name: "Detalles", exact: true }).click();
+    await expect(vendida.getByText(/Boleto vigente/)).toBeVisible();
+    await expect(vendida.getByRole("link", { name: "Ver boleto" })).toHaveAttribute("href", /\/boleto\/individual-/);
     await expect(page.getByRole("button", { name: "Número 1, vendido" })).toBeDisabled();
     await envios.bringToFront();
     await envios.clock.fastForward(10_000);
@@ -242,14 +251,19 @@ for (const { ancho, tema } of [
     expect(mensaje).toContain("001 · 002 · 003 · 004 · 005");
     expect(await envios.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
 
-    const sinPago = page.locator(".operacion-historica").filter({ has: page.locator("summary", { hasText: "Luz · Reservado" }) });
-    await sinPago.locator("summary").click();
+    await page.bringToFront();
+    const sinPago = page.locator(".operacion-historica").filter({ has: page.locator("summary", { hasText: "Luz" }) });
+    await sinPago.locator(":scope > summary").click();
+    await sinPago.getByRole("button", { name: "Registrar abono", exact: true }).click();
     await sinPago.getByRole("button", { name: "Pagar saldo completo" }).click();
     await sinPago.getByRole("button", { name: "Registrar abono" }).click();
-    await expect(page.getByText(/Luz · Vendido/)).toBeVisible();
+    await expect(page.locator('summary[data-operacion="Ventas"]', { hasText: "Luz" })).toContainText("Pagado");
     await expect(page.getByRole("button", { name: "Número 8, vendido" })).toBeDisabled();
 
-    await expect(page.getByText("Sin vencimiento automático", { exact: false })).toBeVisible();
+    await sol.locator(":scope > summary").click();
+    await sol.getByRole("button", { name: "Detalles", exact: true }).click();
+    await expect(sol.getByText("Sin vencimiento automático", { exact: true })).toBeVisible();
+    await sol.getByRole("button", { name: "Más acciones" }).click();
     page.once("dialog", (dialog) => dialog.accept());
     await sol.getByRole("button", { name: "Cancelar reserva", exact: true }).click();
     await expect(page.getByRole("button", { name: "Número 6, disponible" })).toBeDisabled();
@@ -258,6 +272,9 @@ for (const { ancho, tema } of [
     await expect(boletoSol).toHaveCount(0);
     await envios.close();
     await expect(page.getByRole("button", { name: "Registrar abono" })).toHaveCount(0);
+    await vendida.locator(":scope > summary").click();
+    await vendida.getByRole("button", { name: "WhatsApp", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Abrir WhatsApp" })).toHaveAttribute("href", /phone=51987654321/);
     await sorteo.click();
     await expect(ganadora).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sorteo terminado" })).toBeVisible();

@@ -488,32 +488,36 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     page.getByRole("heading", { name: "Números de la rifa" }),
   ).toBeVisible();
   const ventaParcial = page
-    .locator("details")
-    .filter({ has: page.locator("summary", { hasText: "Sin pagos" }) });
+    .locator(".operacion-historica")
+    .filter({ has: page.locator("summary[data-operacion=Ventas]", { hasText: "Números: 007" }) });
   await page.getByRole("button", { name: "Ventas · 2", exact: true }).click();
   await page.getByRole("button", { name: "Reservas · 2", exact:true }).click();
   await expect(page.getByText(/Convertida en venta/)).toBeVisible();
   await expect(page.locator(".operacion-historica > summary").filter({ hasText: /Saldo S\/\s*25\.00/ })).toBeVisible();
   await page.getByRole("button", { name: "Ventas · 2", exact:true }).click();
   const ventasOrdenadas = page.locator("summary[data-operacion=Ventas]");
-  await expect(ventasOrdenadas.first()).toContainText("Sin pagos");
+  await expect(ventasOrdenadas.first()).toContainText("Pendiente de pago");
   await expect(ventasOrdenadas.last()).toContainText("15.00");
-  await page.getByRole("button", { name: "Anulados · 1", exact: true }).click();
+  await page.getByRole("button", { name: "Anuladas · 1", exact: true }).click();
   await expect(page.locator("summary[data-operacion=Anulados]")).toContainText(
     "30.00",
   );
   await page
-    .getByRole("button", { name: "Cancelados · 1", exact: true })
+    .getByRole("button", { name: "Canceladas · 1", exact: true })
     .click();
   await page.locator(".operacion-historica > summary").click();
+  await page.getByRole("button", { name: "Detalles", exact: true }).click();
   await expect(
     page.getByText("Sin vencimiento", { exact: false }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Ventas · 2", exact: true }).click();
   await ventasOrdenadas.last().click();
+  await page.getByRole("button", { name: "Detalles", exact: true }).click();
   await expect(page.getByText(/Boleto parcialmente anulado · Números vigentes: 009, 025 · Números anulados: 030/).first()).toBeVisible();
   await ventasOrdenadas.last().click();
-  await ventaParcial.locator("summary").click();
+  await ventaParcial.locator(":scope > summary").click();
+  await expect(page.getByLabel("Importe del abono")).toBeHidden();
+  await ventaParcial.getByRole("button", { name: "Registrar abono", exact: true }).click();
   const importe = page.getByLabel("Importe del abono", { exact: true });
   const registrar = page.getByRole("button", {
     name: "Registrar abono",
@@ -540,13 +544,13 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
       ),
     ).toBe(true);
     await page
-      .locator(".form-abono")
+      .locator(".form-abono-compacto")
       .screenshot({ path: test.info().outputPath("abono-" + width + ".png") });
   }
   await page.getByRole("button", { name: "Registrar abono" }).click();
-  await expect(
-    page.locator("summary").filter({ hasText: "Pago parcial" }),
-  ).toContainText("10.00");
+  await expect(ventaParcial.locator(".estado-operacion")).toHaveText("Pago parcial");
+  await expect(importe).toBeHidden();
+  await ventaParcial.getByRole("button", { name: "Completar pago" }).click();
   await expect(page.getByLabel("Importe del abono")).toHaveAttribute(
     "max",
     "10",
@@ -554,15 +558,16 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect(importe).toHaveValue("0.00");
   await page.getByRole("button", { name: "Pagar saldo completo" }).click();
   await page.getByRole("button", { name: "Registrar abono" }).click();
-  await expect(page.locator(".movimiento").first()).toContainText(
+  await ventaParcial.getByRole("button", { name: "Historial de pagos (2)" }).click();
+  await expect(page.locator(".movimiento-abono").first()).toContainText(
     "Pago de saldo pendiente",
   );
   await page
-    .locator(".resumen-pagos:visible")
+    .locator(".tabla-abonos-operacion:visible")
     .screenshot({ path: test.info().outputPath("historial.png") });
   await expect(
-    page.locator("summary").filter({ hasText: "Vendido" }).first(),
-  ).toContainText("20.00");
+    ventaParcial.locator(".estado-operacion"),
+  ).toHaveText("Pagado");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

@@ -675,6 +675,7 @@ export function PanelRifa({
     [costos, guardarCostos] = useState<CostoPremio[]>([]),
     [err, error] = useState("");
   const premios = premiosConsultados ?? [];
+  const [inicioCompartir, prepararCompartir] = useState<{ persona: string; numero: number }>();
   useEffect(() => {
     let vivo = true;
     Promise.all([
@@ -745,7 +746,7 @@ export function PanelRifa({
         volverAlResumen={volverAlResumen}
         gestionarVentas={() => set("Números y ventas")}
       />
-      <PestanasRifa activa={tab} seleccionar={set} />
+      <PestanasRifa activa={tab} seleccionar={(destino) => { prepararCompartir(undefined); set(destino); }} />
       {err && tab !== "Premios" && <p role="alert">{err}</p>}
       {tab === "Configuración" ? (
         <ConfiguracionRifa key={r.id_rifa} r={r} cantidad={premios.length} recargar={recargar} />
@@ -759,11 +760,13 @@ export function PanelRifa({
           recargar={recargar}
         />
       ) : tab === "Números y ventas" ? (
-        <Operaciones r={r} version={version} recargar={recargar} />
+        <Operaciones r={r} version={version} recargar={recargar}
+          compartirBoleto={(persona, numero) => { prepararCompartir({ persona, numero }); set("Boletos"); }} />
       ) : tab === "Sorteo" ? (
         <Sorteo r={r} premios={premios} version={version} recargar={recargar} />
       ) : (
         <Boletos
+          inicioCompartir={inicioCompartir}
           premios={premios}
           r={r}
           version={version}

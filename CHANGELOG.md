@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 3 de diciembre de 2026 · Etapa UI/UX 05.1 local | Acordeón de operaciones, estados financieros por color, resumen y abonos compactos, historial y detalles a demanda, filtros de pago y accesos a boleto y WhatsApp. |
 | 3 de diciembre de 2026 · Paleta del inventario UI/UX 05 local | Gris para disponibles, azul pizarra para vendidos, ámbar para reservados y verde para seleccionados en los indicadores, la leyenda y la cuadrícula. |
 | 3 de diciembre de 2026 · Ajuste UI/UX 05 local | Confirmación flotante al registrar ventas. Los boletos reservados comparten el ámbar del inventario en estado, icono y números. |
 | 3 de diciembre de 2026 · Rediseño UI/UX 05 local | Números y ventas con inventario adaptable, búsqueda, filtros, resumen de asignación, desglose de ofertas, progreso de abonos y detalles expandibles de operaciones. |

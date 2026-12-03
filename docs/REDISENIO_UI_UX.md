@@ -10,6 +10,7 @@ El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa
 | 03.2 | Administración individual de la rifa | Incorporada en `7424c6c` |
 | 04 | Premios | Incorporada en `e408b01` |
 | 05 | Números, ventas e historial de operaciones | Implementación local en esta rama. La paginación está en `239ae14`. La aprobación visual y funcional sigue pendiente. |
+| 05.1 | Rediseño de operaciones y pagos | Implementada y validada localmente. Pendiente de aprobación visual y funcional. |
 | 06–11 | Participantes, reportes, logo Boleto ganador, páginas públicas, sorteo en vivo y validación integral | Pendientes. La etapa 06 requiere aprobación del usuario. |
 
 ## Etapa 05 · Números, ventas e historial
@@ -26,11 +27,23 @@ El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa
 ## Etapa 05 · Paginación del historial de operaciones
 
 - **Todas**, **Ventas**, **Reservas**, **Cancelados** y **Anulados** muestran el total de operaciones de la rifa para su categoría. El pie indica el intervalo visible y el total que coincide con la categoría y la búsqueda.
-- La vista muestra 10 operaciones por defecto. El selector permite 10, 20 o 50 y guarda la elección en el navegador mediante `localStorage`.
+- La vista muestra 10 operaciones por defecto y guarda la elección en el navegador mediante `localStorage`. La etapa 05.1 actualiza las opciones del selector.
 - La búsqueda cubre todo el historial por nombre, teléfono disponible o número asociado. Admite nombres sin tildes, números con ceros a la izquierda y teléfonos con separadores. Cambiar la categoría, la búsqueda o el tamaño lleva a la primera página.
 - El historial se ordena por fecha de registro o cambio de estado, de la más reciente a la más antigua. Los empates se resuelven por tipo de registro e identificador de venta, reserva o ajuste.
 - Los botones de primera página, anterior, página numerada, siguiente y última tienen nombres accesibles. La página actual se identifica en verde y con `aria-current`. Los puntos suspensivos indican saltos. Los controles de navegación aparecen cuando hay más de una página.
 - Ventas, reservas, cancelaciones, anulaciones y ajustes reutilizan la recarga existente. La vista mantiene la categoría, el término y la página si esta sigue disponible. Si desaparece, muestra la última página disponible.
+
+## Etapa 05.1 · Operaciones y pagos
+
+- Las tarjetas forman un acordeón. La cabecera identifica al participante, el saldo cuando corresponde, la fecha, el estado y hasta cuatro números visibles. Las reservas y los ajustes conservan sus estados comerciales.
+- El panel abierto muestra precio total, total abonado, saldo y progreso. Abonos, historial, detalles y acciones de baja se abren a demanda. La tabla conserva importes, fecha de Perú, referencias y saldos históricos. Las devoluciones permanecen en el detalle y sus acciones siguen disponibles según el estado.
+- El borrador del abono se conserva al cambiar de operación, filtro o página dentro del módulo. El formulario ofrece una vista previa y solicita confirmación mediante su botón de registro. Se usa la firma idempotente existente de `confirmar_pago` para conservar el identificador en un reintento del mismo abono.
+- Las ventas pagadas con emisión vigente pueden abrir su boleto y acceder al flujo de WhatsApp de **Boletos**, que prepara la imagen y el mensaje con el comprobante agrupado disponible. El alta, las bajas, devoluciones y recargas reutilizan las operaciones actuales.
+- Los filtros financieros Pendientes, Pago parcial y Pagadas se combinan con la búsqueda. Se conservan Ventas y Reservas, además de Canceladas y Anuladas. Los contadores consideran todas las operaciones de la rifa. El selector ofrece 10, 25 y 50 filas, con 10 por defecto. La preferencia anterior de 20 se adapta a 25.
+
+La interfaz del acordeón está en [panel-operacion.tsx](../src/panel-operacion.tsx) y [panel-operacion.css](../src/panel-operacion.css). Los datos y mutaciones se mantienen en [operaciones.tsx](../src/operaciones.tsx). La vista financiera y el formulario reutilizan [pagos.tsx](../src/pagos.tsx). El acceso a WhatsApp reutiliza [boletos.tsx](../src/boletos.tsx).
+
+Pasaron 45 pruebas de interfaz en Edge con Supabase simulado y 50 pruebas de `npm test` con PostgreSQL temporal. Se probaron el acordeón con un borrador activo, una operación de 50 números, el error recuperable y reintento del abono, los filtros después de pagar, el boleto vigente y el acceso a WhatsApp en claro y oscuro. También pasaron la compilación y ESLint al excluir los worktrees locales de `output/`.
 
 ### Carga de datos
 

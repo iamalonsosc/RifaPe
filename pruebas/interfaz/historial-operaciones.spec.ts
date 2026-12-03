@@ -188,15 +188,15 @@ test("Combinar búsqueda, categorías y tamaño persistente en móvil oscuro", a
   const nav = navegacion(page);
   await nav.getByRole("button", { name: "Página 3", exact: true }).click();
   const tamano = page.getByLabel("Operaciones por página");
-  await tamano.selectOption("20");
-  await expect(page.getByText("Mostrando 1–20 de 68 operaciones.")).toBeVisible();
+  await tamano.selectOption("25");
+  await expect(page.getByText("Mostrando 1–25 de 68 operaciones.")).toBeVisible();
   await nav.getByRole("button", { name: "Última página" }).click();
   await categoria(page, "Ventas · 65").click();
-  await expect(page.getByText("Mostrando 1–20 de 65 operaciones.")).toBeVisible();
+  await expect(page.getByText("Mostrando 1–25 de 65 operaciones.")).toBeVisible();
   await nav.getByRole("button", { name: "Última página" }).click();
   const buscar = page.getByLabel("Buscar operaciones");
   await buscar.fill("persona");
-  await expect(page.getByText("Mostrando 1–20 de 65 operaciones.")).toBeVisible();
+  await expect(page.getByText("Mostrando 1–25 de 65 operaciones.")).toBeVisible();
   await buscar.fill("007");
   await expect(ventasVisibles(page)).toHaveCount(1);
   await expect(ventasVisibles(page)).toContainText("Persona 0007");
@@ -209,11 +209,11 @@ test("Combinar búsqueda, categorías y tamaño persistente en móvil oscuro", a
   await buscar.fill("70");
   await expect(page.getByText("Mostrando 1–1 de 1 operación.")).toBeVisible();
   await buscar.fill("+51 987-654-321");
-  await categoria(page, "Cancelados · 1").click();
+  await categoria(page, "Canceladas · 1").click();
   await expect(page.getByText("Mostrando 1–1 de 1 operación.")).toBeVisible();
   await buscar.fill("777");
-  await categoria(page, "Anulados · 1").click();
-  await expect(page.getByText(/Persona 0001 · Anulación parcial/)).toBeVisible();
+  await categoria(page, "Anuladas · 1").click();
+  await expect(ventasVisibles(page)).toContainText("Anulación parcial");
   await buscar.clear();
   await categoria(page, "Todas · 68").click();
   await tamano.selectOption("50");
@@ -234,11 +234,13 @@ test("Actualizar historial y contadores tras venta, reserva, cancelación y anul
   const ultima = ventasVisibles(page).filter({ hasText: "Persona 0011" });
   await ultima.click();
   const detalle = page.locator("details").filter({ has: ultima });
+  await detalle.getByRole("button", { name: "Más acciones" }).click();
+  await detalle.getByText("Cancelar venta", { exact: true }).click();
   await detalle.getByLabel("Motivo de cancelación").fill("Cancelación de prueba");
   page.once("dialog", (dialog) => dialog.accept());
-  await detalle.getByRole("button", { name: "Cancelar venta", exact: true }).click();
+  await detalle.getByRole("button", { name: "Confirmar cancelación", exact: true }).click();
   await expect(categoria(page, "Ventas · 10")).toHaveAttribute("aria-pressed", "true");
-  await expect(categoria(page, "Cancelados · 1")).toBeVisible();
+  await expect(categoria(page, "Canceladas · 1")).toBeVisible();
   await expect(buscar).toHaveValue("persona");
   await expect(page.getByText("Mostrando 1–10 de 10 operaciones.")).toBeVisible();
 
@@ -260,13 +262,14 @@ test("Actualizar historial y contadores tras venta, reserva, cancelación y anul
   await expect(page.getByText("Mostrando 11–13 de 13 operaciones.")).toBeVisible();
   await navegacion(page).getByRole("button", { name: "Primera página" }).click();
   await ventasVisibles(page).filter({ hasText: "Persona 0002" }).click();
+  await page.getByRole("button", { name: "Más acciones" }).click();
   await page.getByRole("button", { name: "Anular venta", exact: true }).click();
   const dialogo = page.getByRole("dialog", { name: "Anular venta" });
   await dialogo.getByRole("combobox", { name: "¿Qué deseas hacer con el dinero recibido?" }).selectOption("sin_devolucion");
   await dialogo.getByLabel("Motivo de cancelación o anulación").fill("Anulación de prueba");
   await dialogo.getByRole("button", { name: "Confirmar cancelación o anulación" }).click();
-  await categoria(page, "Anulados · 1").click();
-  await expect(ventasVisibles(page)).toContainText("Persona 0002 · Anulado");
+  await categoria(page, "Anuladas · 1").click();
+  await expect(ventasVisibles(page).locator(".estado-operacion")).toHaveText("Anulado");
   await expect(categoria(page, "Todas · 13")).toBeVisible();
 });
 
@@ -429,6 +432,7 @@ test("Consultar el desglose histórico y el progreso de una venta pagada", async
       has: page.locator("summary", { hasText: "Persona " + id }),
     });
     await tarjeta.locator(":scope > summary").click();
+    await tarjeta.getByRole("button", { name: "Detalles", exact: true }).click();
     await expect(tarjeta.getByText(/Precio individual histórico/)).toBeVisible();
     await expect(tarjeta.getByText(/Importe original/)).toContainText("17.00");
     if (id === "0002")
@@ -468,4 +472,137 @@ test("Registrar un vencimiento futuro en hora de Perú", async ({ page }) => {
   await reservar.click();
   await expect(page.getByText(/Reserva registrada\./)).toBeVisible();
   expect(vencimientoConfirmado).toBe(`${dia}T23:20:00.000Z`);
+});
+
+test("Acordeón, borrador, filtros y registro idempotente de abonos", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("tema", "oscuro"));
+  await simularOperaciones(page, 0);
+  const nombre = "María Participante con un nombre largo para revisar el ancho de la operación";
+  const pagos: { id_pago: string; id_venta: string; importe: number; fecha_pago: string; medio_pago: string; referencia: string }[] = [];
+  const solicitudes: string[] = [];
+  let responderError!: () => void;
+  const demora = new Promise<void>((resolver) => { responderError = resolver; });
+  await page.route("https://pruebas.supabase.co/rest/v1/**", async (route) => {
+    const recurso = new URL(route.request().url()).pathname.split("/").at(-1);
+    const abonado = pagos.reduce((s, p) => s + p.importe, 0);
+    switch (recurso) {
+      case "persona": return route.fulfill({ json: [
+        { id_persona: "larga", nombres: nombre, telefono: "+51 987654321" },
+        { id_persona: "luz", nombres: "Luz Herrera" },
+        { id_persona: "ana", nombres: "Ana Torres" },
+      ] });
+      case "venta": return route.fulfill({ json: [
+        { id_venta: "v50", id_persona: "larga", total: 50, estado: abonado === 50 ? "pagada" : "pendiente",
+          precio_base: 1, fecha_venta: fechaNueva },
+        { id_venta: "v2", id_persona: "luz", total: 10, estado: "pendiente", fecha_venta: fecha },
+        { id_venta: "v3", id_persona: "ana", total: 10, estado: "pagada", fecha_venta: fecha },
+      ] });
+      case "vw_detalle_ventas": return route.fulfill({ json: Array.from({ length: 52 }, (_, i) => {
+        const id_venta = i < 50 ? "v50" : i === 50 ? "v2" : "v3";
+        return { id_venta, numero: i + 1, id_detalle_venta: clave(i + 1), estado_detalle: "activo" };
+      }) });
+      case "vw_pagos_pendientes": return route.fulfill({ json: [
+        { id_venta: "v2", saldo: 10 },
+        ...(abonado < 50 ? [{ id_venta: "v50", saldo: 50 - abonado }] : []),
+      ] });
+      case "vw_pagos_historicos": return route.fulfill({ json: pagos });
+      case "confirmar_pago": {
+        const args = route.request().postDataJSON();
+        expect(args.p_venta).toBe("v50");
+        expect(args.p_solicitud).toMatch(/^[\da-f-]{36}$/);
+        solicitudes.push(args.p_solicitud);
+        if (solicitudes.length === 1) {
+          await demora;
+          return route.fulfill({ status: 400, json: { message: "No se registró el abono de prueba" } });
+        }
+        pagos.push({
+          id_pago: String(solicitudes.length), id_venta: args.p_venta, importe: args.p_importe,
+          fecha_pago: solicitudes.length === 2 ? fecha : fechaNueva,
+          medio_pago: args.p_medio, referencia: args.p_referencia,
+        });
+        return route.fulfill({ json: null });
+      }
+      default: return route.fallback();
+    }
+  });
+  await abrirHistorial(page);
+  const buscar = page.getByLabel("Buscar operaciones");
+  const tarjeta = page.locator(".operacion-historica").filter({ has: page.locator("summary", { hasText: nombre }) });
+  const cabecera = tarjeta.locator(":scope > summary");
+  const importe = tarjeta.getByLabel("Importe del abono");
+  const registrar = tarjeta.getByRole("button", { name: "Registrar abono", exact: true });
+  const pendientes = categoria(page, "Pendientes · 2");
+  await expect(page.locator(".operacion-historica[open]")).toHaveCount(0);
+  await pendientes.click();
+  await buscar.fill("050");
+  await expect(cabecera).toContainText("50 números");
+  await expect(cabecera).toContainText("004 + 46 más");
+  const etiqueta = tarjeta.locator(".estado-operacion");
+  await expect(etiqueta).toHaveCSS("color", "rgb(255, 173, 85)");
+  await expect(etiqueta.locator("svg")).toHaveClass(/lucide-clock/);
+  await expect(pendientes).toBeVisible();
+  await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
+  await cabecera.click();
+  await expect(importe).toBeHidden();
+  await tarjeta.getByRole("button", { name: "Historial de pagos (0)" }).click();
+  await expect(tarjeta.getByText("No hay pagos registrados.")).toBeVisible();
+  await tarjeta.getByRole("button", { name: "Detalles", exact: true }).click();
+  await expect(tarjeta.getByText(/Números:.*050/)).toBeVisible();
+  await expect(tarjeta.getByText(/Precio individual histórico/)).toContainText("1.00");
+  await registrar.click();
+  await importe.fill("51");
+  await expect(registrar).toBeDisabled();
+  await importe.fill("20");
+  await tarjeta.getByLabel("Referencia (opcional)").fill("00123456");
+  await page.locator(".cabecera-operacion").filter({ hasText: "Luz Herrera" }).click();
+  await expect(tarjeta).not.toHaveAttribute("open", "");
+  await expect(page.locator(".operacion-historica[open]")).toHaveCount(1);
+  await cabecera.click();
+  await expect(importe).toHaveValue("20");
+  await expect(tarjeta.getByLabel("Referencia (opcional)")).toHaveValue("00123456");
+  await registrar.evaluate((boton) => {
+    const formulario = (boton as HTMLButtonElement).form!;
+    formulario.requestSubmit();
+    formulario.requestSubmit();
+  });
+  await expect(tarjeta.getByRole("button", { name: "Procesando…" })).toBeDisabled();
+  await expect.poll(() => solicitudes.length).toBe(1);
+  responderError();
+  await expect(tarjeta.getByText("No se registró el abono de prueba")).toBeVisible();
+  await expect(importe).toHaveValue("20");
+  await registrar.click();
+  await expect(page.getByText("Abono registrado.")).toBeVisible();
+  await expect(tarjeta).toHaveCount(0);
+  await expect(categoria(page, "Pendientes · 1")).toHaveAttribute("aria-pressed", "true");
+  expect(solicitudes[1]).toBe(solicitudes[0]);
+
+  await categoria(page, "Pago parcial · 1").click();
+  await buscar.fill("Luz");
+  await expect(page.getByText("Sin operaciones que coincidan con la búsqueda.")).toBeVisible();
+  await page.getByRole("button", { name: "Limpiar búsqueda" }).click();
+  await cabecera.click();
+  await expect(tarjeta.getByRole("progressbar")).toHaveAttribute("value", "40");
+  await expect(etiqueta).toHaveCSS("color", "rgb(125, 211, 252)");
+  await expect(etiqueta.locator("svg")).toHaveClass(/lucide-wallet/);
+  await tarjeta.getByRole("button", { name: "Completar pago" }).click();
+  await tarjeta.getByRole("button", { name: "Pagar saldo completo" }).click();
+  await expect(importe).toHaveValue("30.00");
+  expect(pagos).toHaveLength(1);
+  await registrar.click();
+  await expect(categoria(page, "Pagadas · 2")).toBeVisible();
+  await expect(categoria(page, "Pago parcial · 0")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Sin operaciones en esta sección.")).toBeVisible();
+  await categoria(page, "Pagadas · 2").click();
+  await cabecera.click();
+  await expect(tarjeta.getByRole("progressbar")).toHaveAttribute("value", "100");
+  await expect(etiqueta).toHaveCSS("color", "rgb(103, 223, 154)");
+  await expect(etiqueta.locator("svg")).toHaveClass(/lucide-circle-check/);
+  await expect(tarjeta.getByRole("link", { name: "Ver boleto" })).toHaveCount(0);
+  await tarjeta.getByRole("button", { name: "Historial de pagos (2)" }).click();
+  const movimientos = tarjeta.locator("tbody tr");
+  await expect(movimientos.first()).toContainText("30.00");
+  await expect(movimientos.first()).toContainText("—");
+  await expect(movimientos.last()).toContainText("00123456");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
