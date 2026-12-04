@@ -46,6 +46,20 @@ export function fechasReporte(rango: string, ahora = new Date()) {
 }
 
 export type Pagina = { filtro: string; numero: number; tamano: number };
+const tonosEstado: Record<string, string> = {
+  Vendida: "fin-positivo",
+  Reservada: "fin-pendiente",
+  Convertida: "fin-info",
+  Cancelada: "reporte-neutro",
+  Anulada: "fin-perdida",
+  Anulado: "fin-perdida",
+  Emitido: "fin-positivo",
+  "Pendiente de emisión": "fin-pendiente",
+  "Parcialmente anulado": "fin-perdida",
+  Pagado: "fin-positivo",
+  "Pago parcial": "fin-pendiente",
+  "Sin pagos": "fin-info",
+};
 export const PaginasReporte = createContext<{
   alcance: string;
   paginas: Map<string, Pagina>;
@@ -129,6 +143,9 @@ export function TablaReporte({
               <tr key={desde + i}>
                 {fila.map((c, j) => {
                   const texto = textoCelda(c);
+                  const tono = ["Operación", "Estado", "Estado de pago", "Boleto"].includes(columnas[j]) && typeof texto === "string"
+                    ? tonosEstado[texto.split(" · ")[0]]
+                    : undefined;
                   const perdida =
                     typeof c === "object" &&
                     c?.tipo === "moneda" &&
@@ -144,7 +161,7 @@ export function TablaReporte({
                         .join(" ")}
                     >
                       <span
-                        className="reporte-valor"
+                        className={["reporte-valor", tono && "reporte-estado", tono].filter(Boolean).join(" ")}
                         data-multilinea={
                           (typeof texto === "string" && texto.includes("\n")) ||
                           undefined
@@ -259,6 +276,21 @@ export function destinoOperacion(
     pestana: "Números y ventas",
     operacion: `${op.tipo === "Reserva" ? "reserva" : "venta"}:${op.id}`,
   };
+}
+
+export function FiltrosConteo({ etiqueta, opciones, activo, cambiar }: {
+  etiqueta: string;
+  opciones: { valor: string; titulo: string; cantidad: number }[];
+  activo: string;
+  cambiar: (valor: string) => void;
+}) {
+  return <div className="pestanas reporte-pestanas" role="group" aria-label={etiqueta}>
+    {opciones.map(({ valor, titulo, cantidad }) => (
+      <button type="button" key={valor} aria-pressed={activo === valor} onClick={() => cambiar(valor)}>
+        {titulo} <span className="reporte-conteo">{cantidad}</span>
+      </button>
+    ))}
+  </div>;
 }
 
 export function BarrasReporte({

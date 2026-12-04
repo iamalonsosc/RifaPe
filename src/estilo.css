@@ -2281,6 +2281,9 @@ button.reporte-indicador { text-align: start; }
 .reporte-pestanas { flex-wrap: wrap; margin: .9rem 0; }
 .reporte-pestanas button { background: var(--panel); }
 .reporte-pestanas [aria-pressed="true"] { background: var(--soft); color: var(--fin-positivo); }
+.reporte-conteo, .reporte-estado { padding: .15rem .45rem; border-radius: .4rem; background: var(--soft); }
+.reporte-estado { width: fit-content; font-weight: 650; }
+.reporte-neutro { color: var(--muted); }
 .reporte-panel { margin-bottom: .85rem; }
 .reporte-panel h3 { margin: 1rem 0 .5rem; }
 .reporte-panel h3:first-child { margin-top: 0; }

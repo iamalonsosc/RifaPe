@@ -398,6 +398,9 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
     .getByRole("button", { name: "Ventas y reservas", exact: true })
     .click();
   await reporte.getByLabel("Modalidad comercial").selectOption("desconocida");
+  await expect(monto("Ventas vigentes")).toHaveText("0");
+  await reporte.getByLabel("Buscar operación por participante, teléfono o número").fill("007");
+  await expect(reporte.getByRole("group", { name: "Estado de la operación" }).getByRole("button", { name: "Anuladas 1" })).toBeVisible();
   await reporte.getByRole("button", { name: "Ver cotización" }).click();
   const cotizacion = page.getByRole("dialog", {
     name: "Cotización de la operación",
@@ -405,6 +408,7 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   await expect(
     cotizacion.getByText("Modalidad histórica no registrada"),
   ).toBeVisible();
+  await expect(cotizacion.getByRole("button", { name: "Abrir operación original" })).toBeVisible();
   await cotizacion.getByRole("button", { name: "Cerrar" }).click();
   await reporte
     .getByRole("button", { name: "Detalle por número", exact: true })

@@ -2,19 +2,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Banknote, ChartNoAxesCombined, CircleDollarSign, Clock3, Coins, Download, Receipt, TriangleAlert } from "lucide-react";
 import { Ayuda, type TemaAyuda } from "./ayuda";
 import { Campo, Formulario } from "./controles";
-import { BarrasReporte, DetalleReporte, fechasReporte, IndicadorReporte, PaginasReporte, rangosReporte, solesReporte, TablaReporte, type Pagina } from "./controles-reportes";
+import { BarrasReporte, DetalleReporte, destinoOperacion, fechasReporte, FiltrosConteo, IndicadorReporte, PaginasReporte, rangosReporte, solesReporte, TablaReporte, type Pagina } from "./controles-reportes";
 import { DetalleDevolucion, Ventana } from "./controles-financieros";
 import {
   campo,
   fecha,
   filas,
   localPeru,
+  numero,
   rpc,
   soles,
   type Premio,
   type Rifa,
 } from "./datos";
-import type { DestinoRifa } from "./datos-participantes";
+import { normalizar, type DestinoRifa } from "./datos-participantes";
 import { filtrosParticipantesIniciales, ReporteParticipantes } from "./reportes-participantes";
 import { EditorPremio } from "./editor-premio";
 import {
@@ -36,10 +37,12 @@ import {
   tablaModalidades,
   tablaNumerosComerciales,
   tablaOfertas,
-  tablaOperacionesComerciales,
+  tablaVentasVisible,
 } from "./tablas-comerciales";
 import {
   calcularReporte,
+  listarNumeros,
+  pagoEstado,
   estadosRifa,
   type EstadoRifa,
   type FuentesReportes,
@@ -49,6 +52,7 @@ import {
   bajas,
   estadoDevolucion,
   ganadores,
+  fechaHora,
   hojasReporte,
   indicadores,
   modalidadDevolucion,
@@ -764,6 +768,7 @@ export default function Reportes({
     error?: string;
   }>();
   const [filtrosParticipantes, cambiarFiltrosParticipantes] = useState(filtrosParticipantesIniciales);
+  const [busquedaOperacion, buscarOperacion] = useState("");
   const [estadoOperacion, filtrarOperacion] = useState("");
   const [modalidad, filtrarModalidad] = useState("");
   const [porNumero, cambiarVista] = useState(false);
@@ -816,16 +821,21 @@ export default function Reportes({
     return calcularComercial(reporte, actual, datos.comercial);
   }, [datos, reporte, conFechas]);
   const rifaProyeccion = comercial?.rifas.find((r) => r.id_rifa === rifa);
-  const operacionesFiltradas =
+  const consultaOperacion = normalizar(busquedaOperacion.trim());
+  const operacionesCoincidentes =
     reporte?.operaciones.filter((o) => {
       const d = comercial?.operaciones.get(o.id);
       return (
-        (!estadoOperacion || o.estado === estadoOperacion) &&
+        (!consultaOperacion ||
+          normalizar(reporte.nombrePersona(o.idPersona)).includes(consultaOperacion) ||
+          reporte.telefono(o.idPersona).includes(consultaOperacion) ||
+          o.numeros.some((n) => numero(n).includes(consultaOperacion))) &&
         (!modalidad ||
           d?.modalidad === modalidad ||
           d?.tramos.some((t) => t.modalidad === modalidad))
       );
     }) ?? [];
+  const operacionesFiltradas = operacionesCoincidentes.filter((o) => !estadoOperacion || o.estado === estadoOperacion);
   const seleccionado = rifas.find((r) => r.id_rifa === rifa);
   const filtros = [
     seleccionado?.nombre ?? "Todas las rifas",
@@ -1065,24 +1075,39 @@ export default function Reportes({
           {pestana === "Ventas y reservas" && (
             <section className="reporte-panel">
               <h2>Ventas y reservas</h2>
+              {(() => {
+                const vigentes = [...reporte.operacionesPorId.values()];
+                const ventas = vigentes.filter((o) => o.estado === "Vendida");
+                const reservas = vigentes.filter((o) => o.estado === "Reservada");
+                const cantidad = (ops: typeof ventas) => ops.reduce((n, o) => n + o.vigentes.length, 0);
+                const importe = (ops: typeof ventas) => ops.some((o) => o.original === null) ? "Importe incompleto" : solesReporte(ops.reduce((n, o) => n + o.comprometido, 0));
+                return <>
+                  <div className="reporte-indicadores reporte-indicadores-cuatro">
+                    <IndicadorReporte titulo="Ventas vigentes" valor={ventas.length} nota={cantidad(ventas) + " números al corte"} tono="fin-positivo" />
+                    <IndicadorReporte titulo="Reservas vigentes" valor={reservas.length} nota={cantidad(reservas) + " números al corte"} tono="fin-pendiente" />
+                    <IndicadorReporte titulo="Importe comercial vendido" valor={importe(ventas)} nota="Importe acordado al corte" />
+                    <IndicadorReporte titulo="Importe comprometido en reservas" valor={importe(reservas)} nota="Importe acordado al corte" />
+                  </div>
+                  <div className="reporte-graficos">
+                    <div><h3>Ventas y reservas vigentes</h3><BarrasReporte datos={[
+                      { nombre: "Ventas", valor: ventas.length, tono: "fin-positivo" },
+                      { nombre: "Reservas", valor: reservas.length, tono: "fin-pendiente" },
+                    ]} /></div>
+                    <div><h3>Importe vendido por modalidad del período</h3><BarrasReporte moneda datos={comercial.periodo.modalidades.flatMap((m) => m.importe === null ? [] : [{ nombre: modalidadesComerciales[m.modalidad], valor: m.importe }])} />
+                      {comercial.periodo.mixtas > 0 && <p>{comercial.periodo.mixtas} operaciones mixtas, distribuidas en sus modalidades.</p>}
+                    </div>
+                  </div>
+                </>;
+              })()}
+              <FiltrosConteo etiqueta="Estado de la operación" activo={estadoOperacion} cambiar={filtrarOperacion} opciones={[
+                { valor: "", titulo: "Todas", cantidad: operacionesCoincidentes.length },
+                ...[["Vendida", "Ventas"], ["Reservada", "Reservas"], ["Cancelada", "Canceladas"], ["Anulada", "Anuladas"], ["Convertida", "Convertidas"], ["Vencida", "Vencidas"]].map(([valor, titulo]) => ({
+                  valor, titulo, cantidad: operacionesCoincidentes.filter((o) => o.estado === valor).length,
+                })),
+              ]} />
               <div className="reporte-filtros">
-                <Campo titulo="Estado de la operación">
-                  <select
-                    value={estadoOperacion}
-                    onChange={(e) => filtrarOperacion(e.target.value)}
-                  >
-                    <option value="">Todas</option>
-                    {[
-                      "Vendida",
-                      "Reservada",
-                      "Cancelada",
-                      "Anulada",
-                      "Vencida",
-                      "Convertida",
-                    ].map((e) => (
-                      <option key={e}>{e}</option>
-                    ))}
-                  </select>
+                <Campo titulo="Buscar operación por participante, teléfono o número">
+                  <input type="search" value={busquedaOperacion} onChange={(e) => buscarOperacion(e.target.value)} />
                 </Campo>
                 <Campo titulo="Modalidad comercial">
                   <select
@@ -1126,7 +1151,7 @@ export default function Reportes({
                 </p>
               )}
               <TablaReporte
-                filtro={JSON.stringify([estadoOperacion, modalidad])}
+                filtro={JSON.stringify([estadoOperacion, modalidad, busquedaOperacion])}
                 tabla={
                   porNumero
                     ? tablaNumerosComerciales(
@@ -1134,11 +1159,13 @@ export default function Reportes({
                         comercial,
                         operacionesFiltradas,
                         modalidad,
+                        true,
                       )
-                    : tablaOperacionesComerciales(
+                    : tablaVentasVisible(
                         reporte,
                         comercial,
                         operacionesFiltradas,
+                        !rifa,
                       )
                 }
                 etiqueta={
@@ -1162,11 +1189,18 @@ export default function Reportes({
                       ))
                 }
               />
-              <h3>Cancelaciones y anulaciones del período</h3>
-              <TablaReporte
-                tabla={bajas(reporte)}
-                etiqueta="Cancelaciones y anulaciones"
-              />
+              {(() => {
+                const anulaciones = reporte.bajas.filter((o) => o.estado === "Anulada").length + reporte.anulacionesParciales.length;
+                const cancelaciones = reporte.bajas.filter((o) => o.estado === "Cancelada").length;
+                const ids = new Set([...reporte.bajas.map((o) => o.id), ...reporte.anulacionesParciales.map((a) => a.id_venta)]);
+                const devuelto = reporte.movimientos.reduce((n, m) => n + (ids.has(m.operacion) && m.importe < 0 ? -m.importe : 0), 0);
+                const pendiente = [...ids].reduce((n, id) => n + (reporte.cuentas.get(id)?.pendiente ?? 0), 0);
+                return <details className="reporte-acordeon">
+                  <summary>Cancelaciones y anulaciones del período · {cancelaciones} canceladas · {anulaciones} anulaciones</summary>
+                  <ListaImportes filas={[["Devuelto en el período para estas operaciones", moneda(devuelto)], ["Pendiente de devolver al corte para estas operaciones", moneda(pendiente)]]} />
+                  <TablaReporte tabla={bajas(reporte)} etiqueta="Cancelaciones y anulaciones" />
+                </details>;
+              })()}
             </section>
           )}
           {pestana === "Pagos y abonos" && (
@@ -1391,13 +1425,32 @@ export default function Reportes({
             (() => {
               const d = comercial.operaciones.get(dialogo.id);
               if (!d) return null;
+              const op = d.op;
+              const boleto = !reporte.historico && datos.boletos.find((b) =>
+                (op.tipo === "Reserva" ? b.id_reserva === op.id : b.id_venta === op.id) &&
+                b.estado === "emitido" && op.vigentes.includes(b.numero),
+              );
               return (
                 <DetalleReporte titulo="Cotización de la operación" cerrar={cerrar}>
                   <p>
                     {reporte.nombrePersona(d.op.idPersona)} ·{" "}
                     {reporte.nombreRifa(d.op.idRifa)}
                   </p>
-                  <ListaImportes filas={detalleOperacion(d)} />
+                  <ListaImportes filas={[
+                    ["Fecha", fechaHora(op.fecha)],
+                    ["Estado de la operación", op.estado],
+                    ["Estado de pago", pagoEstado(op.pagado, op.saldo)],
+                    ["Números asociados", listarNumeros(op.numeros)],
+                    ["Importe original", moneda(op.original)],
+                    ["Pagado neto", moneda(op.pagado)],
+                    ["Saldo vigente", moneda(op.saldo)],
+                    ["Boleto", op.boleto],
+                    ...detalleOperacion(d),
+                  ]} />
+                  <div className="acciones">
+                    <button type="button" onClick={() => { cerrar(); abrirRifa(destinoOperacion(op)); }}>Abrir operación original</button>
+                    {boleto && <button type="button" onClick={() => { cerrar(); abrirRifa({ id: op.idRifa, pestana: "Boletos", compartir: { persona: op.idPersona, numero: boleto.numero } }); }}>Consultar boleto</button>}
+                  </div>
                   {d.numeros.length < d.op.numeros.length && (
                     <details>
                       <summary>

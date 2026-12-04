@@ -423,11 +423,34 @@ export function tablaOperacionesComerciales(
   };
 }
 
+export function tablaVentasVisible(r: ReporteFinanciero, c: Comercial, registros: OperacionReporte[], mostrarRifa: boolean): Tabla {
+  return {
+    columnas: ["Participante", ...(mostrarRifa ? ["Rifa"] : []), "Fecha y hora", "Operación", "Números", "Cantidad", "Importe acordado", "Pagado neto", "Saldo", "Modalidad", "Boleto"],
+    filas: registros.map((o) => {
+      const detalle = c.operaciones.get(o.id);
+      return [
+        [r.nombrePersona(o.idPersona), r.telefono(o.idPersona)].filter(Boolean).join("\n"),
+        ...(mostrarRifa ? [r.nombreRifa(o.idRifa)] : []),
+        fechaHora(o.fecha),
+        o.estado + (o.tipo === "Venta en vivo" || o.tipo === "Reserva con abonos" ? ` · ${o.tipo}` : ""),
+        listarNumeros(o.numeros.slice(0, 6)) + (o.numeros.length > 6 ? ` +${o.numeros.length - 6}` : ""),
+        o.numeros.length,
+        monedaConocida(detalle?.importe ?? o.original),
+        moneda(o.pagado),
+        moneda(o.saldo),
+        detalle && modalidadesComerciales[detalle.modalidad],
+        o.boleto,
+      ];
+    }),
+  };
+}
+
 export function tablaNumerosComerciales(
   r: ReporteFinanciero,
   c: Comercial,
   registros: OperacionReporte[] = r.operaciones,
   modalidad = "",
+  soloDocumentados = false,
 ): Tabla {
   return {
     columnas: [
@@ -460,11 +483,13 @@ export function tablaNumerosComerciales(
           modalidadesComerciales[n.modalidad],
           n.tramo.paquete ? descripcionOferta(n.tramo.paquete, soles) : null,
           monedaConocida(d.base),
-          monedaConocida(n.importe),
+          monedaConocida(soloDocumentados && !n.valorRegistrado && (n.modalidadAsignada || n.tramo.paquete || n.modalidad === "desconocida") ? null : n.importe),
           o.estado,
           n.importe === null
             ? "No disponible"
-            : n.valorRegistrado
+            : soloDocumentados && !n.valorRegistrado && (n.modalidadAsignada || n.tramo.paquete || n.modalidad === "desconocida")
+              ? "Sin importe individual registrado"
+              : n.valorRegistrado
               ? n.modalidadAsignada
                 ? "Asignación registrada · modalidad analítica"
                 : n.tramo.paquete

@@ -35,6 +35,11 @@ La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obt
 - La vista consolidada agrupa por identificador de persona. Al cambiar a Por rifa, cada participación mantiene sus números y su cotización. El estado de pago usa los compromisos vigentes y el neto de esas obligaciones. El pago neto histórico y las devoluciones pendientes conservan su alcance.
 - La tabla presenta hasta seis números por rifa y abre el detalle comercial, el perfil de la etapa 06 y el historial original de operaciones. Los indicadores, promedios y ranking se calculan sobre el alcance completo, con paginación independiente para la consulta y el ranking.
 
+### 07.3 · Ventas y reservas
+
+- Los indicadores miden operaciones vigentes e importes pactados al corte. El historial conserva tipos, estados, modalidades y cotizaciones. El detalle por número deja sin importe los repartos analíticos que carecen de valor pactado individual. Excel conserva esos repartos identificados por su origen.
+- La consulta distingue estado comercial, estado del pago y emisión. Al convertir una reserva con boleto, el registro de venta reasigna el boleto existente a su detalle mediante `registrar_venta_interna` de la migración 22. Una venta vigente con ese boleto puede conservar saldo mientras cobra. La emisión explícita histórica también admitía ventas vigentes con saldo. Estos caminos explican combinaciones válidas, pero el caso de una fila real requiere contrastar emisión, vínculo a reserva, pagos efectivos y corte con datos autorizados. Se conservan los registros y reglas de emisión.
+
 ## Etapa 05 · Números, ventas e historial
 
 - Las ventas y reservas confirmadas muestran un aviso flotante y descartable. El aviso de reserva y los boletos reservados usan el ámbar del panel administrativo. Si hay información de participación en vivo, el aviso conserva el detalle hasta cerrarlo.
