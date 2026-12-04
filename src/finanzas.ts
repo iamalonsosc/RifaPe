@@ -825,6 +825,7 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
         : 0;
       return {
         ...e,
+        operacion: op ? op.id : undefined,
         fecha: e.fecha_resultado ?? e.fecha_extraccion,
         ganador: !!e.fecha_resultado,
         premio:
@@ -912,6 +913,7 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
     resultados: resultados
       .filter((e) => enPeriodo(e.fecha))
       .sort((a, b) => instante(b.fecha) - instante(a.fecha)),
+    resultadosAlCorte: resultados,
     movimientos: movimientosPeriodo,
     periodo: {
       cobrado: periodoBruto,

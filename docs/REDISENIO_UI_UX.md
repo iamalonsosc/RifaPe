@@ -45,6 +45,11 @@ La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obt
 - Los indicadores y gráficos usan las fechas efectivas de pagos y salidas. Las devoluciones pendientes conservan su corte acumulado. La evolución agrupa por día de Lima, semana desde el lunes o mes, usando las fechas con actividad.
 - El historial permite buscar referencias y abre el movimiento y su operación original. Solo muestra el saldo histórico obtenido por el cálculo existente. El acuerdo y los desembolsos usan el control de devoluciones y las RPC ya existentes. El nombre del responsable se muestra cuando coincide con la administradora identificada por la consulta.
 
+### 07.5 · Ganadores
+
+- Las tarjetas y la tabla consultan premios al corte y resultados oficiales del período. Los ganadores se cuentan por persona y el análisis de premios múltiples lista cada resultado. Las fotos, el tipo de sorpresa y el premio principal reutilizan `vw_premios_rifa`; la prioridad 1 identifica el principal.
+- El historial muestra las extracciones almacenadas, con la fecha efectiva de cada una. La regla de la ficha se presenta para la consulta actual. El acceso a Boletos exige una emisión vigente vinculada al número y a la operación histórica identificada por el resultado.
+
 ## Etapa 05 · Números, ventas e historial
 
 - Las ventas y reservas confirmadas muestran un aviso flotante y descartable. El aviso de reserva y los boletos reservados usan el ámbar del panel administrativo. Si hay información de participación en vivo, el aviso conserva el detalle hasta cerrarlo.

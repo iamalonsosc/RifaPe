@@ -18,6 +18,7 @@ import {
 import { normalizar, type DestinoRifa } from "./datos-participantes";
 import { filtrosParticipantesIniciales, ReporteParticipantes } from "./reportes-participantes";
 import { filtrosPagosIniciales, ReportePagos } from "./reportes-pagos";
+import { filtrosGanadoresIniciales, ReporteGanadores, type FichaPremioReporte } from "./reportes-ganadores";
 import { EditorPremio } from "./editor-premio";
 import {
   calcularComercial,
@@ -51,7 +52,6 @@ import {
 } from "./finanzas";
 import {
   bajas,
-  ganadores,
   fechaHora,
   hojasReporte,
   indicadores,
@@ -773,6 +773,8 @@ export default function Reportes({
   const [modalidad, filtrarModalidad] = useState("");
   const [porNumero, cambiarVista] = useState(false);
   const [filtrosPagos, cambiarFiltrosPagos] = useState(filtrosPagosIniciales);
+  const [filtrosGanadores, cambiarFiltrosGanadores] = useState(filtrosGanadoresIniciales);
+  const [consultaFichas, guardarFichas] = useState<{ clave: string; filas?: FichaPremioReporte[] }>();
   const [dialogo, mostrar] = useState<
     | { tipo: "exportar" }
     | { tipo: "rifa"; id: string }
@@ -788,6 +790,19 @@ export default function Reportes({
   >();
   const clave = [rifa, estado, version].join("/");
   const fechasInvalidas = !!(desde && hasta && desde > hasta);
+  const claveFichas = `${rifa}/${version}`;
+  const consultarFichas = pestana === "Ganadores" || pestana === "Rentabilidad";
+  useEffect(() => {
+    if (!consultarFichas) return;
+    let vigente = true;
+    filas<FichaPremioReporte>("vw_premios_rifa", rifa ? ["id_rifa", rifa] : undefined, "id_premio_rifa", "id_premio_rifa,imagen_url,es_sorpresa,prioridad,numero_extraccion_ganadora")
+      .then((filas) => { if (vigente) guardarFichas({ clave: claveFichas, filas }); })
+      .catch(() => { if (vigente) guardarFichas({ clave: claveFichas }); });
+    return () => { vigente = false; };
+  }, [consultarFichas, claveFichas, rifa]);
+  const fichas = useMemo(() => new Map(
+    consultaFichas?.clave === claveFichas ? consultaFichas.filas?.map((p) => [p.id_premio_rifa, p]) : [],
+  ), [consultaFichas, claveFichas]);
   useEffect(() => {
     let vigente = true;
     rpc<FuentesReportes>("fuentes_reportes", {
@@ -1210,13 +1225,10 @@ export default function Reportes({
               abrirRifa={abrirRifa} responsable={responsable} />
           )}
           {pestana === "Ganadores" && (
-            <section className="reporte-panel">
-              <h2>Ganadores y extracciones</h2>
-              <TablaReporte
-                tabla={ganadores(reporte)}
-                etiqueta="Resultados de los sorteos"
-              />
-            </section>
+            <ReporteGanadores reporte={reporte} datos={datos} fichas={fichas}
+              errorFichas={consultaFichas?.clave === claveFichas && !consultaFichas.filas}
+              rifa={rifa} filtros={filtrosGanadores} cambiar={cambiarFiltrosGanadores}
+              abrirRifa={abrirRifa} abrirPerfil={abrirPerfil} recargar={recargar} />
           )}
           {pestana === "Rentabilidad" && (
             <>

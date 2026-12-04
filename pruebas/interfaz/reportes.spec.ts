@@ -171,6 +171,7 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
       .map((p) => Buffer.from(JSON.stringify(p)).toString("base64url"))
       .join(".") + ".AA";
   let solicitudes = 0;
+  let conGanadores = false;
   const cambios: { nombre: string; args: Record<string, unknown> }[] = [];
   await page.route("https://pruebas.supabase.co/**", async (route) => {
     const nombre = new URL(route.request().url()).pathname.split("/").at(-1);
@@ -186,7 +187,7 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
     if (nombre === "perfil") json = [{ id_perfil: usuario }];
     if (nombre === "rifa") json = [rifa, otra];
     if (nombre === "vw_premios_rifa")
-      json = [{ ...premio, numero_extraccion_ganadora: 1 }];
+      json = [{ ...premio, prioridad: 1, numero_extraccion_ganadora: 3 }];
     if (
       nombre &&
       [
@@ -208,6 +209,13 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
       );
       json = {
         ...base,
+        ...(conGanadores && {
+          premios: [{ ...premio, estado: "sorteado" }],
+          extracciones: [{ numero: 7, orden_extraccion: 1, es_ganadora: false }, { numero: 8, orden_extraccion: 2, es_ganadora: false }, { numero: 9, orden_extraccion: 3, es_ganadora: true }].map((e) => ({
+            ...e, id_extraccion: `extraccion-${e.orden_extraccion}`, id_rifa: idRifa, id_premio_rifa: idPremio,
+            id_persona: idPersona, fecha_extraccion: "2026-12-02T18:00:00Z", fecha_resultado: e.es_ganadora ? "2026-12-02T18:00:00Z" : null,
+          })),
+        }),
         rifas,
         comercial: {
           ...base.comercial,
@@ -478,6 +486,15 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
     nombre: "guardar_premio_con_costo",
     args: { p_premio: idPremio, p_costo: 0 },
   });
+  conGanadores = true;
+  await pestañas.getByRole("button", { name: "Ganadores", exact: true }).click();
+  await reporte.getByLabel("Rifa", { exact: true }).selectOption("");
+  await expect(monto("Ganadores únicos")).toHaveText("1");
+  await expect(reporte.locator(".reporte-premio").getByText("009 · =1+1 Lima")).toBeVisible();
+  await reporte.getByLabel("Vista de ganadores").selectOption("tabla");
+  await reporte.getByRole("table", { name: "Resultados de los sorteos" }).getByRole("button", { name: "Ver detalle" }).click();
+  const ganador = page.getByRole("dialog", { name: "Canasta" });
+  await expect(ganador.getByRole("table", { name: "Extracciones del premio" }).getByRole("row")).toHaveCount(4);
 });
 
 test("El cálculo y el XLSX incluyen más de una página de movimientos", async ({

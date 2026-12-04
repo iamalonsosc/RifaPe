@@ -65,39 +65,83 @@ export const PaginasReporte = createContext<{
   paginas: Map<string, Pagina>;
 } | null>(null);
 
-export function TablaReporte({
-  tabla,
-  etiqueta,
-  acciones,
-  filtro = "",
-}: {
-  tabla: Tabla;
-  etiqueta: string;
-  acciones?: ReactNode[];
-  filtro?: string;
-}) {
+export function usePaginacionReporte(
+  etiqueta: string,
+  filtro: string,
+  cantidad: number,
+) {
   const contexto = useContext(PaginasReporte);
   const [local, guardarLocal] = useState<Pagina>();
   const alcance = JSON.stringify([contexto?.alcance, filtro]);
   const guardada = contexto?.paginas.get(etiqueta) ?? local;
   const tamano = guardada?.tamano ?? 10;
-  const { columnas, filas } = vistaSinIdentificadores(tabla);
   const numero = guardada?.filtro === alcance ? guardada.numero : 1;
   useEffect(() => {
     if (guardada && guardada.filtro !== alcance) {
       contexto?.paginas.set(etiqueta, { filtro: alcance, numero: 1, tamano });
     }
   }, [alcance, contexto, etiqueta, guardada, tamano]);
-  const actual = Math.min(
-    numero,
-    Math.max(1, Math.ceil(filas.length / tamano)),
-  );
+  const actual = Math.min(numero, Math.max(1, Math.ceil(cantidad / tamano)));
   const desde = (actual - 1) * tamano;
   const guardar = (numero: number, tamano: number) => {
     const siguiente = { filtro: alcance, numero, tamano };
     contexto?.paginas.set(etiqueta, siguiente);
     guardarLocal(siguiente);
   };
+  return { actual, desde, tamano, guardar };
+}
+
+export function PieReporte({
+  cantidad,
+  etiqueta,
+  paginacion,
+}: {
+  cantidad: number;
+  etiqueta: string;
+  paginacion: ReturnType<typeof usePaginacionReporte>;
+}) {
+  const { actual, tamano, guardar } = paginacion;
+  return (
+    <div className="reporte-paginacion">
+      <Paginacion
+        cantidad={cantidad}
+        pagina={actual}
+        tamano={tamano}
+        cambiar={(n) => guardar(n, tamano)}
+        singular="registro"
+        plural="registros"
+        etiqueta={`Páginas de ${etiqueta}`}
+      />
+      <Campo titulo="Registros por página">
+        <select
+          value={tamano}
+          onChange={(e) => guardar(1, Number(e.target.value))}
+        >
+          {[10, 20, 50].map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </Campo>
+    </div>
+  );
+}
+
+export function TablaReporte({
+  tabla,
+  etiqueta,
+  acciones,
+  contenido,
+  filtro = "",
+}: {
+  tabla: Tabla;
+  etiqueta: string;
+  acciones?: ReactNode[];
+  contenido?: (fila: number, columna: string) => ReactNode;
+  filtro?: string;
+}) {
+  const { columnas, filas } = vistaSinIdentificadores(tabla);
+  const paginacion = usePaginacionReporte(etiqueta, filtro, filas.length);
+  const { desde, tamano } = paginacion;
   const numericas = columnas.map((_, i) =>
     filas.some((fila) => {
       const c = fila[i];
@@ -143,9 +187,15 @@ export function TablaReporte({
               <tr key={desde + i}>
                 {fila.map((c, j) => {
                   const texto = textoCelda(c);
-                  const tono = ["Operación", "Estado", "Estado de pago", "Boleto"].includes(columnas[j]) && typeof texto === "string"
-                    ? tonosEstado[texto.split(" · ")[0]]
-                    : undefined;
+                  const tono =
+                    [
+                      "Operación",
+                      "Estado",
+                      "Estado de pago",
+                      "Boleto",
+                    ].includes(columnas[j]) && typeof texto === "string"
+                      ? tonosEstado[texto.split(" · ")[0]]
+                      : undefined;
                   const perdida =
                     typeof c === "object" &&
                     c?.tipo === "moneda" &&
@@ -160,16 +210,25 @@ export function TablaReporte({
                         .filter(Boolean)
                         .join(" ")}
                     >
-                      <span
-                        className={["reporte-valor", tono && "reporte-estado", tono].filter(Boolean).join(" ")}
-                        data-multilinea={
-                          (typeof texto === "string" && texto.includes("\n")) ||
-                          undefined
-                        }
-                        title={String(texto)}
-                      >
-                        {texto}
-                      </span>
+                      {contenido?.(desde + i, columnas[j]) ?? (
+                        <span
+                          className={[
+                            "reporte-valor",
+                            tono && "reporte-estado",
+                            tono,
+                          ]
+                            .filter(Boolean)
+                            .join(" ")}
+                          data-multilinea={
+                            (typeof texto === "string" &&
+                              texto.includes("\n")) ||
+                            undefined
+                          }
+                          title={String(texto)}
+                        >
+                          {texto}
+                        </span>
+                      )}
                     </td>
                   );
                 })}
@@ -181,27 +240,11 @@ export function TablaReporte({
           </tbody>
         </table>
       </div>
-      <div className="reporte-paginacion">
-        <Paginacion
-          cantidad={filas.length}
-          pagina={actual}
-          tamano={tamano}
-          cambiar={(n) => guardar(n, tamano)}
-          singular="registro"
-          plural="registros"
-          etiqueta={`Páginas de ${etiqueta}`}
-        />
-        <Campo titulo="Registros por página">
-          <select
-            value={tamano}
-            onChange={(e) => guardar(1, Number(e.target.value))}
-          >
-            {[10, 20, 50].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </Campo>
-      </div>
+      <PieReporte
+        cantidad={filas.length}
+        etiqueta={etiqueta}
+        paginacion={paginacion}
+      />
     </>
   );
 }
@@ -278,19 +321,35 @@ export function destinoOperacion(
   };
 }
 
-export function FiltrosConteo({ etiqueta, opciones, activo, cambiar }: {
+export function FiltrosConteo({
+  etiqueta,
+  opciones,
+  activo,
+  cambiar,
+}: {
   etiqueta: string;
   opciones: { valor: string; titulo: string; cantidad: number }[];
   activo: string;
   cambiar: (valor: string) => void;
 }) {
-  return <div className="pestanas reporte-pestanas" role="group" aria-label={etiqueta}>
-    {opciones.map(({ valor, titulo, cantidad }) => (
-      <button type="button" key={valor} aria-pressed={activo === valor} onClick={() => cambiar(valor)}>
-        {titulo} <span className="reporte-conteo">{cantidad}</span>
-      </button>
-    ))}
-  </div>;
+  return (
+    <div
+      className="pestanas reporte-pestanas"
+      role="group"
+      aria-label={etiqueta}
+    >
+      {opciones.map(({ valor, titulo, cantidad }) => (
+        <button
+          type="button"
+          key={valor}
+          aria-pressed={activo === valor}
+          onClick={() => cambiar(valor)}
+        >
+          {titulo} <span className="reporte-conteo">{cantidad}</span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function BarrasReporte({

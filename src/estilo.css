@@ -2303,6 +2303,17 @@ button.reporte-indicador { text-align: start; }
 .reporte-evolucion h4 { margin: 0 0 .5rem; }
 .reporte-metodos { display: flex; gap: .5rem; }
 .reporte-metodos img { width: 2rem; height: 2rem; object-fit: contain; border-radius: .3rem; }
+.reporte-premios { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+.reporte-premio { min-width: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: .7rem; }
+.reporte-premio[data-principal] { border-color: var(--fin-proyeccion); }
+.reporte-premio > .premio-foto, .reporte-premio-ficha .premio-foto { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.reporte-premio-cuerpo { display: flex; flex: 1; flex-direction: column; gap: .35rem; align-items: start; padding: .75rem; }
+.reporte-premio-cuerpo h3, .reporte-premio-cuerpo p { max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reporte-premio-cuerpo strong { overflow-wrap: anywhere; }
+.reporte-premio-cuerpo button { margin-top: auto; }
+.reporte-premio .premio-foto > img, .reporte-premio-ficha .premio-foto > img { object-fit: contain; }
+.reporte-premio-mini .premio-foto { width: 3rem; height: 3rem; }
+.reporte-premio-ficha { max-width: 26rem; }
 .reporte-acciones { white-space: nowrap; }
 .reporte-paginacion { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .75rem; padding-top: .8rem; }
 .reporte-paginacion .pie-historial { flex: 1 1 24rem; min-width: 0; }
