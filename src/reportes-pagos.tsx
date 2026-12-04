@@ -328,6 +328,18 @@ export function ReportePagos({
             m.referencia,
           ]),
         }}
+        contenido={(i, columna) =>
+          columna === "Importe" ? (
+            <span
+              className={
+                filtrados[i].importe < 0 ? "fin-perdida" : "fin-positivo"
+              }
+            >
+              {filtrados[i].importe > 0 ? "+" : ""}
+              {solesReporte(filtrados[i].importe)}
+            </span>
+          ) : undefined
+        }
         acciones={filtrados.map((m) => (
           <button type="button" key={m.id} onClick={() => ver(m)}>
             Ver detalle
@@ -406,10 +418,20 @@ export function ReportePagos({
                 "Números de la operación",
                 opDetalle && listarNumeros(opDetalle.numeros),
               ],
-              [
-                "Saldo histórico después del pago",
-                detalle.saldo == null ? undefined : solesReporte(detalle.saldo),
-              ],
+              ...(detalle.saldoConfiable &&
+              detalle.saldoAnterior != null &&
+              detalle.saldo != null
+                ? [
+                    [
+                      "Saldo histórico antes del pago",
+                      solesReporte(detalle.saldoAnterior),
+                    ],
+                    [
+                      "Saldo histórico después del pago",
+                      solesReporte(detalle.saldo),
+                    ],
+                  ]
+                : []),
             ].map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>

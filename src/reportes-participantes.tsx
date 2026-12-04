@@ -7,6 +7,7 @@ import {
   DetalleReporte,
   destinoOperacion,
   IndicadorReporte,
+  NumerosReporte,
   solesReporte,
   TablaReporte,
 } from "./controles-reportes";
@@ -27,12 +28,14 @@ export type FiltrosParticipantesReporte = {
   pago: string;
   orden: string;
   vista: string;
+  ranking: "comprometido" | "pagado" | "adquiridos";
 };
-export const filtrosParticipantesIniciales = {
+export const filtrosParticipantesIniciales: FiltrosParticipantesReporte = {
   busqueda: "",
   pago: "",
   orden: "nombre",
   vista: "persona",
+  ranking: "comprometido",
 };
 
 function consolidar(partidas: Participacion[]) {
@@ -45,6 +48,7 @@ function consolidar(partidas: Participacion[]) {
     partidas,
     saldo,
     cantidad: partidas.reduce((n, p) => n + p.numeros.length, 0),
+    adquiridos: partidas.reduce((n, p) => n + p.adquiridos, 0),
     comprometido: partidas.reduce((n, p) => n + p.comprometido, 0),
     pagado: partidas.reduce((n, p) => n + p.pagado, 0),
     premios: partidas.reduce((n, p) => n + p.premios.length, 0),
@@ -120,9 +124,7 @@ export function ReporteParticipantes({
   abrirPerfil: (id: string) => void;
 }) {
   const [detalle, abrirDetalle] = useState<ReturnType<typeof consolidar>>();
-  const [ranking, ordenarRanking] = useState<
-    "comprometido" | "pagado" | "cantidad"
-  >("comprometido");
+  const { ranking } = filtros;
   const { personas, filas, porPersona } = participantesFiltrados(
     reporte,
     filtros,
@@ -328,7 +330,20 @@ export function ReporteParticipantes({
             porPersona ? "Participantes consolidados" : "Participantes por rifa"
           }
           tabla={tabla}
-          filtro={JSON.stringify(filtros)}
+          filtro={JSON.stringify([
+            filtros.busqueda,
+            filtros.pago,
+            filtros.orden,
+            filtros.vista,
+          ])}
+          contenido={(i, columna) =>
+            columna === "Números vigentes" && filas[i].partidas.length === 1 ? (
+              <NumerosReporte
+                numeros={filas[i].partidas[0].numeros}
+                abrir={() => abrirDetalle(filas[i])}
+              />
+            ) : undefined
+          }
           acciones={filas.map((p) => (
             <button
               key={p.partidas[0].idRifa + p.id}
@@ -345,11 +360,13 @@ export function ReporteParticipantes({
         <Campo titulo="Orden del ranking">
           <select
             value={ranking}
-            onChange={(e) => ordenarRanking(e.target.value as typeof ranking)}
+            onChange={(e) =>
+              cambiar({ ...filtros, ranking: e.target.value as typeof ranking })
+            }
           >
             <option value="comprometido">Importe comprometido</option>
             <option value="pagado">Importe pagado</option>
-            <option value="cantidad">Cantidad de números</option>
+            <option value="adquiridos">Números adquiridos</option>
           </select>
         </Campo>
         <TablaReporte
@@ -360,13 +377,13 @@ export function ReporteParticipantes({
               "Participante",
               "Comprometido",
               "Pagado neto",
-              "Números",
+              "Números adquiridos",
             ],
             filas: top.map((p) => [
               reporte.nombrePersona(p.id),
               moneda(p.comprometido),
               moneda(p.pagado),
-              p.cantidad,
+              p.adquiridos,
             ]),
           }}
         />

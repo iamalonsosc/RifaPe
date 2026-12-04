@@ -201,6 +201,12 @@ La validación de la administradora en el entorno de pruebas es requisito para f
 3. Inicia el sorteo. Comprueba la tarifa de S/ 5 y el descuento del 50 %. El paquete desaparece y los premios pendientes se actualizan tras completar todas las rondas del premio. En la modalidad «A partir del siguiente premio», verifica que la invitación desaparezca al presentar el último premio, aunque queden números libres. Finaliza la rifa y verifica el estado y el catálogo.
 ## Validar reportes, rentabilidad y devoluciones
 
+### Revisar el rediseño de Reportes
+
+Configura `.env.local` con el Supabase de pruebas y ejecuta `npm install` y `npm run dev`. Ingresa como administradora de pruebas, abre **Reportes** en el menú y revisa las seis pestañas con una rifa activa, una cerrada y el consolidado. Selecciona un período rápido, abre una operación desde su detalle y verifica que el regreso conserva la consulta. Descarga **Reporte completo** y **Pestaña actual** y compara sus filas antes y después de activar la opción de auditoría.
+
+Para repetir la verificación con Supabase simulado en Edge desde PowerShell, ejecuta `$env:CANAL_NAVEGADOR = 'msedge'` y `npm run test:interfaz -- pruebas/interfaz/reportes.spec.ts`. La prueba inicia su propio servidor local y cubre los dos temas. El [registro de la etapa 07](docs/REDISENIO_UI_UX.md#etapa-07--reportes-e-inteligencia-comercial) reúne las fuentes, el diagnóstico y las comprobaciones.
+
 1. Usa un Supabase local o un proyecto dedicado de pruebas. Si parte de la versión 23, conserva una copia y aplica las migraciones 24 y 25 completas, en orden. Configura `.env.local` con la URL y la clave pública del entorno de pruebas.
 2. Ejecuta `npm install` y `npm run dev`. Ingresa con una administradora del entorno de pruebas. Abre **Reportes**, debajo de **Participantes**. Revisa una rifa activa, una finalizada y el consolidado. Prueba un pago justo antes de medianoche de Perú y un segundo pago al día siguiente.
 3. En **Premios**, guarda un costo vacío, uno de cero y uno positivo en un premio sorpresa. En una rifa finalizada, guarda su costo desde el mismo editor. Comprueba que las consultas públicas y las descargas del boleto conservan sus datos habituales. En **Reportes → Rentabilidad**, registra un gasto, edítalo con motivo, anúlalo y abre su historial.

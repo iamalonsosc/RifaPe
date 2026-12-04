@@ -10,7 +10,7 @@ import { Campo } from "./controles";
 import { Ventana } from "./controles-financieros";
 import { localPeru, soles } from "./datos";
 import type { DestinoRifa } from "./datos-participantes";
-import type { ReporteFinanciero } from "./finanzas";
+import { listarNumeros, type ReporteFinanciero } from "./finanzas";
 import { Paginacion } from "./paginacion";
 import {
   textoCelda,
@@ -65,6 +65,7 @@ const tonosEstado: Record<string, string> = {
 export const PaginasReporte = createContext<{
   alcance: string;
   paginas: Map<string, Pagina>;
+  responsable: (id: string) => string;
 } | null>(null);
 
 export function usePaginacionReporte(
@@ -133,15 +134,21 @@ export function TablaReporte({
   etiqueta,
   acciones,
   contenido,
+  columnasSecundarias = [],
   filtro = "",
 }: {
   tabla: Tabla;
   etiqueta: string;
   acciones?: ReactNode[];
   contenido?: (fila: number, columna: string) => ReactNode;
+  columnasSecundarias?: string[];
   filtro?: string;
 }) {
-  const { columnas, filas } = vistaSinIdentificadores(tabla);
+  const contexto = useContext(PaginasReporte);
+  const { columnas, filas } = vistaSinIdentificadores(
+    tabla,
+    contexto?.responsable,
+  );
   const paginacion = usePaginacionReporte(etiqueta, filtro, filas.length);
   const { desde, tamano } = paginacion;
   const numericas = columnas.map((_, i) =>
@@ -167,15 +174,17 @@ export function TablaReporte({
         className="reporte-tabla"
         role="region"
         aria-label={etiqueta}
+        data-responsiva={columnasSecundarias.length > 0 || undefined}
         tabIndex={0}
       >
-        <table aria-label={etiqueta}>
-          <thead>
-            <tr>
+        <table aria-label={etiqueta} role="table">
+          <thead role="rowgroup">
+            <tr role="row">
               {columnas.map((c, i) => (
                 <th
                   key={c}
                   scope="col"
+                  data-secundaria={columnasSecundarias.includes(c) || undefined}
                   className={numericas[i] ? "reporte-numero" : undefined}
                 >
                   {c}
@@ -184,9 +193,9 @@ export function TablaReporte({
               {acciones && <th scope="col">Acciones</th>}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {filas.slice(desde, desde + tamano).map((fila, i) => (
-              <tr key={desde + i}>
+              <tr key={desde + i} role="row">
                 {fila.map((c, j) => {
                   const texto = textoCelda(c);
                   const tono =
@@ -205,6 +214,11 @@ export function TablaReporte({
                   return (
                     <td
                       key={j}
+                      role="cell"
+                      data-titulo={columnas[j]}
+                      data-secundaria={
+                        columnasSecundarias.includes(columnas[j]) || undefined
+                      }
                       className={[
                         numericas[j] && "reporte-numero",
                         perdida && "fin-perdida",
@@ -235,7 +249,9 @@ export function TablaReporte({
                   );
                 })}
                 {acciones && (
-                  <td className="reporte-acciones">{acciones[desde + i]}</td>
+                  <td className="reporte-acciones" role="cell">
+                    {acciones[desde + i]}
+                  </td>
                 )}
               </tr>
             ))}
@@ -313,6 +329,30 @@ export function IndicadorReporte({
 
 export const solesReporte = (centimos: number) => soles(centimos / 100);
 
+export function NumerosReporte({
+  numeros,
+  abrir,
+}: {
+  numeros: number[];
+  abrir: () => void;
+}) {
+  if (!numeros.length) return "—";
+  return (
+    <span className="reporte-numeros">
+      {listarNumeros(numeros.slice(0, 6))}
+      {numeros.length > 6 && (
+        <button
+          type="button"
+          onClick={abrir}
+          aria-label={`Ver los ${numeros.length} números`}
+        >
+          +{numeros.length - 6}
+        </button>
+      )}
+    </span>
+  );
+}
+
 export function destinoOperacion(
   op: ReporteFinanciero["operaciones"][number],
 ): DestinoRifa {
@@ -357,17 +397,19 @@ export function FiltrosConteo({
 export function BarrasReporte({
   datos,
   moneda = false,
+  formato,
 }: {
-  datos: { nombre: string; valor: number; tono?: string }[];
+  datos: { clave?: string; nombre: string; valor: number; tono?: string }[];
   moneda?: boolean;
+  formato?: (valor: number) => ReactNode;
 }) {
   const max = Math.max(0, ...datos.map((d) => Math.abs(d.valor)));
   if (!datos.length)
     return <p className="reporte-vacio">No hay datos en este alcance.</p>;
   return (
     <div className="reporte-barras">
-      {datos.map(({ nombre, valor, tono }) => (
-        <div className="barra-reporte" key={nombre}>
+      {datos.map(({ clave, nombre, valor, tono }) => (
+        <div className="barra-reporte" key={clave ?? nombre}>
           <span>{nombre}</span>
           {max > 0 ? (
             <progress
@@ -380,7 +422,7 @@ export function BarrasReporte({
             <span />
           )}
           <strong className={tono ?? (valor < 0 ? "fin-perdida" : undefined)}>
-            {moneda ? solesReporte(valor) : valor}
+            {formato ? formato(valor) : moneda ? solesReporte(valor) : valor}
           </strong>
         </div>
       ))}

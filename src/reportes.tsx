@@ -19,6 +19,7 @@ import {
   FiltrosConteo,
   IndicadorReporte,
   ListaImportes,
+  NumerosReporte,
   PaginasReporte,
   rangosReporte,
   solesReporte,
@@ -56,7 +57,11 @@ import {
 } from "./reportes-ganadores";
 import type { OpcionesExcel } from "./excel-reportes";
 import { EditorPremio, FotoPremio } from "./editor-premio";
-import { BalanceRentabilidad, ProyeccionVentas } from "./reportes-rentabilidad";
+import {
+  BalanceRentabilidad,
+  ProyeccionVentas,
+  tieneCostos,
+} from "./reportes-rentabilidad";
 import {
   calcularComercial,
   descripcionOferta,
@@ -566,7 +571,7 @@ function Graficos({ reporte }: { reporte: ReporteFinanciero }) {
             ["Margen", porcentaje(b.margen)],
           ]}
         />
-        {b.sinCosto > 0 && (
+        {(b.sinCosto > 0 || !tieneCostos(reporte)) && (
           <p>Resultado provisional por costos pendientes de registrar.</p>
         )}
       </section>
@@ -925,7 +930,7 @@ export default function Reportes({
       "vw_premios_rifa",
       rifa ? ["id_rifa", rifa] : undefined,
       "id_premio_rifa",
-      "id_premio_rifa,imagen_url,es_sorpresa,prioridad,numero_extraccion_ganadora",
+      "id_premio_rifa,imagen_url,es_sorpresa,numero_extraccion_ganadora",
     )
       .then((filas) => {
         if (vigente) guardarFichas({ clave: claveFichas, filas });
@@ -1014,10 +1019,18 @@ export default function Reportes({
     cerrar();
     recargar();
   };
+  const reiniciarPaginas = () =>
+    paginas.forEach((p, etiqueta) =>
+      paginas.set(etiqueta, { ...p, numero: 1 }),
+    );
 
   return (
     <PaginasReporte.Provider
-      value={{ alcance: JSON.stringify([rifa, estado, desde, hasta]), paginas }}
+      value={{
+        alcance: JSON.stringify([rifa, estado, desde, hasta]),
+        paginas,
+        responsable,
+      }}
     >
       <div className="reportes">
         <div className="titulo">
@@ -1041,7 +1054,10 @@ export default function Reportes({
             <select
               aria-label="Rifa"
               value={rifa}
-              onChange={(e) => elegirRifa(e.target.value)}
+              onChange={(e) => {
+                reiniciarPaginas();
+                elegirRifa(e.target.value);
+              }}
             >
               <option value="">Todas las rifas</option>
               {rifas.map((r) => (
@@ -1055,7 +1071,10 @@ export default function Reportes({
             <select
               aria-label="Estado"
               value={estado}
-              onChange={(e) => elegirEstado(e.target.value as EstadoRifa | "")}
+              onChange={(e) => {
+                reiniciarPaginas();
+                elegirEstado(e.target.value as EstadoRifa | "");
+              }}
             >
               <option value="">Todos los estados</option>
               {Object.entries(estadosRifa).map(([valor, texto]) => (
@@ -1073,6 +1092,7 @@ export default function Reportes({
                 const siguiente = e.target.value;
                 elegirRango(siguiente);
                 if (siguiente === "Rango personalizado") return;
+                reiniciarPaginas();
                 const fechas = fechasReporte(siguiente);
                 ponerDesde(fechas.desde);
                 ponerHasta(fechas.hasta);
@@ -1088,6 +1108,7 @@ export default function Reportes({
               type="date"
               value={desde}
               onChange={(e) => {
+                reiniciarPaginas();
                 elegirRango("Rango personalizado");
                 ponerDesde(e.target.value);
               }}
@@ -1098,6 +1119,7 @@ export default function Reportes({
               type="date"
               value={hasta}
               onChange={(e) => {
+                reiniciarPaginas();
                 elegirRango("Rango personalizado");
                 ponerHasta(e.target.value);
               }}
@@ -1106,6 +1128,7 @@ export default function Reportes({
           <button
             type="button"
             onClick={() => {
+              reiniciarPaginas();
               elegirRifa("");
               elegirEstado("");
               elegirRango("Todo el historial");
@@ -1200,7 +1223,7 @@ export default function Reportes({
                     titulo="Ganancia actual"
                     valor={solesReporte(reporte.total.ganancia)}
                     nota={
-                      reporte.total.sinCosto
+                      reporte.total.sinCosto || !tieneCostos(reporte)
                         ? "Provisional · costos incompletos"
                         : "Ingresos netos menos inversión"
                     }
@@ -1236,6 +1259,13 @@ export default function Reportes({
                   <TablaReporte
                     tabla={resumenPorRifa(reporte)}
                     etiqueta="Resumen acumulado por rifa"
+                    columnasSecundarias={[
+                      "Fecha del sorteo",
+                      "Participantes",
+                      "Saldo pendiente",
+                      "Inversión",
+                      "Ganancia proyectada",
+                    ]}
                     acciones={reporte.resumen.map((r) => (
                       <button
                         key={r.id_rifa}
@@ -1515,6 +1545,19 @@ export default function Reportes({
                       ? "Detalle individual por número"
                       : "Historial de ventas y reservas"
                   }
+                  contenido={(i, columna) =>
+                    !porNumero && columna === "Números" ? (
+                      <NumerosReporte
+                        numeros={operacionesFiltradas[i].numeros}
+                        abrir={() =>
+                          mostrar({
+                            tipo: "comercial",
+                            id: operacionesFiltradas[i].id,
+                          })
+                        }
+                      />
+                    ) : undefined
+                  }
                   acciones={
                     porNumero
                       ? undefined
@@ -1785,6 +1828,10 @@ export default function Reportes({
                       <p>
                         {estadosRifa[detalle.estado]} ·{" "}
                         {fecha(detalle.fecha_sorteo)}
+                      </p>
+                      <p>
+                        {detalle.participantes} participantes ·{" "}
+                        {detalle.cantidad_numeros} números
                       </p>
                       <ListaImportes filas={indicadores(detalle.balance)} />
                       <button

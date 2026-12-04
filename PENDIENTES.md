@@ -4,6 +4,7 @@ Corte de revisión: 30 de noviembre de 2026. Este registro distingue tareas abie
 
 | Estado | Módulo | Siguiente comprobación o criterio de cierre |
 |---|---|---|
+| Pendiente de revisión manual | Reportes (Etapa UI/UX 07) | Revisar la etapa en un Supabase de pruebas con datos representativos de varias rifas, fotos de Storage, volúmenes de movimientos y boletos anteriores. Abrir los XLSX en Excel y conciliar importes y filtros. Contrastar casos históricos con boleto emitido y saldo. Acordar cómo registrar un premio principal si se requiere esa clasificación en el origen. |
 | Pendiente de validación alojada y aprobación | Etapas UI/UX 06 y 06.11 | Probar la migración 27 con Auth y PostgREST en un Supabase independiente. Comprobar la visualización de comprobantes de reserva y boletos pagados y revisar el diálogo de cobro siguiendo la [vista previa de participantes](README.md#vista-previa-del-centro-de-participantes) antes de aprobar el módulo. |
 | Pendiente de autorización y validación en destino | Cloudflare Pages | Publicar ambas Edge Functions y el frontend según el [README.md](README.md#5-desplegar-en-cloudflare-pages). Comprobar CORS y la apertura de boletos y enlaces previos en el dominio de Netlify y consultas nuevas en Cloudflare Pages. |
 | Pendiente de aprobación visual | Administración individual (UI/UX 03.2) | Revisar la cabecera expandida y plegada y las cinco pestañas en ambos temas con una rifa del entorno de pruebas. |

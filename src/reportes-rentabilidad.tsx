@@ -24,6 +24,12 @@ import {
 } from "./tablas-reportes";
 
 type RifaComercial = Comercial["rifas"][number];
+export function tieneCostos(report: ReporteFinanciero) {
+  return (
+    report.total.gastos > 0 ||
+    report.premios.some((p) => p.importe === 0 || p.inversion > 0)
+  );
+}
 const escenariosCobranza = {
   Conservador: [25, 50],
   Intermedio: [50, 75],
@@ -195,9 +201,10 @@ export function BalanceRentabilidad({
 }) {
   const b = reporte.total;
   const [conCobranza, incluirCobranza] = useState(false);
-  const hayCostos =
-    reporte.premios.some((p) => p.importe !== null) ||
-    reporte.gastos.some((g) => g.estado === "activo");
+  const [comparacion, comparar] = useState<
+    "neto" | "inversion" | "ganancia" | "margen"
+  >("neto");
+  const hayCostos = tieneCostos(reporte);
   const ajustado = b.neto - b.pendienteDevolucion;
   const faltante = Math.max(0, b.inversion - ajustado);
   const estado =
@@ -292,6 +299,36 @@ export function BalanceRentabilidad({
       {!rifa && (
         <section className="reporte-panel">
           <h2>Comparación de rentabilidad por rifa</h2>
+          <details className="reporte-acordeon">
+            <summary>Comparación gráfica</summary>
+            <Campo titulo="Indicador por rifa">
+              <select
+                value={comparacion}
+                onChange={(e) => comparar(e.target.value as typeof comparacion)}
+              >
+                <option value="neto">Ingresos netos</option>
+                <option value="inversion">Inversión</option>
+                <option value="ganancia">Ganancia o pérdida</option>
+                <option value="margen">Margen</option>
+              </select>
+            </Campo>
+            <div className="reporte-evolucion">
+              <BarrasReporte
+                moneda={comparacion !== "margen"}
+                formato={
+                  comparacion === "margen"
+                    ? (n) => textoCelda(porcentaje(n))
+                    : undefined
+                }
+                datos={reporte.resumen.flatMap((r) => {
+                  const valor = r.balance[comparacion];
+                  return valor === null
+                    ? []
+                    : [{ clave: r.id_rifa, nombre: r.nombre, valor }];
+                })}
+              />
+            </div>
+          </details>
           <TablaReporte
             etiqueta="Rentabilidad por rifa"
             tabla={(() => {

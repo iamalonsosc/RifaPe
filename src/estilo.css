@@ -2315,6 +2315,8 @@ button.reporte-indicador { text-align: start; }
 .reporte-premio-mini .premio-foto { width: 3rem; height: 3rem; }
 .reporte-premio-ficha { max-width: 26rem; }
 .reporte-acciones { white-space: nowrap; }
+.reporte-numeros { display: flex; align-items: center; gap: .35rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reporte-numeros button { min-height: 1.85rem; padding: .15rem .4rem; }
 .reporte-paginacion { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .75rem; padding-top: .8rem; }
 .reporte-paginacion .pie-historial { flex: 1 1 24rem; min-width: 0; }
 .reporte-paginacion select { margin-bottom: 0; }
@@ -2338,10 +2340,12 @@ button.reporte-indicador { text-align: start; }
 .barra-reporte { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(3rem, 2fr) auto; gap: .35rem .65rem; align-items: center; margin-bottom: .55rem; }
 .barra-reporte progress { appearance: none; width: 100%; height: .65rem; border: 0; border-radius: 4px; overflow: hidden; background: var(--soft); }
 .barra-reporte progress::-webkit-progress-bar { background: var(--soft); }
-.barra-reporte progress::-webkit-progress-value { background: var(--fin-positivo); }
-.barra-reporte progress::-moz-progress-bar { background: var(--fin-positivo); }
-.barra-reporte progress.fin-perdida::-webkit-progress-value { background: var(--fin-perdida); }
-.barra-reporte progress.fin-perdida::-moz-progress-bar { background: var(--fin-perdida); }
+.barra-reporte progress.fin-perdida { --barra-color: var(--fin-perdida); }
+.barra-reporte progress.fin-info { --barra-color: var(--fin-info); }
+.barra-reporte progress.fin-pendiente { --barra-color: var(--fin-pendiente); }
+.barra-reporte progress.fin-proyeccion { --barra-color: var(--fin-proyeccion); }
+.barra-reporte progress::-webkit-progress-value { background: var(--barra-color, var(--fin-positivo)); }
+.barra-reporte progress::-moz-progress-bar { background: var(--barra-color, var(--fin-positivo)); }
 .barra-reporte small { grid-column: 2 / -1; color: var(--muted); }
 .reporte-vacio { padding: .4rem 0; }
 .ventana-financiera {
@@ -2379,6 +2383,23 @@ button.reporte-indicador { text-align: start; }
 }
 @media (max-width: 650px) {
   .reporte-detalle { width: 100%; max-width: none; }
+  .reporte-tabla [data-secundaria] { display: none; }
+  .reporte-tabla[data-responsiva] :is(table, tbody) { display: block; }
+  .reporte-tabla[data-responsiva] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .reporte-tabla[data-responsiva] tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem .75rem;
+    padding: .7rem;
+    margin-bottom: .5rem;
+    border: 1px solid var(--line);
+    border-radius: .55rem;
+  }
+  .reporte-tabla[data-responsiva] td:not([data-secundaria]) { display: block; min-width: 0; padding: 0; border: 0; }
+  .reporte-tabla[data-responsiva] td[data-titulo]::before { display: block; content: attr(data-titulo); color: var(--muted); font-size: .75rem; }
+  .reporte-tabla[data-responsiva] td:first-child, .reporte-tabla[data-responsiva] .reporte-acciones { grid-column: 1 / -1; }
+  .reporte-indicador-titulo { font-size: .85rem; gap: .35rem; align-items: flex-start; }
+  .reporte-indicador-titulo > svg { width: .95rem; height: .95rem; }
   .reporte-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reporte-estadisticas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reporte-indicador, .reporte-panel { padding: .75rem; }

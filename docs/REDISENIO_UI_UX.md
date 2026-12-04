@@ -1,6 +1,6 @@
 # Rediseño UI/UX de RifaPes 3.0
 
-El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa en `feature/redisenio-ui-ux`. La rama se creó a partir de `e408b01` y avanzó hasta `e0fd515`, la referencia local de `origin/main` que ya incluía las etapas anteriores y las correcciones posteriores de enlaces públicos.
+Las etapas 01 a 06 se desarrollaron en `feature/redisenio-ui-ux` y se integraron en `origin/main` mediante `11c19e9`. La etapa 07 parte de esa revisión y se desarrolla en `feature/redisenio-reportes-experiencia-publica`.
 
 | Etapa | Alcance | Estado en la rama |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa
 | 05 | Números, ventas e historial de operaciones | Implementación local en esta rama. La paginación está en `239ae14`. La aprobación visual y funcional sigue pendiente. |
 | 05.1 | Rediseño de operaciones y pagos | Implementada y validada localmente. Pendiente de aprobación visual y funcional. |
 | 06 | Centro de gestión de participantes | Implementación local. Consulta y confirmación verificadas en PostgreSQL temporal. Validación en una vista previa de Supabase pendiente. |
-| 07 | Reportes e inteligencia comercial | Desarrollo en `feature/redisenio-reportes-experiencia-publica`. |
+| 07 | Reportes e inteligencia comercial | Validación local completada. Revisión manual pendiente. |
 | 08–11 | Logo Boleto ganador, páginas públicas, sorteo en vivo y validación integral | Pendientes. |
 
 ## Etapa 07 · Reportes e inteligencia comercial
@@ -47,7 +47,7 @@ La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obt
 
 ### 07.5 · Ganadores
 
-- Las tarjetas y la tabla consultan premios al corte y resultados oficiales del período. Los ganadores se cuentan por persona y el análisis de premios múltiples lista cada resultado. Las fotos, el tipo de sorpresa y el premio principal reutilizan `vw_premios_rifa`; la prioridad 1 identifica el principal.
+- Las tarjetas y la tabla consultan premios al corte y resultados oficiales del período. Los ganadores se cuentan por persona y el análisis de premios múltiples lista cada resultado. Las fotos y el tipo de sorpresa reutilizan `vw_premios_rifa`. El filtro de principales requiere una clasificación registrada. Las fuentes vigentes carecen de ese dato y la prioridad del boleto tiene su propia finalidad.
 - El historial muestra las extracciones almacenadas, con la fecha efectiva de cada una. La regla de la ficha se presenta para la consulta actual. El acceso a Boletos exige una emisión vigente vinculada al número y a la operación histórica identificada por el resultado.
 
 ### 07.6 · Rentabilidad
@@ -60,6 +60,22 @@ La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obt
 
 - El reporte completo conserva las seis hojas originales y permite elegir una combinación de ellas. Pestaña actual reutiliza el conjunto filtrado de la vista antes de paginar. Las hojas identifican el alcance y mantienen cotizaciones, detalles por número y escenarios comerciales etiquetados como simulaciones.
 - La exportación normal oculta identificadores técnicos. Una opción desactivada por defecto habilita columnas de auditoría. Los importes conservan formato numérico, las fechas usan Lima y los números y referencias se escriben como texto para preservar ceros iniciales y evitar interpretar fórmulas.
+
+### 07.8 · Conciliación y revisión
+
+Se ejecutó el mismo caso de referencia sobre una copia exacta de `11c19e9` y sobre el rediseño con Playwright y Supabase simulado. Los importes se contrastaron en la interfaz, mediante las funciones de cálculo y en las celdas exportadas.
+
+| Conjunto de prueba | Base | Etapa 07 |
+|---|---|---|
+| Balance general | S/ 40.00 netos y S/ 8.00 de ganancia proyectada | S/ 40.00 netos y S/ 8.00 de ganancia proyectada |
+| Corte al 30 de noviembre en Lima | S/ 50.00 comprometidos, S/ 20.00 netos y S/ 30.00 pendientes | S/ 50.00 comprometidos, S/ 20.00 netos y S/ 30.00 pendientes |
+| Rifa de 100 números | 99 vendidos, S/ 925.00 netos, S/ 575.00 de ganancia y margen de 62.16 % | 99 vendidos, S/ 925.00 netos, S/ 575.00 de ganancia y margen de 62.16 % |
+
+El caso de volumen verifica que los importes y las hojas se generan sobre todos los movimientos, mientras la interfaz pagina 10, 20 o 50 registros y permite buscar más allá de la página actual. La matriz visual recorre las seis pestañas a 320, 768, 1024 y 1440 px en ambos temas. Las pruebas cubren el cierre con Escape y retorno de foco, la recuperación de la consulta, el historial con 55 números, el reintento de carga y la separación entre dinero real y simulaciones.
+
+Pasaron 51 pruebas de `npm test` con PostgreSQL temporal y CORS, y los 72 recorridos de `npm run test:interfaz` en Edge con Supabase simulado. El recorrido del Resumen general se repitió en la suite estable tras una navegación que interrumpió la primera ejecución. Pasaron TypeScript y la compilación de Vite, con avisos de tamaño de chunks y directivas de Lucide. ESLint pasó con `npm run lint -- --ignore-pattern 'output/**' --ignore-pattern 'playwright-report/**'`. La ejecución sin esos patrones encuentra otros árboles de trabajo locales bajo `output/`.
+
+La revisión manual queda a cargo del entorno de pruebas autorizado, con Auth, PostgREST, fotos de Storage y apertura del XLSX en Excel. También quedan por contrastar los casos históricos observados en el entorno de origen y por acordar una clasificación explícita de premio principal. Si se incorpora esa clasificación, el esquema y el contrato de lectura deberán revisarse antes de aplicar una migración.
 
 ## Etapa 05 · Números, ventas e historial
 

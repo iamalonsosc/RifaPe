@@ -47,6 +47,7 @@ type PremioReporte = {
   nombre: string;
   orden_sorteo: number;
   estado: string;
+  es_principal?: boolean;
 };
 type Revision = {
   id_revision: number;
@@ -279,6 +280,8 @@ export type Movimiento = {
   referencia?: string | null;
   responsable?: string | null;
   saldo?: number | null;
+  saldoAnterior?: number;
+  saldoConfiable?: boolean;
   devolucion?: string;
 };
 export type CuentaDevolucion = {
@@ -474,6 +477,14 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
     const porFecha = [...devolucionesVenta].sort(
       (a, b) => instante(a.fecha) - instante(b.fecha),
     );
+    const eventosPorInstante = agrupar(
+      [
+        ...cobrosVenta.map((p) => p.fecha_pago),
+        ...porFecha.map((d) => d.fecha),
+        ...cambios.map((a) => a.fecha),
+      ],
+      instante,
+    );
     let salida = 0,
       cursor = 0;
     for (const [i, p] of cobrosVenta.entries()) {
@@ -484,6 +495,8 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
         salida -= porFecha[cursor++].importe;
       bruto += centimos(p.importe);
       const totalPago = totalEn(instante(p.fecha_pago));
+      const saldoConfiable =
+        eventosPorInstante.get(instante(p.fecha_pago))?.length === 1;
       movimientos.push({
         id: p.id_pago,
         operacion: v.id_venta,
@@ -496,6 +509,10 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
         referencia: p.referencia,
         responsable: p.id_perfil_registro,
         saldo: Math.max(0, totalPago - bruto + salida),
+        saldoAnterior: saldoConfiable
+          ? Math.max(0, totalPago - bruto + centimos(p.importe) + salida)
+          : undefined,
+        saldoConfiable,
       });
     }
     movimientos.push(...devolucionesVenta);
@@ -791,21 +808,21 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
     .filter((e) => pasado(e.fecha_resultado ?? e.fecha_extraccion))
     .map((e) => {
       const idPersona = e.id_persona;
-      const op =
-        idPersona &&
-        ultimo(
-          asignaciones.get(e.id_rifa + "/" + idPersona),
-          (o) =>
-            o.numeros.includes(e.numero) &&
-            instante(o.fecha) <= instante(e.fecha_extraccion) &&
-            (!o.fechaBaja ||
-              instante(o.fechaBaja) > instante(e.fecha_extraccion)) &&
-            !(ajustes.get(o.id) ?? []).some(
-              (a) =>
-                instante(a.fecha) <= instante(e.fecha_extraccion) &&
-                a.numeros_retirados?.includes(e.numero),
-            ),
-        );
+      const candidatas = idPersona
+        ? (asignaciones.get(e.id_rifa + "/" + idPersona) ?? []).filter(
+            (o) =>
+              o.numeros.includes(e.numero) &&
+              instante(o.fecha) <= instante(e.fecha_extraccion) &&
+              (!o.fechaBaja ||
+                instante(o.fechaBaja) > instante(e.fecha_extraccion)) &&
+              !(ajustes.get(o.id) ?? []).some(
+                (a) =>
+                  instante(a.fecha) <= instante(e.fecha_extraccion) &&
+                  a.numeros_retirados?.includes(e.numero),
+              ),
+          )
+        : [];
+      const op = candidatas.at(-1);
       const recibido = op
         ? sumar(
             (cobros.get(op.id) ?? []).filter(
@@ -825,7 +842,7 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
         : 0;
       return {
         ...e,
-        operacion: op ? op.id : undefined,
+        operacion: candidatas.length === 1 ? op?.id : undefined,
         fecha: e.fecha_resultado ?? e.fecha_extraccion,
         ganador: !!e.fecha_resultado,
         premio:
@@ -855,6 +872,11 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
       id: primera.idPersona,
       idRifa: primera.idRifa,
       numeros: [...new Set(vigentes.flatMap((o) => o.vigentes))],
+      adquiridos: new Set(
+        vigentes
+          .filter((o) => o.estado === "Vendida")
+          .flatMap((o) => o.vigentes),
+      ).size,
       historicos: [...new Set(ops.flatMap((o) => o.numeros))],
       comprometido: sumar(vigentes, (o) => o.comprometido),
       pagado: sumar(ops, (o) => o.pagado),

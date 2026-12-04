@@ -42,7 +42,8 @@ function Inicio() {
   const [idEstadisticas, filtrarResumen] = useState(""),
     [version, actualizar] = useState(0);
   const [cuentaReportes, abrirReportes] = useState<string>();
-  const [perfilDesdeReportes, abrirPerfilDesdeReportes] = useState<{ id: string; desplazamiento: number }>();
+  const [saltoDesdeReportes, abrirPerfilDesdeReportes] = useState<{ cuenta: string; id: string; desplazamiento: number }>();
+  const perfilDesdeReportes = saltoDesdeReportes?.cuenta === sesion ? saltoDesdeReportes : undefined;
   const datosCuenta = datos?.cuenta === sesion ? datos : undefined;
   const { rifas = [], resumen = [], estados = [] } = datosCuenta ?? {};
   const rifasPorId = useMemo(() => new Map(datosCuenta?.rifas.map((r) => [r.id_rifa, r])), [datosCuenta]);
@@ -226,7 +227,7 @@ function Inicio() {
               abrir({ ...destino, origen: "Reportes", desplazamiento: window.scrollY });
               window.scrollTo(0, 0);
             }} abrirPerfil={(id) => {
-              abrirPerfilDesdeReportes({ id, desplazamiento: window.scrollY });
+              abrirPerfilDesdeReportes({ cuenta: sesion, id, desplazamiento: window.scrollY });
               ir("Participantes");
               window.scrollTo(0, 0);
             }} />

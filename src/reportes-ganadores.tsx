@@ -21,11 +21,7 @@ import { fechaHora, porcentaje, textoCelda } from "./tablas-reportes";
 
 export type FichaPremioReporte = Pick<
   Premio,
-  | "id_premio_rifa"
-  | "imagen_url"
-  | "es_sorpresa"
-  | "prioridad"
-  | "numero_extraccion_ganadora"
+  "id_premio_rifa" | "imagen_url" | "es_sorpresa" | "numero_extraccion_ganadora"
 >;
 export const filtrosGanadoresIniciales = {
   busqueda: "",
@@ -55,7 +51,7 @@ export function filasGanadores(
       ganador: ganadorPorPremio.get(p.id_premio_rifa),
       sorteado:
         p.estado === "sorteado" || sorteadosAlCorte.has(p.id_premio_rifa),
-      principal: ficha?.prioridad === 1,
+      principal: p.es_principal === true,
     };
   });
   const q = normalizar(filtros.busqueda.trim());
@@ -289,6 +285,12 @@ export function ReporteGanadores({
         cambiar={(estado) => cambiar({ ...filtros, estado })}
         opciones={opciones}
       />
+      {filtros.estado === "principal" && !todas.some((f) => f.principal) && (
+        <p>
+          No hay una clasificación de premio principal registrada en este
+          alcance.
+        </p>
+      )}
       <div className="reporte-filtros">
         <Campo titulo="Buscar premio o ganador">
           <input
