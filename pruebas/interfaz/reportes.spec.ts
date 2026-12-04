@@ -453,6 +453,12 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
     .getByRole("button", { name: "Rentabilidad", exact: true })
     .click();
   const escrituras = cambios.length;
+  await reporte.getByLabel("Supuesto de ventas").selectOption("Personalizado");
+  await reporte.getByLabel("Números por vender").fill("0");
+  await reporte.getByLabel("Cobranza esperada (%)").fill("0");
+  await reporte.getByLabel("Gastos futuros estimados (S/)").fill("10");
+  await expect(reporte.getByText("Resultado proyectado", { exact: true }).locator("..").getByText(/[-−].*2\.00/)).toBeVisible();
+  await reporte.getByText("Simulador de ventas mixtas", { exact: true }).click();
   await reporte
     .getByLabel("Escenario comercial")
     .selectOption({ label: "Oferta 3 por S/ 25.00" });
@@ -464,6 +470,7 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   await reporte.getByRole("button", { name: "Restablecer simulación" }).click();
   await expect(reporte.getByRole("alert")).toHaveCount(0);
   expect(cambios).toHaveLength(escrituras);
+  await reporte.getByText(/Costos de premios y gastos/).click();
   await reporte.getByRole("button", { name: "Registrar gasto" }).click();
   const registrar = page.getByRole("dialog", { name: "Registrar gasto" });
   await expect(registrar.locator("select[name=rifa]")).toHaveValue(idRifa);
@@ -550,6 +557,7 @@ test("Concilia el caso comercial de 100 números, compras mixtas y proyecciones"
         calcularComercial,
         consolidarParticipante,
         detallePorNumero,
+        proyectarIngresos,
         escenarios,
         simular,
       } = await import("/src/comercial.ts");
@@ -818,6 +826,8 @@ test("Concilia el caso comercial de 100 números, compras mixtas y proyecciones"
           paquetes: [0, 0],
         }).ganancia,
         equilibrioInalcanzable: escenarios(sinRecuperar).at(-1).alcanza,
+        equilibrioPrecioCero: escenarios({ ...sinRecuperar, fuente: { ...sinRecuperar.fuente, precio_normal: 0 } })[0].numerosEquilibrio,
+        cobranzaConGasto: [0, 100, 101].map((porcentaje) => proyectarIngresos(proyectada.balance, 0, porcentaje, 500)?.ganancia ?? null),
         equilibrioOferta: escenarios(sinRecuperar)[1].unidades,
         parcial: [
           reporteMixto.total.neto,
@@ -876,6 +886,8 @@ test("Concilia el caso comercial de 100 números, compras mixtas y proyecciones"
   expect(resultados.equilibrada).toBe(0);
   expect(resultados.negativa).toBe(-35800);
   expect(resultados.equilibrioInalcanzable).toBe(false);
+  expect(resultados.equilibrioPrecioCero).toBeNull();
+  expect(resultados.cobranzaConGasto).toEqual([-500, 16500, null]);
   expect(resultados.equilibrioOferta).toBe(15);
   expect(resultados.parcial).toEqual([
     2000,

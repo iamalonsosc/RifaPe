@@ -50,6 +50,12 @@ La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obt
 - Las tarjetas y la tabla consultan premios al corte y resultados oficiales del período. Los ganadores se cuentan por persona y el análisis de premios múltiples lista cada resultado. Las fotos, el tipo de sorpresa y el premio principal reutilizan `vw_premios_rifa`; la prioridad 1 identifica el principal.
 - El historial muestra las extracciones almacenadas, con la fecha efectiva de cada una. La regla de la ficha se presenta para la consulta actual. El acceso a Boletos exige una emisión vigente vinculada al número y a la operación histórica identificada por el resultado.
 
+### 07.6 · Rentabilidad
+
+- El balance consolidado conserva el margen calculado sobre importes totales y compara ingresos, inversión y rentabilidad por rifa. Las fichas reutilizan las fotos autorizadas y conservan los editores de costos y gastos.
+- Los supuestos de ventas y cobranza añaden al cálculo vigente la fracción de deuda esperada y descuentan los gastos estimados. Con 100 % de cobranza y sin gastos futuros, la ganancia potencial coincide con la fórmula anterior. Los escenarios son temporales y el simulador mixto conserva su cálculo por modalidad.
+- El punto de equilibrio se abre por separado. La consulta indica si existe inversión conocida, si la cobranza puede cubrirla y si la disponibilidad admite recuperar el faltante. Un precio cero con inversión por recuperar devuelve una cantidad indeterminada y un escenario inalcanzable.
+
 ## Etapa 05 · Números, ventas e historial
 
 - Las ventas y reservas confirmadas muestran un aviso flotante y descartable. El aviso de reserva y los boletos reservados usan el ámbar del panel administrativo. Si hay información de participación en vivo, el aviso conserva el detalle hasta cerrarlo.

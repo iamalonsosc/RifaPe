@@ -1,3 +1,4 @@
+import { Ayuda, type TemaAyuda } from "./ayuda";
 import {
   createContext,
   useContext,
@@ -14,6 +15,7 @@ import { Paginacion } from "./paginacion";
 import {
   textoCelda,
   vistaSinIdentificadores,
+  type Celda,
   type Tabla,
 } from "./tablas-reportes";
 
@@ -383,5 +385,39 @@ export function BarrasReporte({
         </div>
       ))}
     </div>
+  );
+}
+
+export function ListaImportes({
+  filas,
+  ayudas = [],
+}: {
+  filas: [string, Celda][];
+  ayudas?: TemaAyuda[];
+}) {
+  return (
+    <dl className="reporte-importes">
+      {filas.map(([nombre, importe]) => {
+        const tema = ayudas.find((t) => t === nombre);
+        return (
+          <div key={nombre}>
+            <dt>
+              {nombre} {tema && <Ayuda tema={tema} />}
+            </dt>
+            <dd
+              className={
+                typeof importe === "object" &&
+                importe?.tipo === "moneda" &&
+                Number(importe.valor) < 0
+                  ? "fin-perdida"
+                  : undefined
+              }
+            >
+              {textoCelda(importe)}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }

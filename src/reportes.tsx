@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Banknote, ChartNoAxesCombined, CircleDollarSign, Clock3, Coins, Download, Receipt, TriangleAlert } from "lucide-react";
-import { Ayuda, type TemaAyuda } from "./ayuda";
+import { Ayuda } from "./ayuda";
 import { Campo, Formulario } from "./controles";
-import { BarrasReporte, DetalleReporte, destinoOperacion, fechasReporte, FiltrosConteo, IndicadorReporte, PaginasReporte, rangosReporte, solesReporte, TablaReporte, type Pagina } from "./controles-reportes";
+import { BarrasReporte, DetalleReporte, destinoOperacion, fechasReporte, FiltrosConteo, IndicadorReporte, ListaImportes, PaginasReporte, rangosReporte, solesReporte, TablaReporte, type Pagina } from "./controles-reportes";
 import { DetalleDevolucion, Ventana } from "./controles-financieros";
 import {
   campo,
@@ -19,7 +19,8 @@ import { normalizar, type DestinoRifa } from "./datos-participantes";
 import { filtrosParticipantesIniciales, ReporteParticipantes } from "./reportes-participantes";
 import { filtrosPagosIniciales, ReportePagos } from "./reportes-pagos";
 import { filtrosGanadoresIniciales, ReporteGanadores, type FichaPremioReporte } from "./reportes-ganadores";
-import { EditorPremio } from "./editor-premio";
+import { EditorPremio, FotoPremio } from "./editor-premio";
+import { BalanceRentabilidad, ProyeccionVentas } from "./reportes-rentabilidad";
 import {
   calcularComercial,
   descripcionOferta,
@@ -43,6 +44,7 @@ import {
 } from "./tablas-comerciales";
 import {
   calcularReporte,
+  centimos,
   listarNumeros,
   pagoEstado,
   estadosRifa,
@@ -83,40 +85,6 @@ const categorias = [
   "Otros",
 ];
 type GastoReporte = ReporteFinanciero["gastos"][number];
-
-function ListaImportes({
-  filas,
-  ayudas = [],
-}: {
-  filas: ReturnType<typeof indicadores>;
-  ayudas?: TemaAyuda[];
-}) {
-  return (
-    <dl className="reporte-importes">
-      {filas.map(([nombre, importe]) => {
-        const tema = ayudas.find((t) => t === nombre);
-        return (
-          <div key={nombre}>
-            <dt>
-              {nombre} {tema && <Ayuda tema={tema} />}
-            </dt>
-            <dd
-              className={
-                typeof importe === "object" &&
-                importe?.tipo === "moneda" &&
-                Number(importe.valor) < 0
-                  ? "fin-perdida"
-                  : undefined
-              }
-            >
-              {textoCelda(importe)}
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
-  );
-}
 
 function BarraImporte({
   nombre,
@@ -245,7 +213,7 @@ function RendimientoComercial({
   );
 }
 
-function ProyeccionComercial({
+function SimuladorMixto({
   rifa,
   historico,
 }: {
@@ -271,8 +239,8 @@ function ProyeccionComercial({
     : seleccionado.asignacion;
   const resultado = simular(rifa, asignacion);
   return (
-    <section className="reporte-panel reporte-comercial">
-      <h2>Proyección comercial</h2>
+    <details className="reporte-panel reporte-comercial">
+      <summary>Simulador de ventas mixtas</summary>
       <p>
         Simula cuánto podrías recaudar y ganar si vendes los números que todavía
         están disponibles.
@@ -415,6 +383,9 @@ function ProyeccionComercial({
             ayudas={["Ganancia potencial comercial"]}
             filas={[
               ["Números asignados", resultado.numeros],
+              ["Capacidad utilizada", porcentaje(resultado.numeros / disponibles)],
+              ["Valor normal teórico", moneda(centimos(fuente.precio_normal) * resultado.numeros)],
+              ["Precio promedio simulado", moneda(resultado.numeros > 0 ? resultado.futuras / resultado.numeros : null)],
               ["Pendientes de asignar", resultado.restantes],
               ["Ventas normales simuladas", moneda(resultado.normales)],
               ["Ofertas simuladas", moneda(resultado.ofertas)],
@@ -433,25 +404,12 @@ function ProyeccionComercial({
           />
         </>
       )}
-      <h3>Punto de equilibrio comercial</h3>
-      <ListaImportes
-        filas={[
-          ["Inversión registrada", moneda(balance.inversion)],
-          ["Ingresos netos ajustados", moneda(seleccionado.ajustado)],
-          [
-            "Importe pendiente para recuperar la inversión",
-            moneda(seleccionado.faltante),
-          ],
-        ]}
-      />
-      {seleccionado.faltante === 0 && (
-        <p>Inversión recuperada según los costos registrados.</p>
-      )}
+      <h3>Comparación por modalidad de venta</h3>
       <TablaReporte
         etiqueta="Comparación de escenarios y punto de equilibrio"
         tabla={tablaEscenarios([rifa])}
       />
-    </section>
+    </details>
   );
 }
 
@@ -775,6 +733,7 @@ export default function Reportes({
   const [filtrosPagos, cambiarFiltrosPagos] = useState(filtrosPagosIniciales);
   const [filtrosGanadores, cambiarFiltrosGanadores] = useState(filtrosGanadoresIniciales);
   const [consultaFichas, guardarFichas] = useState<{ clave: string; filas?: FichaPremioReporte[] }>();
+  const [costosAbiertos, abrirCostos] = useState(false);
   const [dialogo, mostrar] = useState<
     | { tipo: "exportar" }
     | { tipo: "rifa"; id: string }
@@ -1232,16 +1191,12 @@ export default function Reportes({
           )}
           {pestana === "Rentabilidad" && (
             <>
-              <section className="reporte-panel">
-                <h2>Balance financiero al corte</h2>
-                <ListaImportes filas={indicadores(reporte.total)} />
-              </section>
+              <BalanceRentabilidad reporte={reporte} comercial={comercial} rifa={rifa} />
               {rifaProyeccion && (
-                <ProyeccionComercial
-                  key={rifa + "/" + version}
-                  rifa={rifaProyeccion}
-                  historico={reporte.historico}
-                />
+                <>
+                  <ProyeccionVentas key={`proyeccion/${rifa}/${version}`} rifa={rifaProyeccion} historico={reporte.historico} />
+                  <SimuladorMixto key={`mixta/${rifa}/${version}`} rifa={rifaProyeccion} historico={reporte.historico} />
+                </>
               )}
               {!rifa &&
                 comercial.rifas.some(
@@ -1255,13 +1210,21 @@ export default function Reportes({
                     </p>
                   </section>
                 )}
-              <section className="reporte-panel">
-                <h2>Costos de premios</h2>
+              <details className="reporte-panel" open={costosAbiertos} onToggle={(e) => abrirCostos(e.currentTarget.open)}>
+                <summary>Costos de premios y gastos · {solesReporte(reporte.total.inversion)}</summary>
+                <h3>Costos de premios · {solesReporte(reporte.total.premios)}</h3>
                 <TablaReporte
-                  tabla={tablaCostos(reporte)}
+                  tabla={(() => {
+                    const tabla = tablaCostos(reporte);
+                    return { columnas: ["Foto", ...tabla.columnas], filas: tabla.filas.map((fila) => [null, ...fila]) };
+                  })()}
+                  contenido={(i, columna) => columna === "Foto" ? <div className="reporte-premio-mini">
+                    <FotoPremio url={fichas.get(reporte.premios[i].id_premio_rifa)?.imagen_url}
+                      sorpresa={fichas.get(reporte.premios[i].id_premio_rifa)?.es_sorpresa} />
+                  </div> : undefined}
                   etiqueta="Costos de premios"
                   acciones={reporte.premios.map((p) =>
-                    datos.premios.some(
+                    rifa && datos.premios.some(
                       (v) => v.id_premio_rifa === p.id_premio_rifa,
                     ) ? (
                       <button
@@ -1276,14 +1239,12 @@ export default function Reportes({
                     ) : null,
                   )}
                 />
-              </section>
-              <section className="reporte-panel">
                 <div className="titulo">
-                  <h2>Gastos adicionales al corte</h2>
+                  <h3>Gastos adicionales al corte · {solesReporte(reporte.total.gastos)}</h3>
                   <button
                     type="button"
                     className="principal"
-                    disabled={!rifas.length}
+                    disabled={!rifa}
                     onClick={() =>
                       mostrar({ tipo: "gasto", accion: "registro" })
                     }
@@ -1291,6 +1252,7 @@ export default function Reportes({
                     Registrar gasto
                   </button>
                 </div>
+                {!rifa && <p>Selecciona una rifa para gestionar sus costos y gastos.</p>}
                 <TablaReporte
                   tabla={tablaGastos(reporte)}
                   etiqueta="Gastos adicionales"
@@ -1306,7 +1268,7 @@ export default function Reportes({
                         >
                           Historial
                         </button>
-                        {actual?.nuevo.estado === "activo" && (
+                        {rifa && actual?.nuevo.estado === "activo" && (
                           <>
                             <button
                               type="button"
@@ -1347,7 +1309,7 @@ export default function Reportes({
                     );
                   })}
                 />
-              </section>
+              </details>
             </>
           )}
           {dialogo?.tipo === "rifa" && (() => {
