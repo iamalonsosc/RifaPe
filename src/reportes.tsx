@@ -9,12 +9,13 @@ import {
   fecha,
   filas,
   localPeru,
-  numero,
   rpc,
   soles,
   type Premio,
   type Rifa,
 } from "./datos";
+import type { DestinoRifa } from "./datos-participantes";
+import { filtrosParticipantesIniciales, ReporteParticipantes } from "./reportes-participantes";
 import { EditorPremio } from "./editor-premio";
 import {
   calcularComercial,
@@ -36,7 +37,6 @@ import {
   tablaNumerosComerciales,
   tablaOfertas,
   tablaOperacionesComerciales,
-  tablaParticipantesComerciales,
 } from "./tablas-comerciales";
 import {
   calcularReporte,
@@ -742,11 +742,13 @@ export default function Reportes({
   version,
   recargar,
   abrirRifa,
+  abrirPerfil,
 }: {
   rifas: Rifa[];
   version: number;
   recargar: () => void;
-  abrirRifa: (id: string) => void;
+  abrirRifa: (destino: DestinoRifa) => void;
+  abrirPerfil: (id: string) => void;
 }) {
   const [rifa, elegirRifa] = useState("");
   const [estado, elegirEstado] = useState<EstadoRifa | "">("");
@@ -761,8 +763,7 @@ export default function Reportes({
     datos?: FuentesReportes;
     error?: string;
   }>();
-  const [busqueda, buscar] = useState("");
-  const [estadoPago, filtrarPago] = useState("");
+  const [filtrosParticipantes, cambiarFiltrosParticipantes] = useState(filtrosParticipantesIniciales);
   const [estadoOperacion, filtrarOperacion] = useState("");
   const [modalidad, filtrarModalidad] = useState("");
   const [porNumero, cambiarVista] = useState(false);
@@ -779,7 +780,6 @@ export default function Reportes({
     | { tipo: "premio"; id: string }
     | { tipo: "devolucion"; id: string }
     | { tipo: "comercial"; id: string }
-    | { tipo: "participante"; clave: string; nombre: string }
   >();
   const clave = [rifa, estado, version].join("/");
   const fechasInvalidas = !!(desde && hasta && desde > hasta);
@@ -839,17 +839,6 @@ export default function Reportes({
     recargar();
   };
 
-  const filtrarPersonas = (r: ReporteFinanciero) =>
-    r.participaciones.filter((p) => {
-      const q = busqueda.trim().toLocaleLowerCase("es-PE");
-      return (
-        (!estadoPago || estadoPago === p.estado) &&
-        (!q ||
-          r.nombrePersona(p.id).toLocaleLowerCase("es-PE").includes(q) ||
-          r.telefono(p.id).includes(q) ||
-          p.historicos.some((n) => numero(n).includes(q)))
-      );
-    });
   return (
     <PaginasReporte.Provider value={{ alcance: JSON.stringify([rifa, estado, desde, hasta]), paginas }}>
     <div className="reportes">
@@ -1069,62 +1058,9 @@ export default function Reportes({
             </>
           )}
           {pestana === "Participantes" && (
-            <section className="reporte-panel">
-              <h2>Participantes</h2>
-              <p>
-                {reporte.personas} personas únicas ·{" "}
-                {reporte.participaciones.length} participaciones acumuladas
-              </p>
-              <div className="reporte-filtros">
-                <Campo titulo="Nombre, teléfono o número">
-                  <input
-                    type="search"
-                    value={busqueda}
-                    onChange={(e) => buscar(e.target.value)}
-                  />
-                </Campo>
-                <Campo titulo="Estado de pago">
-                  <select
-                    value={estadoPago}
-                    onChange={(e) => filtrarPago(e.target.value)}
-                  >
-                    <option value="">Todos</option>
-                    {[
-                      "Pagado",
-                      "Pago parcial",
-                      "Sin pagos",
-                      "Sin saldo vigente",
-                    ].map((e) => (
-                      <option key={e}>{e}</option>
-                    ))}
-                  </select>
-                </Campo>
-              </div>
-              <TablaReporte
-                filtro={JSON.stringify([busqueda, estadoPago])}
-                tabla={tablaParticipantesComerciales(
-                  reporte,
-                  comercial,
-                  filtrarPersonas(reporte),
-                )}
-                etiqueta="Participantes por rifa"
-                acciones={filtrarPersonas(reporte).map((p) => (
-                  <button
-                    key={p.idRifa + "/" + p.id}
-                    type="button"
-                    onClick={() =>
-                      mostrar({
-                        tipo: "participante",
-                        clave: p.idRifa + "/" + p.id,
-                        nombre: reporte.nombrePersona(p.id),
-                      })
-                    }
-                  >
-                    Ver operaciones
-                  </button>
-                ))}
-              />
-            </section>
+            <ReporteParticipantes reporte={reporte} comercial={comercial} rifa={rifa}
+              filtros={filtrosParticipantes} cambiar={cambiarFiltrosParticipantes}
+              abrirRifa={abrirRifa} abrirPerfil={abrirPerfil} />
           )}
           {pestana === "Ventas y reservas" && (
             <section className="reporte-panel">
@@ -1438,7 +1374,7 @@ export default function Reportes({
             return detalle && <DetalleReporte titulo={detalle.nombre} cerrar={cerrar}>
               <p>{estadosRifa[detalle.estado]} · {fecha(detalle.fecha_sorteo)}</p>
               <ListaImportes filas={indicadores(detalle.balance)} />
-              <button type="button" onClick={() => { cerrar(); abrirRifa(detalle.id_rifa); }}>Abrir rifa</button>
+              <button type="button" onClick={() => { cerrar(); abrirRifa({ id: detalle.id_rifa }); }}>Abrir rifa</button>
             </DetalleReporte>;
           })()}
           {dialogo?.tipo === "exportar" && (
@@ -1475,24 +1411,6 @@ export default function Reportes({
                 </DetalleReporte>
               );
             })()}
-          {dialogo?.tipo === "participante" && (
-            <DetalleReporte
-              titulo={`Operaciones de ${dialogo.nombre}`}
-              cerrar={cerrar}
-            >
-              <TablaReporte
-                etiqueta="Operaciones del participante"
-                tabla={tablaOperacionesComerciales(
-                  reporte,
-                  comercial,
-                  (comercial.participantes.get(dialogo.clave) ?? []).map(
-                    (d) => d.op,
-                  ),
-                  true,
-                )}
-              />
-            </DetalleReporte>
-          )}
           {dialogo?.tipo === "gasto" && (
             <Ventana
               titulo={

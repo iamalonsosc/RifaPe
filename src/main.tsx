@@ -42,6 +42,7 @@ function Inicio() {
   const [idEstadisticas, filtrarResumen] = useState(""),
     [version, actualizar] = useState(0);
   const [cuentaReportes, abrirReportes] = useState<string>();
+  const [perfilDesdeReportes, abrirPerfilDesdeReportes] = useState<{ id: string; desplazamiento: number }>();
   const datosCuenta = datos?.cuenta === sesion ? datos : undefined;
   const { rifas = [], resumen = [], estados = [] } = datosCuenta ?? {};
   const rifasPorId = useMemo(() => new Map(datosCuenta?.rifas.map((r) => [r.id_rifa, r])), [datosCuenta]);
@@ -196,6 +197,7 @@ function Inicio() {
   const elegida = rifas.find((r) => r.id_rifa === activa?.id);
   function navegar(s: Modulo) {
     if (s === "Reportes" && sesion) abrirReportes(sesion);
+    abrirPerfilDesdeReportes(undefined);
     ir(s);
     abrir(undefined);
     crear(false);
@@ -220,8 +222,12 @@ function Inicio() {
       {cuentaReportes === sesion && (
         <Activity mode={seccion === "Reportes" && !elegida ? "visible" : "hidden"}>
           <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
-            <Reportes rifas={ordenadas} version={version} recargar={recargar} abrirRifa={(id) => {
-              abrir({ id, origen: "Reportes", desplazamiento: window.scrollY });
+            <Reportes rifas={ordenadas} version={version} recargar={recargar} abrirRifa={(destino) => {
+              abrir({ ...destino, origen: "Reportes", desplazamiento: window.scrollY });
+              window.scrollTo(0, 0);
+            }} abrirPerfil={(id) => {
+              abrirPerfilDesdeReportes({ id, desplazamiento: window.scrollY });
+              ir("Participantes");
               window.scrollTo(0, 0);
             }} />
           </Suspense>
@@ -299,8 +305,13 @@ function Inicio() {
       ) : null}
       {seccion === "Participantes" && (
         <div hidden={!!elegida}>
-          <Participantes key={sesion} cuenta={sesion} version={version} ahora={ahora}
+          <Participantes key={sesion + (perfilDesdeReportes?.id ?? "")} cuenta={sesion} version={version} ahora={ahora}
             rifas={rifasPorId} recargar={recargar}
+            perfilInicial={perfilDesdeReportes?.id}
+            volverAReportes={perfilDesdeReportes ? () => {
+              navegar("Reportes");
+              requestAnimationFrame(() => window.scrollTo(0, perfilDesdeReportes.desplazamiento));
+            } : undefined}
             abrirRifa={(destino) => {
               abrir({ ...destino, origen: "Participantes", desplazamiento: window.scrollY });
               window.scrollTo(0, 0);

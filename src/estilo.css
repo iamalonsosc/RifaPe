@@ -2247,6 +2247,9 @@ summary[data-operacion="Ventas"] {
   gap: .7rem;
   margin-bottom: 1rem;
 }
+.reporte-indicadores-cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+button.reporte-indicador { text-align: start; }
+.reporte-indicador[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .reporte-indicador, .reporte-panel {
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -2289,6 +2292,9 @@ summary[data-operacion="Ventas"] {
 .reporte-tabla th { background: var(--soft); }
 .reporte-tabla .reporte-numero { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .reporte-valor { display: block; max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reporte-valor[data-multilinea] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: pre-line; }
+.reporte-acordeon { margin-top: 1rem; }
+.reporte-acordeon[open] > summary { margin-bottom: .75rem; }
 .reporte-acciones { white-space: nowrap; }
 .reporte-paginacion { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .75rem; padding-top: .8rem; }
 .reporte-paginacion .pie-historial { flex: 1 1 24rem; min-width: 0; }

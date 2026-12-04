@@ -295,11 +295,16 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
     .getByRole("button", { name: "Participantes", exact: true })
     .click();
   await reporte.getByLabel("Nombre, teléfono o número").fill("007");
+  await expect(monto("Personas únicas")).toHaveText("1");
+  await expect(monto("Total comprometido")).toHaveCount(0);
   await expect(
     reporte
       .getByRole("table", { name: "Participantes por rifa" })
       .getByText("009876543"),
   ).toBeVisible();
+  await reporte.getByRole("table", { name: "Participantes por rifa" }).getByRole("button", { name: "Ver detalle" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Abrir perfil del participante" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await reporte.getByRole("button", { name: "Exportar Excel" }).click();
   let ventana = page.getByRole("dialog", { name: "Exportar Excel" });
   await expect(

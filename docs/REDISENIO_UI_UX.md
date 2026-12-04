@@ -30,6 +30,11 @@ La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obt
 - El balance muestra seis indicadores al corte, distribución de inventario, avance de cobranza y comparación de ingresos e inversión. El avance sale de las obligaciones vigentes, el gráfico de rentabilidad usa el neto y los movimientos mantienen su alcance por fecha efectiva.
 - El balance por rifa abre un detalle con acceso a la ficha. Las estadísticas y las referencias, modalidades y ofertas históricas permanecen disponibles en acordeones. Los importes provienen de `calcularReporte` y `calcularComercial`.
 
+### 07.2 · Participantes
+
+- La vista consolidada agrupa por identificador de persona. Al cambiar a Por rifa, cada participación mantiene sus números y su cotización. El estado de pago usa los compromisos vigentes y el neto de esas obligaciones. El pago neto histórico y las devoluciones pendientes conservan su alcance.
+- La tabla presenta hasta seis números por rifa y abre el detalle comercial, el perfil de la etapa 06 y el historial original de operaciones. Los indicadores, promedios y ranking se calculan sobre el alcance completo, con paginación independiente para la consulta y el ranking.
+
 ## Etapa 05 · Números, ventas e historial
 
 - Las ventas y reservas confirmadas muestran un aviso flotante y descartable. El aviso de reserva y los boletos reservados usan el ámbar del panel administrativo. Si hay información de participación en vivo, el aviso conserva el detalle hasta cerrarlo.

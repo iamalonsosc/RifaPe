@@ -201,7 +201,7 @@ const nombreCompleto = (persona?: Persona) =>
   persona
     ? [persona.nombres, persona.apellidos].filter(Boolean).join(" ")
     : "Sin registro";
-const pagoEstado = (pagado: number, saldo: number | null) =>
+export const pagoEstado = (pagado: number, saldo: number | null) =>
   saldo === null
     ? "Sin saldo vigente"
     : saldo === 0
@@ -848,6 +848,7 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
       (o) => o.estado === "Vendida" || o.estado === "Reservada",
     );
     const saldo = vigentes.length ? sumar(vigentes, (o) => o.saldo ?? 0) : null;
+    const pagadoVigente = sumar(vigentes, (o) => o.pagado);
     const premios = ganadores.get(clave) ?? [];
     return {
       id: primera.idPersona,
@@ -856,11 +857,9 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
       historicos: [...new Set(ops.flatMap((o) => o.numeros))],
       comprometido: sumar(vigentes, (o) => o.comprometido),
       pagado: sumar(ops, (o) => o.pagado),
+      pagadoVigente,
       saldo,
-      estado: pagoEstado(
-        sumar(vigentes, (o) => o.pagado),
-        saldo,
-      ),
+      estado: pagoEstado(pagadoVigente, saldo),
       premios: premios.map((p) => p.premio),
     };
   });
