@@ -2229,7 +2229,7 @@ summary[data-operacion="Ventas"] {
 .reportes .titulo p, .reporte-panel > p { color: var(--muted); margin: .25rem 0 1rem; }
 .reporte-filtros {
   display: grid;
-  grid-template-columns: minmax(9rem, 1.4fr) repeat(3, minmax(8rem, 1fr)) auto;
+  grid-template-columns: minmax(9rem, 1.4fr) repeat(4, minmax(7rem, 1fr)) auto;
   gap: .65rem;
   align-items: end;
   margin-bottom: 1rem;
@@ -2276,7 +2276,12 @@ summary[data-operacion="Ventas"] {
 .reporte-tabla table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .reporte-tabla th, .reporte-tabla td { padding: .65rem .6rem; text-align: left; border-bottom: 1px solid var(--line); min-width: 6.5rem; }
 .reporte-tabla th { background: var(--soft); }
-.reporte-paginacion { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding-top: .8rem; }
+.reporte-tabla .reporte-numero { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reporte-valor { display: block; max-width: 20rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reporte-acciones { white-space: nowrap; }
+.reporte-paginacion { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .75rem; padding-top: .8rem; }
+.reporte-paginacion .pie-historial { flex: 1 1 24rem; min-width: 0; }
+.reporte-paginacion select { margin-bottom: 0; }
 .reporte-importes { margin: 0; }
 .reporte-importes div { display: flex; justify-content: space-between; gap: .5rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
 .reporte-importes dd { margin: 0; font-weight: 700; text-align: end; }
@@ -2313,6 +2318,15 @@ summary[data-operacion="Ventas"] {
   color: var(--ink);
 }
 .ventana-financiera::backdrop { background: rgb(0 0 0 / .6); }
+.reporte-detalle {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(44rem, 100%);
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+}
 .ventana-financiera .titulo { gap: .5rem; margin-bottom: .75rem; }
 .ventana-financiera h2 { margin: 0; }
 .ventana-financiera .acciones { flex-wrap: wrap; }
@@ -2326,6 +2340,7 @@ summary[data-operacion="Ventas"] {
   .reporte-filtros > button { justify-self: start; }
 }
 @media (max-width: 650px) {
+  .reporte-detalle { width: 100%; max-width: none; }
   .reporte-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reporte-estadisticas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reporte-indicador, .reporte-panel { padding: .75rem; }

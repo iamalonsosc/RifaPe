@@ -1,6 +1,6 @@
 import { Disponibilidad } from "./disponibilidad";
 import { createRoot } from "react-dom/client";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Ticket as Icono } from "lucide-react";
 import { db, filas, type Rifa, type Fila } from "./datos";
 import { Formulario, Campo } from "./controles";
@@ -41,6 +41,7 @@ function Inicio() {
   }>();
   const [idEstadisticas, filtrarResumen] = useState(""),
     [version, actualizar] = useState(0);
+  const [cuentaReportes, abrirReportes] = useState<string>();
   const datosCuenta = datos?.cuenta === sesion ? datos : undefined;
   const { rifas = [], resumen = [], estados = [] } = datosCuenta ?? {};
   const rifasPorId = useMemo(() => new Map(datosCuenta?.rifas.map((r) => [r.id_rifa, r])), [datosCuenta]);
@@ -194,6 +195,7 @@ function Inicio() {
     );
   const elegida = rifas.find((r) => r.id_rifa === activa?.id);
   function navegar(s: Modulo) {
+    if (s === "Reportes" && sesion) abrirReportes(sesion);
     ir(s);
     abrir(undefined);
     crear(false);
@@ -214,6 +216,13 @@ function Inicio() {
       {error && <p role="alert">{error}</p>}
       {errorConsulta && (seccion !== "Rifas" || elegida || nuevo) && (
         <p role="alert">{errorConsulta}</p>
+      )}
+      {cuentaReportes === sesion && (
+        <Activity mode={seccion === "Reportes" && !elegida ? "visible" : "hidden"}>
+          <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
+            <Reportes rifas={ordenadas} version={version} recargar={recargar} />
+          </Suspense>
+        </Activity>
       )}
       {elegida ? (
         <PanelRifa
@@ -236,11 +245,7 @@ function Inicio() {
           version={version}
           recargar={recargar}
         />
-      ) : seccion === "Reportes" ? (
-        <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
-          <Reportes rifas={ordenadas} version={version} recargar={recargar} />
-        </Suspense>
-      ) : nuevo ? (
+      ) : seccion === "Reportes" ? null : nuevo ? (
         <>
           <button onClick={() => crear(false)}>← Volver</button>
           <h1>Nueva rifa</h1>

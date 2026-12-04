@@ -240,6 +240,15 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   const pestañas = reporte.getByRole("navigation", {
     name: "Secciones de reportes",
   });
+  await page.clock.setFixedTime(new Date("2026-12-01T04:30:00Z"));
+  const periodo = reporte.getByLabel("Período", { exact: true });
+  await periodo.selectOption("Hoy");
+  await expect(reporte.getByLabel("Desde", { exact: true })).toHaveValue("2026-11-30");
+  await expect(reporte.getByLabel("Hasta", { exact: true })).toHaveValue("2026-11-30");
+  await periodo.selectOption("Mes anterior");
+  await expect(reporte.getByLabel("Desde", { exact: true })).toHaveValue("2026-10-01");
+  await expect(reporte.getByLabel("Hasta", { exact: true })).toHaveValue("2026-10-31");
+  await periodo.selectOption("Todo el historial");
   await reporte.getByLabel("Hasta", { exact: true }).fill("2026-11-30");
   await expect(monto("Total comprometido")).toHaveText(/50\.00/);
   await expect(monto("Ingresos netos cobrados")).toHaveText(/20\.00/);
@@ -248,7 +257,15 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   const pagos = reporte.getByRole("table", { name: "Movimientos de dinero" });
   await expect(pagos.getByRole("row")).toHaveCount(2);
   await expect(pagos.getByText("0001")).toBeVisible();
+  await expect(pagos.getByRole("columnheader", { name: "ID de movimiento" })).toHaveCount(0);
+  await expect(reporte.getByLabel("Registros por página").first()).toHaveValue("10");
   expect(solicitudes).toBe(1);
+  await reporte.getByLabel("Registros por página").first().selectOption("20");
+  await page.getByRole("button", { name: "Rifas", exact: true }).click();
+  await page.getByRole("button", { name: "Reportes", exact: true }).click();
+  await expect(pestañas.getByRole("button", { name: "Pagos y abonos" })).toHaveAttribute("aria-pressed", "true");
+  await expect(reporte.getByLabel("Hasta", { exact: true })).toHaveValue("2026-11-30");
+  await expect(reporte.getByLabel("Registros por página").first()).toHaveValue("20");
   await reporte.getByLabel("Desde", { exact: true }).fill("2026-12-01");
   await expect(reporte.getByRole("alert")).toContainText("fecha inicial");
   await expect(

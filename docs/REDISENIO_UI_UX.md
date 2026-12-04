@@ -12,7 +12,18 @@ El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa
 | 05 | Números, ventas e historial de operaciones | Implementación local en esta rama. La paginación está en `239ae14`. La aprobación visual y funcional sigue pendiente. |
 | 05.1 | Rediseño de operaciones y pagos | Implementada y validada localmente. Pendiente de aprobación visual y funcional. |
 | 06 | Centro de gestión de participantes | Implementación local. Consulta y confirmación verificadas en PostgreSQL temporal. Validación en una vista previa de Supabase pendiente. |
-| 07–11 | Reportes, logo Boleto ganador, páginas públicas, sorteo en vivo y validación integral | Pendientes de autorización. |
+| 07 | Reportes e inteligencia comercial | Desarrollo en `feature/redisenio-reportes-experiencia-publica`. |
+| 08–11 | Logo Boleto ganador, páginas públicas, sorteo en vivo y validación integral | Pendientes. |
+
+## Etapa 07 · Reportes e inteligencia comercial
+
+La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obtiene una instantánea autorizada mediante `fuentes_reportes`. `finanzas.ts` calcula cierres, movimientos, devoluciones, costos y resultados. `comercial.ts` aporta cotizaciones históricas, modalidades, inventario y simulaciones. Las tablas compartidas alimentan la interfaz y las seis hojas de Excel. Los editores existentes guardan mediante RPC. La etapa reutiliza esos contratos.
+
+### 07.0 · Infraestructura compartida
+
+- Los períodos rápidos usan el día de Lima y mantienen el corte inclusivo existente. Los filtros generales y la pestaña se conservan en memoria al salir y regresar dentro de la sesión administrativa.
+- Se reutilizan `Campo`, `Paginacion` y `Ventana`. Las tablas paginan 10, 20 o 50 registros, alinean importes y ocultan columnas de identificadores. Los detalles de operación y participante se abren en un panel lateral que ocupa toda la pantalla en móvil.
+- Las pruebas de conciliación existentes fijan la referencia en S/ 40 de ingresos netos y S/ 8 de ganancia proyectada. El corte al 30 de noviembre devuelve S/ 50 comprometidos, S/ 20 netos y S/ 30 pendientes. El caso comercial de 100 números registra S/ 925 netos, S/ 575 de ganancia y 62.16 % de margen.
 
 ## Etapa 05 · Números, ventas e historial
 

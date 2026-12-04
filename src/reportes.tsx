@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, TriangleAlert } from "lucide-react";
 import { Ayuda, type TemaAyuda } from "./ayuda";
 import { Campo, Formulario } from "./controles";
+import { DetalleReporte, fechasReporte, PaginasReporte, rangosReporte, TablaReporte, type Pagina } from "./controles-reportes";
 import { DetalleDevolucion, Ventana } from "./controles-financieros";
 import {
   campo,
@@ -60,7 +61,7 @@ import {
   porcentaje,
   textoCelda,
   type HojaReporte,
-  type Tabla,
+
 } from "./tablas-reportes";
 
 const pestanas = [
@@ -79,95 +80,7 @@ const categorias = [
   "Comisiones",
   "Otros",
 ];
-const porPagina = 20;
 type GastoReporte = ReporteFinanciero["gastos"][number];
-
-function TablaReporte({
-  tabla,
-  etiqueta,
-  acciones,
-}: {
-  tabla: Tabla;
-  etiqueta: string;
-  acciones?: ReactNode[];
-}) {
-  const [pagina, ir] = useState(0);
-  const maxima = Math.max(0, Math.ceil(tabla.filas.length / porPagina) - 1);
-  const actual = Math.min(pagina, maxima);
-  const desde = actual * porPagina;
-  if (!tabla.filas.length)
-    return (
-      <p className="reporte-vacio">
-        No hay resultados para los filtros aplicados.
-      </p>
-    );
-  return (
-    <>
-      <div
-        className="reporte-tabla"
-        role="region"
-        aria-label={etiqueta}
-        tabIndex={0}
-      >
-        <table aria-label={etiqueta}>
-          <thead>
-            <tr>
-              {tabla.columnas.map((c) => (
-                <th key={c} scope="col">
-                  {c}
-                </th>
-              ))}
-              {acciones && <th scope="col">Acciones</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {tabla.filas.slice(desde, desde + porPagina).map((fila, i) => (
-              <tr key={desde + i}>
-                {fila.map((c, j) => (
-                  <td
-                    key={j}
-                    className={
-                      typeof c === "object" &&
-                      c?.tipo === "moneda" &&
-                      Number(c.valor) < 0
-                        ? "fin-perdida"
-                        : undefined
-                    }
-                  >
-                    {textoCelda(c)}
-                  </td>
-                ))}
-                {acciones && <td>{acciones[desde + i]}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {maxima > 0 && (
-        <div className="reporte-paginacion">
-          <button
-            type="button"
-            onClick={() => ir(actual - 1)}
-            disabled={actual === 0}
-          >
-            Anterior
-          </button>
-          <span>
-            {desde + 1}–{Math.min(desde + porPagina, tabla.filas.length)} de{" "}
-            {tabla.filas.length}
-          </span>
-          <button
-            type="button"
-            onClick={() => ir(actual + 1)}
-            disabled={actual === maxima}
-          >
-            Siguiente
-          </button>
-        </div>
-      )}
-    </>
-  );
-}
 
 function ListaImportes({
   filas,
@@ -846,6 +759,8 @@ export default function Reportes({
   const [hasta, ponerHasta] = useState("");
   const [pestana, elegirPestana] =
     useState<(typeof pestanas)[number]>("Resumen");
+  const [rango, elegirRango] = useState<string>("Todo el historial");
+  const [paginas] = useState(() => new Map<string, Pagina>());
   const [consulta, ponerConsulta] = useState<{
     clave: string;
     datos?: FuentesReportes;
@@ -954,6 +869,7 @@ export default function Reportes({
     </article>
   );
   return (
+    <PaginasReporte.Provider value={{ alcance: JSON.stringify([rifa, estado, desde, hasta]), paginas }}>
     <div className="reportes">
       <div className="titulo">
         <div>
@@ -1000,18 +916,30 @@ export default function Reportes({
             ))}
           </select>
         </Campo>
+        <Campo titulo="Período">
+          <select aria-label="Período" value={rango} onChange={(e) => {
+            const siguiente = e.target.value;
+            elegirRango(siguiente);
+            if (siguiente === "Rango personalizado") return;
+            const fechas = fechasReporte(siguiente);
+            ponerDesde(fechas.desde);
+            ponerHasta(fechas.hasta);
+          }}>
+            {rangosReporte.map((opcion) => <option key={opcion}>{opcion}</option>)}
+          </select>
+        </Campo>
         <Campo titulo="Desde">
           <input
             type="date"
             value={desde}
-            onChange={(e) => ponerDesde(e.target.value)}
+            onChange={(e) => { elegirRango("Rango personalizado"); ponerDesde(e.target.value); }}
           />
         </Campo>
         <Campo titulo="Hasta">
           <input
             type="date"
             value={hasta}
-            onChange={(e) => ponerHasta(e.target.value)}
+            onChange={(e) => { elegirRango("Rango personalizado"); ponerHasta(e.target.value); }}
           />
         </Campo>
         <button
@@ -1019,6 +947,7 @@ export default function Reportes({
           onClick={() => {
             elegirRifa("");
             elegirEstado("");
+            elegirRango("Todo el historial");
             ponerDesde("");
             ponerHasta("");
           }}
@@ -1217,7 +1146,7 @@ export default function Reportes({
                 </Campo>
               </div>
               <TablaReporte
-                key={busqueda + estadoPago}
+                filtro={JSON.stringify([busqueda, estadoPago])}
                 tabla={tablaParticipantesComerciales(
                   reporte,
                   comercial,
@@ -1306,7 +1235,7 @@ export default function Reportes({
                 </p>
               )}
               <TablaReporte
-                key={[estadoOperacion, modalidad, porNumero].join("/")}
+                filtro={JSON.stringify([estadoOperacion, modalidad])}
                 tabla={
                   porNumero
                     ? tablaNumerosComerciales(
@@ -1364,7 +1293,7 @@ export default function Reportes({
                 </select>
               </Campo>
               <TablaReporte
-                key={tipoPago}
+                filtro={tipoPago}
                 tabla={pagos(
                   reporte,
                   reporte.movimientos.filter(
@@ -1564,7 +1493,7 @@ export default function Reportes({
               const d = comercial.operaciones.get(dialogo.id);
               if (!d) return null;
               return (
-                <Ventana titulo="Cotización de la operación" cerrar={cerrar}>
+                <DetalleReporte titulo="Cotización de la operación" cerrar={cerrar}>
                   <p>
                     {reporte.nombrePersona(d.op.idPersona)} ·{" "}
                     {reporte.nombreRifa(d.op.idRifa)}
@@ -1580,11 +1509,11 @@ export default function Reportes({
                       />
                     </details>
                   )}
-                </Ventana>
+                </DetalleReporte>
               );
             })()}
           {dialogo?.tipo === "participante" && (
-            <Ventana
+            <DetalleReporte
               titulo={`Operaciones de ${dialogo.nombre}`}
               cerrar={cerrar}
             >
@@ -1599,7 +1528,7 @@ export default function Reportes({
                   true,
                 )}
               />
-            </Ventana>
+            </DetalleReporte>
           )}
           {dialogo?.tipo === "gasto" && (
             <Ventana
@@ -1634,8 +1563,7 @@ export default function Reportes({
                           : "Anulación"}
                     </strong>
                     <p>
-                      {fecha(h.fecha_registro)} · {datos.administradora} (
-                      {h.id_perfil})
+                      {fecha(h.fecha_registro)} · {datos.administradora}
                     </p>
                     {h.motivo && <p>Motivo {h.motivo}</p>}
                     {h.anterior && (
@@ -1691,6 +1619,7 @@ export default function Reportes({
         </>
       )}
     </div>
+    </PaginasReporte.Provider>
   );
 }
 

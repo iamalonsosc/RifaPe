@@ -21,6 +21,21 @@ type Valor = {
 };
 export type Celda = string | number | null | undefined | Valor;
 export type Tabla = { columnas: string[]; filas: Celda[][] };
+export function vistaSinIdentificadores(tabla: Tabla): Tabla {
+  const indices = tabla.columnas.flatMap((nombre, i) =>
+    /^ID\b|^UUID\b/i.test(nombre) ? [] : [i],
+  );
+  return {
+    columnas: indices.map((i) => tabla.columnas[i]),
+    filas: tabla.filas.map((fila) => indices.map((i) => {
+      const valor = fila[i];
+      return tabla.columnas[i] === "Responsable" && typeof valor === "string" &&
+        /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(valor)
+        ? "Nombre no registrado"
+        : valor;
+    })),
+  };
+}
 export const moneda = (n: number | null): Celda =>
   n === null ? null : { tipo: "moneda", valor: n / 100 };
 export const porcentaje = (n: number | null): Celda =>
