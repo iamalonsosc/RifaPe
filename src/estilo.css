@@ -2216,11 +2216,15 @@ summary[data-operacion="Ventas"] {
   --fin-positivo: #1d6740;
   --fin-pendiente: #87500d;
   --fin-perdida: #a12d29;
+  --fin-info: #376d9b;
+  --fin-proyeccion: #876419;
 }
 [data-tema="oscuro"] .reportes {
   --fin-positivo: #81d8a2;
   --fin-pendiente: #f2bb70;
   --fin-perdida: #ff9993;
+  --fin-info: #93bce4;
+  --fin-proyeccion: #e9c880;
 }
 .reportes > .titulo { margin-bottom: 1.25rem; align-items: flex-start; flex-wrap: wrap; }
 .reportes > .titulo > button { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; }
@@ -2251,11 +2255,16 @@ summary[data-operacion="Ventas"] {
   padding: .95rem 1rem;
 }
 .reporte-indicador { display: grid; align-content: start; gap: .4rem; margin: 0; }
+.reporte-indicador-titulo { display: flex; align-items: center; gap: .55rem; font-weight: 650; }
+.reporte-indicador-titulo > svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; }
+.reporte-indicador strong, .barra-reporte strong { font-variant-numeric: tabular-nums; }
 .reporte-indicador > span, .reporte-indicador > small { color: var(--muted); }
 .reporte-indicador strong { font-size: clamp(1.1rem, 2.2vw, 1.55rem); overflow-wrap: anywhere; }
 .fin-positivo { color: var(--fin-positivo); }
 .fin-pendiente { color: var(--fin-pendiente); }
 .fin-perdida { color: var(--fin-perdida); }
+.fin-info { color: var(--fin-info); }
+.fin-proyeccion { color: var(--fin-proyeccion); }
 .reporte-avisos {
   border-inline-start: 3px solid var(--fin-pendiente);
   border-radius: 5px;
@@ -2272,6 +2281,8 @@ summary[data-operacion="Ventas"] {
 .reporte-panel { margin-bottom: .85rem; }
 .reporte-panel h3 { margin: 1rem 0 .5rem; }
 .reporte-panel h3:first-child { margin-top: 0; }
+.reporte-panel summary { font-weight: 650; cursor: pointer; }
+.reporte-panel[open] > summary { margin-bottom: 1rem; }
 .reporte-tabla { max-width: 100%; overflow-x: auto; }
 .reporte-tabla table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .reporte-tabla th, .reporte-tabla td { padding: .65rem .6rem; text-align: left; border-bottom: 1px solid var(--line); min-width: 6.5rem; }
@@ -2297,6 +2308,8 @@ summary[data-operacion="Ventas"] {
 .reporte-estadisticas dt { color: var(--muted); font-size: .86rem; }
 .reporte-estadisticas dd { margin: .25rem 0 0; font-size: 1.1rem; font-weight: 700; }
 .reporte-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .8rem; }
+.reporte-distribucion { display: flex; min-height: .65rem; gap: 2px; border-radius: 4px; overflow: hidden; }
+.reporte-distribucion span { background: currentColor; }
 .barra-reporte { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(3rem, 2fr) auto; gap: .35rem .65rem; align-items: center; margin-bottom: .55rem; }
 .barra-reporte progress { appearance: none; width: 100%; height: .65rem; border: 0; border-radius: 4px; overflow: hidden; background: var(--soft); }
 .barra-reporte progress::-webkit-progress-bar { background: var(--soft); }

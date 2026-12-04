@@ -25,6 +25,11 @@ La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obt
 - Se reutilizan `Campo`, `Paginacion` y `Ventana`. Las tablas paginan 10, 20 o 50 registros, alinean importes y ocultan columnas de identificadores. Los detalles de operación y participante se abren en un panel lateral que ocupa toda la pantalla en móvil.
 - Las pruebas de conciliación existentes fijan la referencia en S/ 40 de ingresos netos y S/ 8 de ganancia proyectada. El corte al 30 de noviembre devuelve S/ 50 comprometidos, S/ 20 netos y S/ 30 pendientes. El caso comercial de 100 números registra S/ 925 netos, S/ 575 de ganancia y 62.16 % de margen.
 
+### 07.1 · Resumen
+
+- El balance muestra seis indicadores al corte, distribución de inventario, avance de cobranza y comparación de ingresos e inversión. El avance sale de las obligaciones vigentes, el gráfico de rentabilidad usa el neto y los movimientos mantienen su alcance por fecha efectiva.
+- El balance por rifa abre un detalle con acceso a la ficha. Las estadísticas y las referencias, modalidades y ofertas históricas permanecen disponibles en acordeones. Los importes provienen de `calcularReporte` y `calcularComercial`.
+
 ## Etapa 05 · Números, ventas e historial
 
 - Las ventas y reservas confirmadas muestran un aviso flotante y descartable. El aviso de reserva y los boletos reservados usan el ámbar del panel administrativo. Si hay información de participación en vivo, el aviso conserva el detalle hasta cerrarlo.

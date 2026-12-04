@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, TriangleAlert } from "lucide-react";
+import { Banknote, ChartNoAxesCombined, CircleDollarSign, Clock3, Coins, Download, Receipt, TriangleAlert } from "lucide-react";
 import { Ayuda, type TemaAyuda } from "./ayuda";
 import { Campo, Formulario } from "./controles";
-import { DetalleReporte, fechasReporte, PaginasReporte, rangosReporte, TablaReporte, type Pagina } from "./controles-reportes";
+import { BarrasReporte, DetalleReporte, fechasReporte, IndicadorReporte, PaginasReporte, rangosReporte, solesReporte, TablaReporte, type Pagina } from "./controles-reportes";
 import { DetalleDevolucion, Ventana } from "./controles-financieros";
 import {
   campo,
@@ -175,6 +175,9 @@ function RendimientoComercial({
           variaciones históricas de precio o datos incompletos.
         </p>
       </details>
+      <ListaImportes filas={indicadoresComerciales(comercial).filter((_, i) => [5, 7, 11, 12, 16, 18].includes(i))} />
+      <details>
+        <summary>Referencias y cálculos comerciales</summary>
       <ListaImportes
         filas={indicadoresComerciales(comercial)}
         ayudas={[
@@ -182,6 +185,7 @@ function RendimientoComercial({
           "Precio promedio de venta",
         ]}
       />
+      </details>
       {avisosComerciales(comercial).map((aviso) => (
         <p key={aviso}>{aviso}</p>
       ))}
@@ -197,18 +201,21 @@ function RendimientoComercial({
             />
           ),
       )}
+      <details>
+        <summary>Desglose por modalidad</summary>
       <TablaReporte
         etiqueta="Desglose por modalidad"
         tabla={tablaModalidades(comercial.actual)}
       />
-      <details open={comercial.actual.ofertas.length > 0}>
+      </details>
+      <details>
         <summary>Ofertas vendidas</summary>
         <TablaReporte
           etiqueta="Ofertas vendidas"
           tabla={tablaOfertas(comercial.actual, comercial.nombreRifa)}
         />
       </details>
-      <details open={cerrada || comercial.rifas.length > 1}>
+      <details>
         <summary>Resultado comercial por rifa</summary>
         <TablaReporte
           etiqueta="Resultado comercial por rifa"
@@ -216,7 +223,7 @@ function RendimientoComercial({
         />
       </details>
       {conFechas && (
-        <details open>
+        <details>
           <summary>Rendimiento comercial del período</summary>
           <p>
             Las altas se agrupan por fecha de registro y estado al corte. Los
@@ -448,74 +455,60 @@ function ProyeccionComercial({
 
 function Graficos({ reporte }: { reporte: ReporteFinanciero }) {
   const b = reporte.total;
-  const escala = Math.max(Math.abs(b.neto), b.inversion, 1);
-  const mayorGanancia = reporte.resumen.reduce(
-    (max, r) => Math.max(max, Math.abs(r.balance.ganancia)),
-    1,
-  );
+  const total = reporte.resumen.reduce((n, r) => n + r.cantidad_numeros, 0);
+  const vendidos = reporte.resumen.reduce((n, r) => n + r.vendidos, 0);
+  const reservados = reporte.resumen.reduce((n, r) => n + r.reservados, 0);
+  const disponibles = reporte.resumen.reduce((n, r) => n + r.disponibles, 0);
+  const inventario = [
+    { nombre: "Vendidos", valor: vendidos, tono: "fin-positivo" },
+    { nombre: "Reservados", valor: reservados, tono: "fin-pendiente" },
+    { nombre: "Disponibles", valor: disponibles, tono: "fin-info" },
+    ...(total > vendidos + reservados + disponibles
+      ? [{ nombre: "Otros estados", valor: total - vendidos - reservados - disponibles }]
+      : []),
+  ];
+  const cobrado = Math.max(0, b.comprometido - b.saldo);
   return (
     <div className="reporte-graficos">
       <section className="reporte-panel">
-        <h3>Ingresos e inversión</h3>
-        {[
-          ["Ingresos netos", b.neto],
-          ["Inversión", b.inversion],
-        ].map(([label, valor]) => (
-          <BarraImporte
-            key={label}
-            nombre={String(label)}
-            valor={Number(valor)}
-            max={escala}
-          />
-        ))}
-      </section>
-      <section className="reporte-panel">
-        <h3>Cobranza por rifa</h3>
-        {reporte.resumen.map((r) => {
-          const cobrado = Math.max(0, r.balance.comprometido - r.balance.saldo);
-          const max = Math.max(1, cobrado + r.balance.saldo);
-          return (
-            <div className="barra-reporte" key={r.id_rifa}>
-              <span>{r.nombre}</span>
-              <progress
-                value={cobrado}
-                max={max}
-                aria-label={`Cobranza vigente de ${r.nombre}`}
-              />
-              <strong>
-                {r.balance.comprometido
-                  ? new Intl.NumberFormat("es-PE", {
-                      style: "percent",
-                      maximumFractionDigits: 1,
-                    }).format(cobrado / max)
-                  : "Sin operaciones"}
-              </strong>
-              <small>
-                {soles(cobrado / 100)} cobrados · {soles(r.balance.saldo / 100)}{" "}
-                pendientes
-              </small>
-            </div>
-          );
-        })}
-      </section>
-      <section className="reporte-panel">
-        <h3>Ganancia actual por rifa</h3>
-        {reporte.resumen.map((r) => (
-          <div className="barra-reporte" key={r.id_rifa}>
-            <span>{r.nombre}</span>
-            <progress
-              className={r.balance.ganancia < 0 ? "fin-perdida" : undefined}
-              value={Math.abs(r.balance.ganancia)}
-              max={mayorGanancia}
-              aria-label={`Ganancia de ${r.nombre}`}
-            />
-            <strong
-              className={r.balance.ganancia < 0 ? "fin-perdida" : undefined}
-            >
-              {soles(r.balance.ganancia / 100)}
-            </strong>
+        <h3>Distribución de números</h3>
+        {total > 0 ? <>
+          <p>{total} números al corte</p>
+          <div className="reporte-distribucion" aria-hidden="true">
+            {inventario.map(({ nombre, valor, tono }) => valor > 0 &&
+              <span key={nombre} className={tono} style={{ flexGrow: valor }} />)}
           </div>
-        ))}
+          <ListaImportes filas={inventario.map(({ nombre, valor }) => [
+            nombre, valor + " · " + textoCelda(porcentaje(valor / total)),
+          ])} />
+        </> : <p>No hay inventario registrado al corte.</p>}
+      </section>
+      <section className="reporte-panel">
+        <h3>Avance de cobranza</h3>
+        {b.comprometido > 0 ? <>
+          <div className="barra-reporte">
+            <span>Cobrado</span>
+            <progress aria-label="Avance de cobranza" value={cobrado} max={b.comprometido} />
+            <strong>{textoCelda(porcentaje(cobrado / b.comprometido))}</strong>
+          </div>
+          <ListaImportes filas={[
+            ["Comprometido", moneda(b.comprometido)],
+            ["Cobrado en obligaciones vigentes", moneda(cobrado)],
+            ["Pendiente", moneda(b.saldo)],
+          ]} />
+        </> : <p>No hay importes comprometidos al corte.</p>}
+      </section>
+      <section className="reporte-panel">
+        <h3>Rentabilidad actual</h3>
+        <BarrasReporte moneda datos={[
+          { nombre: "Ingresos netos", valor: b.neto },
+          { nombre: "Inversión", valor: b.inversion, tono: "fin-info" },
+        ]} />
+        <ListaImportes filas={[
+          ["Ganancia actual", moneda(b.ganancia)],
+          ["Margen", porcentaje(b.margen)],
+        ]} />
+        {b.sinCosto > 0 && <p>Resultado provisional por costos pendientes de registrar.</p>}
       </section>
     </div>
   );
@@ -748,10 +741,12 @@ export default function Reportes({
   rifas,
   version,
   recargar,
+  abrirRifa,
 }: {
   rifas: Rifa[];
   version: number;
   recargar: () => void;
+  abrirRifa: (id: string) => void;
 }) {
   const [rifa, elegirRifa] = useState("");
   const [estado, elegirEstado] = useState<EstadoRifa | "">("");
@@ -774,6 +769,7 @@ export default function Reportes({
   const [tipoPago, filtrarMovimiento] = useState("");
   const [dialogo, mostrar] = useState<
     | { tipo: "exportar" }
+    | { tipo: "rifa"; id: string }
     | {
         tipo: "gasto";
         accion: "registro" | "edicion" | "anulacion";
@@ -854,20 +850,6 @@ export default function Reportes({
           p.historicos.some((n) => numero(n).includes(q)))
       );
     });
-  const descripcion = (
-    importe: number,
-    etiqueta: string,
-    nota: string,
-    tono?: string,
-  ) => (
-    <article className="reporte-indicador" key={etiqueta}>
-      <span>{etiqueta}</span>
-      <strong className={importe < 0 ? "fin-perdida" : tono}>
-        {soles(importe / 100)}
-      </strong>
-      <small>{nota}</small>
-    </article>
-  );
   return (
     <PaginasReporte.Provider value={{ alcance: JSON.stringify([rifa, estado, desde, hasta]), paginas }}>
     <div className="reportes">
@@ -971,44 +953,6 @@ export default function Reportes({
       {consulta?.clave !== clave && <p role="status">Consultando reportes…</p>}
       {reporte && datos && comercial && (
         <>
-          <div className="reporte-indicadores">
-            {descripcion(
-              reporte.total.comprometido,
-              "Total comprometido",
-              "Operaciones vigentes al corte",
-            )}
-            {descripcion(
-              reporte.total.neto,
-              "Ingresos netos cobrados",
-              "Pagos menos devoluciones realizadas",
-              "fin-positivo",
-            )}
-            {descripcion(
-              reporte.total.saldo,
-              "Saldo pendiente de cobranza",
-              "Deuda vigente al corte",
-              "fin-pendiente",
-            )}
-            {descripcion(
-              reporte.total.inversion,
-              "Inversión registrada",
-              "Premios y gastos",
-            )}
-            {descripcion(
-              reporte.total.ganancia,
-              "Ganancia actual",
-              reporte.total.sinCosto
-                ? "Provisional · costos incompletos"
-                : "Según el dinero cobrado",
-              "fin-positivo",
-            )}
-            {descripcion(
-              reporte.total.proyectada,
-              "Ganancia proyectada por cobranza",
-              "Tras cobrar deudas y cumplir devoluciones",
-              "fin-positivo",
-            )}
-          </div>
           {reporte.advertencias.length > 0 && (
             <div className="reporte-avisos">
               {reporte.advertencias.map((aviso) => (
@@ -1037,6 +981,15 @@ export default function Reportes({
 
           {pestana === "Resumen" && (
             <>
+              <div className="reporte-indicadores" aria-label="Balance acumulado al corte">
+                <IndicadorReporte titulo="Total comprometido" valor={solesReporte(reporte.total.comprometido)} nota="Operaciones vigentes al corte" icono={<Receipt aria-hidden />} tono="fin-info" />
+                <IndicadorReporte titulo="Ingresos netos cobrados" valor={solesReporte(reporte.total.neto)} nota="Pagos menos devoluciones realizadas" icono={<Banknote aria-hidden />} tono={reporte.total.neto < 0 ? "fin-perdida" : "fin-positivo"} />
+                <IndicadorReporte titulo="Saldo pendiente de cobranza" valor={solesReporte(reporte.total.saldo)} nota="Deuda vigente al corte" icono={<Clock3 aria-hidden />} tono="fin-pendiente" />
+                <IndicadorReporte titulo="Inversión registrada" valor={solesReporte(reporte.total.inversion)} nota="Costos de premios y gastos" icono={<Coins aria-hidden />} tono="fin-info" />
+                <IndicadorReporte titulo="Ganancia actual" valor={solesReporte(reporte.total.ganancia)} nota={reporte.total.sinCosto ? "Provisional · costos incompletos" : "Ingresos netos menos inversión"} icono={<CircleDollarSign aria-hidden />} tono={reporte.total.ganancia < 0 ? "fin-perdida" : "fin-positivo"} />
+                <IndicadorReporte titulo="Ganancia proyectada por cobranza" valor={solesReporte(reporte.total.proyectada)} nota="Tras cobrar deudas y cumplir devoluciones" icono={<ChartNoAxesCombined aria-hidden />} tono={reporte.total.proyectada < 0 ? "fin-perdida" : "fin-proyeccion"} />
+              </div>
+              {reporte.resumen.length > 0 && <Graficos reporte={reporte} />}
               <section className="reporte-panel">
                 <h2>Movimientos del período</h2>
                 <p>
@@ -1048,14 +1001,16 @@ export default function Reportes({
                 <TablaReporte
                   tabla={resumenPorRifa(reporte)}
                   etiqueta="Resumen acumulado por rifa"
+                  acciones={reporte.resumen.map((r) => <button key={r.id_rifa} type="button" onClick={() => mostrar({ tipo: "rifa", id: r.id_rifa })}>Ver detalle</button>)}
                 />
               </section>
-              <section className="reporte-panel">
-                <h2>Estadísticas</h2>
+              <details className="reporte-panel">
+                <summary>Estadísticas complementarias</summary>
                 <dl className="reporte-estadisticas">
                   {[
                     ["Rifas", reporte.resumen.length],
                     ["Personas únicas", reporte.personas],
+                    ["Participaciones acumuladas", reporte.participaciones.length],
                     [
                       "Números",
                       reporte.resumen.reduce(
@@ -1105,8 +1060,8 @@ export default function Reportes({
                     </div>
                   ))}
                 </dl>
-              </section>
-              {reporte.resumen.length > 0 && <Graficos reporte={reporte} />}
+              </details>
+
               <RendimientoComercial
                 comercial={comercial}
                 conFechas={conFechas}
@@ -1478,6 +1433,14 @@ export default function Reportes({
               </section>
             </>
           )}
+          {dialogo?.tipo === "rifa" && (() => {
+            const detalle = reporte.resumen.find((r) => r.id_rifa === dialogo.id);
+            return detalle && <DetalleReporte titulo={detalle.nombre} cerrar={cerrar}>
+              <p>{estadosRifa[detalle.estado]} · {fecha(detalle.fecha_sorteo)}</p>
+              <ListaImportes filas={indicadores(detalle.balance)} />
+              <button type="button" onClick={() => { cerrar(); abrirRifa(detalle.id_rifa); }}>Abrir rifa</button>
+            </DetalleReporte>;
+          })()}
           {dialogo?.tipo === "exportar" && (
             <Exportar
               reporte={reporte}

@@ -29,8 +29,15 @@ export function Ventana({
   const ventana = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialogo = ventana.current;
+    const origen = document.activeElement;
     dialogo?.showModal();
-    return () => dialogo?.close();
+    return () => {
+      dialogo?.close();
+      if (origen instanceof HTMLElement && origen.isConnected &&
+          (document.activeElement === document.body || dialogo?.contains(document.activeElement))) {
+        origen.focus({ preventScroll: true });
+      }
+    };
   }, []);
   return (
     <dialog

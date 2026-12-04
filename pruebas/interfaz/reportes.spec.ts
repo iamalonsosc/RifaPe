@@ -273,6 +273,7 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   ).toBeDisabled();
   await reporte.getByRole("button", { name: "Limpiar filtros" }).click();
   await reporte.getByLabel("Estado", { exact: true }).selectOption("terminada");
+  await pestañas.getByRole("button", { name: "Resumen", exact: true }).click();
   await expect(monto("Ingresos netos cobrados")).toHaveText(/0\.00/);
   await reporte.getByLabel("Rifa", { exact: true }).selectOption(idOtra);
   await pestañas.getByRole("button", { name: "Resumen", exact: true }).click();
@@ -287,6 +288,7 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   ).toHaveCount(0);
   await reporte.getByLabel("Estado", { exact: true }).selectOption("");
   await reporte.getByLabel("Rifa", { exact: true }).selectOption(idRifa);
+  await pestañas.getByRole("button", { name: "Resumen", exact: true }).click();
   await expect(monto("Ingresos netos cobrados")).toHaveText(/40\.00/);
 
   await pestañas
@@ -361,6 +363,13 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   );
 
   await pestañas.getByRole("button", { name: "Resumen", exact: true }).click();
+  const detalleRifa = reporte.getByRole("table", { name: "Resumen acumulado por rifa" }).getByRole("button", { name: "Ver detalle" });
+  await detalleRifa.click();
+  const panelRifa = page.getByRole("dialog", { name: rifa.nombre });
+  await expect(panelRifa).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(detalleRifa).toBeFocused();
+  await reporte.getByText("Referencias y cálculos comerciales", { exact: true }).click();
   await reporte
     .getByRole("button", { name: /Ayuda.*Recaudación teórica/ })
     .focus();

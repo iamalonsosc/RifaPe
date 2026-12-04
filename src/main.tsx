@@ -25,7 +25,7 @@ function Inicio() {
     [error, setError] = useState("");
   const [tema, setTema] = useState(localStorage.getItem("tema") || "claro"),
     [seccion, ir] = useState<Modulo>("Resumen"),
-    [activa, abrir] = useState<DestinoRifa & { origen?: "Resumen" | "Participantes"; desplazamiento?: number }>(),
+    [activa, abrir] = useState<DestinoRifa & { origen?: "Resumen" | "Participantes" | "Reportes"; desplazamiento?: number }>(),
     [nuevo, crear] = useState(false);
   const [datos, guardarDatos] = useState<{
     cuenta: string;
@@ -220,7 +220,10 @@ function Inicio() {
       {cuentaReportes === sesion && (
         <Activity mode={seccion === "Reportes" && !elegida ? "visible" : "hidden"}>
           <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
-            <Reportes rifas={ordenadas} version={version} recargar={recargar} />
+            <Reportes rifas={ordenadas} version={version} recargar={recargar} abrirRifa={(id) => {
+              abrir({ id, origen: "Reportes", desplazamiento: window.scrollY });
+              window.scrollTo(0, 0);
+            }} />
           </Suspense>
         </Activity>
       )}
@@ -239,6 +242,10 @@ function Inicio() {
             requestAnimationFrame(() => window.scrollTo(0, activa?.desplazamiento ?? 0));
           } : undefined}
           volverARifas={() => navegar("Rifas")}
+          volverAReportes={activa?.origen === "Reportes" ? () => {
+            abrir(undefined);
+            requestAnimationFrame(() => window.scrollTo(0, activa.desplazamiento ?? 0));
+          } : undefined}
           volverAlResumen={
             activa?.origen === "Resumen" ? () => navegar("Resumen") : undefined
           }

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Campo } from "./controles";
 import { Ventana } from "./controles-financieros";
-import { localPeru } from "./datos";
+import { localPeru, soles } from "./datos";
 import { Paginacion } from "./paginacion";
 import { textoCelda, vistaSinIdentificadores, type Tabla } from "./tablas-reportes";
 
@@ -101,4 +101,43 @@ export function DetalleReporte({ titulo, cerrar, children }: {
   children: ReactNode;
 }) {
   return <Ventana titulo={titulo} cerrar={cerrar} clase="reporte-detalle">{children}</Ventana>;
+}
+
+export function IndicadorReporte({ titulo, valor, nota, icono, tono, ayuda, seleccionar, activo }: {
+  titulo: string;
+  valor: ReactNode;
+  nota?: string;
+  icono?: ReactNode;
+  tono?: string;
+  ayuda?: ReactNode;
+  seleccionar?: () => void;
+  activo?: boolean;
+}) {
+  const contenido = <>
+    <span className="reporte-indicador-titulo">{icono}{titulo}{ayuda}</span>
+    <strong className={tono}>{valor}</strong>
+    {nota && <small>{nota}</small>}
+  </>;
+  return seleccionar
+    ? <button className="reporte-indicador" type="button" aria-pressed={activo} onClick={seleccionar}>{contenido}</button>
+    : <article className="reporte-indicador">{contenido}</article>;
+}
+
+export const solesReporte = (centimos: number) => soles(centimos / 100);
+
+export function BarrasReporte({ datos, moneda = false }: {
+  datos: { nombre: string; valor: number; tono?: string }[];
+  moneda?: boolean;
+}) {
+  const max = Math.max(0, ...datos.map((d) => Math.abs(d.valor)));
+  if (!datos.length) return <p className="reporte-vacio">No hay datos en este alcance.</p>;
+  return <div className="reporte-barras">
+    {datos.map(({ nombre, valor, tono }) => (
+      <div className="barra-reporte" key={nombre}>
+        <span>{nombre}</span>
+        {max > 0 ? <progress aria-label={nombre} max={max} value={Math.abs(valor)} className={tono ?? (valor < 0 ? "fin-perdida" : undefined)} /> : <span />}
+        <strong className={tono ?? (valor < 0 ? "fin-perdida" : undefined)}>{moneda ? solesReporte(valor) : valor}</strong>
+      </div>
+    ))}
+  </div>;
 }
