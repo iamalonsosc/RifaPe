@@ -341,6 +341,31 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   expect(participante).toContain('state="frozen"');
   expect(participante).toContain("autoFilter");
   expect(participante).toContain("Números con modalidad desconocida");
+  expect(participante).not.toContain("ID de participante");
+  expect(participante).not.toContain(idPersona);
+
+  await reporte.getByLabel("Nombre, teléfono o número").fill("sin coincidencia");
+  await reporte.getByRole("button", { name: "Exportar Excel" }).click();
+  ventana = page.getByRole("dialog", { name: "Exportar Excel" });
+  await ventana.getByRole("radio", { name: "Pestaña actual" }).check();
+  await expect(ventana.getByLabel("Incluir columnas técnicas para auditoría")).not.toBeChecked();
+  descarga = page.waitForEvent("download");
+  await ventana.getByRole("button", { name: "Descargar XLSX" }).click();
+  const filtrado = unzipSync(await readFile((await (await descarga).path())!));
+  const hojaFiltrada = strFromU8(filtrado["xl/worksheets/sheet1.xml"]);
+  expect(hojaFiltrada).toContain("Búsqueda sin coincidencia");
+  expect(hojaFiltrada).not.toContain("009876543");
+  expect(filtrado["xl/worksheets/sheet2.xml"]).toBeUndefined();
+
+  await reporte.getByLabel("Nombre, teléfono o número").fill("007");
+  await reporte.getByRole("button", { name: "Exportar Excel" }).click();
+  ventana = page.getByRole("dialog", { name: "Exportar Excel" });
+  await ventana.getByRole("radio", { name: "Pestaña actual" }).check();
+  await ventana.getByLabel("Incluir columnas técnicas para auditoría").check();
+  descarga = page.waitForEvent("download");
+  await ventana.getByRole("button", { name: "Descargar XLSX" }).click();
+  const auditoria = unzipSync(await readFile((await (await descarga).path())!));
+  expect(strFromU8(auditoria["xl/worksheets/sheet1.xml"])).toContain(idPersona);
 
   await reporte.getByRole("button", { name: "Exportar Excel" }).click();
   ventana = page.getByRole("dialog", { name: "Exportar Excel" });
@@ -531,6 +556,7 @@ test("El cálculo y el XLSX incluyen más de una página de movimientos", async 
       pagos: Array.from({ length: 601 }, (_, i) => ({
         ...pago,
         id_pago: `movimiento-${i}`,
+        referencia: String(i).padStart(5, "0"),
         importe: 0.01,
       })),
     },
@@ -541,9 +567,9 @@ test("El cálculo y el XLSX incluyen más de una página de movimientos", async 
   expect(
     Object.keys(archivos).filter((n) => /worksheets\/sheet\d+\.xml$/.test(n)),
   ).toHaveLength(2);
-  expect(strFromU8(archivos["xl/worksheets/sheet1.xml"])).toContain(
-    "movimiento-600",
-  );
+  const historial = strFromU8(archivos["xl/worksheets/sheet1.xml"]);
+  expect(historial).toContain("00600");
+  expect(historial).not.toContain("movimiento-600");
 });
 
 test("Concilia el caso comercial de 100 números, compras mixtas y proyecciones", async ({

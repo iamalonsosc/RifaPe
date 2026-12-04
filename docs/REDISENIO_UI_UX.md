@@ -56,6 +56,11 @@ La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obt
 - Los supuestos de ventas y cobranza añaden al cálculo vigente la fracción de deuda esperada y descuentan los gastos estimados. Con 100 % de cobranza y sin gastos futuros, la ganancia potencial coincide con la fórmula anterior. Los escenarios son temporales y el simulador mixto conserva su cálculo por modalidad.
 - El punto de equilibrio se abre por separado. La consulta indica si existe inversión conocida, si la cobranza puede cubrirla y si la disponibilidad admite recuperar el faltante. Un precio cero con inversión por recuperar devuelve una cantidad indeterminada y un escenario inalcanzable.
 
+### 07.7 · Excel
+
+- El reporte completo conserva las seis hojas originales y permite elegir una combinación de ellas. Pestaña actual reutiliza el conjunto filtrado de la vista antes de paginar. Las hojas identifican el alcance y mantienen cotizaciones, detalles por número y escenarios comerciales etiquetados como simulaciones.
+- La exportación normal oculta identificadores técnicos. Una opción desactivada por defecto habilita columnas de auditoría. Los importes conservan formato numérico, las fechas usan Lima y los números y referencias se escriben como texto para preservar ceros iniciales y evitar interpretar fórmulas.
+
 ## Etapa 05 · Números, ventas e historial
 
 - Las ventas y reservas confirmadas muestran un aviso flotante y descartable. El aviso de reserva y los boletos reservados usan el ámbar del panel administrativo. Si hay información de participación en vivo, el aviso conserva el detalle hasta cerrarlo.

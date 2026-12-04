@@ -7,6 +7,9 @@ import {
   operaciones,
   pagos,
   participantes,
+  estadoDevolucion,
+  moneda,
+  vistaSinIdentificadores,
   type Celda,
   type HojaReporte,
   type Tabla,
@@ -48,14 +51,18 @@ function escribirCelda(celda: Celda, ref: string, estilo: number) {
     return `<c r="${ref}" s="${estilo}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(celda.slice(0, 32767))}</t></is></c>`;
   }
   if (typeof celda === "number")
-    return `<c r="${ref}" s="${estilo}"><v>${celda}</v></c>`;
+    return Number.isFinite(celda)
+      ? `<c r="${ref}" s="${estilo}"><v>${celda}</v></c>`
+      : "";
   const valor =
     celda.tipo === "fecha"
       ? Date.parse(String(celda.valor) + "T00:00:00Z") / 86400000 + 25569
       : celda.tipo === "fechaHora"
         ? (Date.parse(String(celda.valor)) - 5 * 3600000) / 86400000 + 25569
         : celda.valor;
-  return `<c r="${ref}" s="${formato[celda.tipo]}"><v>${valor}</v></c>`;
+  return Number.isFinite(Number(valor))
+    ? `<c r="${ref}" s="${formato[celda.tipo]}"><v>${valor}</v></c>`
+    : "";
 }
 
 function escribirHoja(
@@ -79,9 +86,7 @@ function escribirHoja(
       : [["No existen resultados para los filtros aplicados."]]),
   ];
   if (resumen && !totalRifas)
-    filas.splice(encabezado, 0, [
-      "No existen rifas para los filtros aplicados.",
-    ]);
+    filas.push(["No existen rifas para los filtros aplicados."]);
   const finTabla =
     encabezado + (resumen ? totalRifas + 1 : Math.max(1, tabla.filas.length));
   const titulos = new Set([0, encabezado - 1]);
@@ -157,6 +162,13 @@ const generarTabla: Record<HojaReporte, (r: ReporteFinanciero) => Tabla> = {
   Ganadores: ganadores,
   "Cancelaciones y anulaciones": bajas,
 };
+export type OpcionesExcel = {
+  tecnicas?: boolean;
+  responsable?: (id: string) => string;
+  modalidad?: string;
+  secciones?: Partial<Record<HojaReporte, SeccionComercial[]>>;
+};
+
 export function crearExcel(
   reporte: ReporteFinanciero,
   hojas: readonly HojaReporte[],
@@ -164,6 +176,7 @@ export function crearExcel(
   generado: string,
   comercial?: Comercial,
   conFechas = false,
+  opciones: OpcionesExcel = {},
 ) {
   if (!hojas.length) throw Error("Selecciona al menos una hoja.");
   const ids = hojas.map((_, i) => i + 1);
@@ -218,9 +231,74 @@ export function crearExcel(
       secciones = [
         {
           titulo: "Detalle individual por número",
-          tabla: tablaNumerosComerciales(reporte, comercial),
+          tabla: tablaNumerosComerciales(
+            reporte,
+            comercial,
+            reporte.operaciones,
+            opciones.modalidad,
+          ),
         },
       ];
+    }
+    if (h === "Ganadores") {
+      const sorteados = new Set(
+        reporte.resultadosAlCorte
+          .filter((r) => r.ganador)
+          .map((r) => r.id_premio_rifa),
+      );
+      secciones.push({
+        titulo: "Premios al corte",
+        tabla: {
+          columnas: ["Premio", "Rifa", "Orden", "Estado", "ID de premio"],
+          filas: reporte.premios.map((p) => [
+            p.nombre,
+            reporte.nombreRifa(p.id_rifa),
+            p.orden_sorteo,
+            p.estado === "sorteado" || sorteados.has(p.id_premio_rifa)
+              ? "Sorteado"
+              : "Pendiente",
+            p.id_premio_rifa,
+          ]),
+        },
+      });
+    }
+    if (h === "Historial de pagos") {
+      secciones.push({
+        titulo: "Devoluciones pendientes al corte",
+        tabla: {
+          columnas: [
+            "Participante",
+            "Rifa",
+            "Acordado",
+            "Devuelto",
+            "Pendiente",
+            "Estado",
+            "ID de operación",
+          ],
+          filas: [...reporte.cuentas.values()]
+            .filter((c) => c.pendiente > 0)
+            .map((c) => {
+              const op = reporte.operacionesPorId.get(c.id)!;
+              return [
+                reporte.nombrePersona(op.idPersona),
+                reporte.nombreRifa(op.idRifa),
+                moneda(c.comprometido),
+                moneda(c.devuelto),
+                moneda(c.pendiente),
+                estadoDevolucion(c),
+                c.id,
+              ];
+            }),
+        },
+      });
+    }
+    secciones.push(...(opciones.secciones?.[h] ?? []));
+    if (!opciones.tecnicas) {
+      tabla = vistaSinIdentificadores(tabla, opciones.responsable);
+      secciones = secciones.map((s) => ({
+        ...s,
+        tabla: vistaSinIdentificadores(s.tabla, opciones.responsable),
+      }));
     }
     guardar(
       `xl/worksheets/sheet${i + 1}.xml`,
@@ -244,6 +322,7 @@ export function descargarExcel(
   rifa: string,
   comercial?: Comercial,
   conFechas = false,
+  opciones: OpcionesExcel = {},
 ) {
   const generado = new Date().toISOString();
   const archivo = crearExcel(
@@ -253,6 +332,7 @@ export function descargarExcel(
     generado,
     comercial,
     conFechas,
+    opciones,
   );
   const url = URL.createObjectURL(
     new Blob([new Uint8Array(archivo)], {
