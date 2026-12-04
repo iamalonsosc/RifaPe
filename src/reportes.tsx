@@ -17,6 +17,7 @@ import {
 } from "./datos";
 import { normalizar, type DestinoRifa } from "./datos-participantes";
 import { filtrosParticipantesIniciales, ReporteParticipantes } from "./reportes-participantes";
+import { filtrosPagosIniciales, ReportePagos } from "./reportes-pagos";
 import { EditorPremio } from "./editor-premio";
 import {
   calcularComercial,
@@ -50,14 +51,11 @@ import {
 } from "./finanzas";
 import {
   bajas,
-  estadoDevolucion,
   ganadores,
   fechaHora,
   hojasReporte,
   indicadores,
-  modalidadDevolucion,
   movimientosPeriodo,
-  pagos,
   resumenPorRifa,
   tablaCostos,
   tablaGastos,
@@ -743,6 +741,7 @@ function PremioDesdeReporte({
 
 export default function Reportes({
   rifas,
+  cuenta,
   version,
   recargar,
   abrirRifa,
@@ -753,6 +752,7 @@ export default function Reportes({
   recargar: () => void;
   abrirRifa: (destino: DestinoRifa) => void;
   abrirPerfil: (id: string) => void;
+  cuenta: string;
 }) {
   const [rifa, elegirRifa] = useState("");
   const [estado, elegirEstado] = useState<EstadoRifa | "">("");
@@ -772,7 +772,7 @@ export default function Reportes({
   const [estadoOperacion, filtrarOperacion] = useState("");
   const [modalidad, filtrarModalidad] = useState("");
   const [porNumero, cambiarVista] = useState(false);
-  const [tipoPago, filtrarMovimiento] = useState("");
+  const [filtrosPagos, cambiarFiltrosPagos] = useState(filtrosPagosIniciales);
   const [dialogo, mostrar] = useState<
     | { tipo: "exportar" }
     | { tipo: "rifa"; id: string }
@@ -843,6 +843,7 @@ export default function Reportes({
     desde ? "Desde " + desde : "Sin fecha inicial",
     hasta ? "Hasta " + hasta : "Hasta hoy",
   ].join(" · ");
+  const responsable = (id?: string | null) => id === cuenta && datos?.administradora ? datos.administradora : "Nombre no registrado";
   const cerrar = () => mostrar(undefined);
   const completar = () => {
     cerrar();
@@ -1204,75 +1205,9 @@ export default function Reportes({
             </section>
           )}
           {pestana === "Pagos y abonos" && (
-            <section className="reporte-panel">
-              <h2>Pagos y abonos</h2>
-              <Campo titulo="Tipo de movimiento">
-                <select
-                  value={tipoPago}
-                  onChange={(e) => filtrarMovimiento(e.target.value)}
-                >
-                  <option value="">Todos</option>
-                  {["Pago", "Abono", "Devolución realizada"].map((e) => (
-                    <option key={e}>{e}</option>
-                  ))}
-                </select>
-              </Campo>
-              <TablaReporte
-                filtro={tipoPago}
-                tabla={pagos(
-                  reporte,
-                  reporte.movimientos.filter(
-                    (m) => !tipoPago || m.tipo === tipoPago,
-                  ),
-                )}
-                etiqueta="Movimientos de dinero"
-              />
-              <h3>Devoluciones pendientes al corte</h3>
-              <p>
-                {soles(reporte.total.pendienteDevolucion / 100)} comprometidos
-                por devolver.
-              </p>
-              {(() => {
-                const pendientes = [...reporte.cuentas.values()].filter(
-                  (c) => c.pendiente,
-                );
-                return (
-                  <TablaReporte
-                    etiqueta="Devoluciones pendientes"
-                    tabla={{
-                      columnas: [
-                        "Rifa",
-                        "Participante",
-                        "Modalidad",
-                        "Estado",
-                        "Pendiente",
-                      ],
-                      filas: pendientes.map((c) => {
-                        const op = reporte.operacionesPorId.get(c.id)!;
-                        return [
-                          reporte.nombreRifa(op.idRifa),
-                          reporte.nombrePersona(op.idPersona),
-                          modalidadDevolucion(c),
-                          estadoDevolucion(c),
-                          { tipo: "moneda", valor: c.pendiente / 100 },
-                        ];
-                      }),
-                    }}
-                    acciones={pendientes.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() =>
-                          mostrar({ tipo: "devolucion", id: c.id })
-                        }
-                      >
-                        Gestionar
-                      </button>
-                    ))}
-                  />
-                );
-              })()}
-            </section>
+            <ReportePagos reporte={reporte} datos={datos} rifa={rifa} filtros={filtrosPagos}
+              cambiar={cambiarFiltrosPagos} gestionar={(id) => mostrar({ tipo: "devolucion", id })}
+              abrirRifa={abrirRifa} responsable={responsable} />
           )}
           {pestana === "Ganadores" && (
             <section className="reporte-panel">
@@ -1497,7 +1432,7 @@ export default function Reportes({
                           : "Anulación"}
                     </strong>
                     <p>
-                      {fecha(h.fecha_registro)} · {datos.administradora}
+                      {fecha(h.fecha_registro)} · {responsable(h.id_perfil)}
                     </p>
                     {h.motivo && <p>Motivo {h.motivo}</p>}
                     {h.anterior && (
@@ -1542,13 +1477,14 @@ export default function Reportes({
               );
             })()}
           {dialogo?.tipo === "devolucion" && (
-            <Ventana titulo="Devoluciones de la operación" cerrar={cerrar}>
+            <DetalleReporte titulo="Devoluciones de la operación" cerrar={cerrar}>
               <GestionDevolucionReporte
                 datos={datos}
                 id={dialogo.id}
                 completar={completar}
+                responsable={responsable}
               />
-            </Ventana>
+            </DetalleReporte>
           )}
         </>
       )}
@@ -1561,10 +1497,12 @@ function GestionDevolucionReporte({
   datos,
   id,
   completar,
+  responsable,
 }: {
   datos: FuentesReportes;
   id: string;
   completar: () => void;
+  responsable: (id?: string | null) => string;
 }) {
   const cuenta = useMemo(
     () => calcularReporte(datos, { desde: "", hasta: "" }).cuentas.get(id),
@@ -1576,7 +1514,7 @@ function GestionDevolucionReporte({
     <>
       {datos.ventas.some(
         (v) => v.id_venta === id && v.estado === "cancelada",
-      ) && <DetalleDevolucion cuenta={cuenta} recargar={completar} />}
+      ) && <DetalleDevolucion cuenta={cuenta} recargar={completar} responsable={responsable} />}
       {datos.devoluciones
         .filter((d) => d.id_venta === id && d.estado === "pendiente")
         .map((d) => (

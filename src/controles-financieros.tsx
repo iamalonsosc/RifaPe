@@ -250,9 +250,11 @@ export function DecisionDevolucion({
 export function DetalleDevolucion({
   cuenta,
   recargar,
+  responsable = (id) => id,
 }: {
   cuenta: CuentaDevolucion;
   recargar: () => void;
+  responsable?: (id: string) => string;
 }) {
   const [accion, elegir] = useState<"ampliar" | "registrar">();
   const solicitud = useRef<string | null>(null);
@@ -275,7 +277,7 @@ export function DetalleDevolucion({
             {cuenta.historial.map((c) => (
               <li key={c.id_revision}>
                 {fecha(c.fecha_registro)} · {modalidades[c.modalidad]} ·{" "}
-                {soles(c.importe)} · {c.motivo} · {c.id_perfil}
+                {soles(c.importe)} · {c.motivo} · {responsable(c.id_perfil)}
               </li>
             ))}
           </ul>
@@ -288,7 +290,7 @@ export function DetalleDevolucion({
             {cuenta.desembolsos.map((d) => (
               <li key={d.id_movimiento}>
                 {fecha(d.fecha_efectiva)} · {soles(d.importe)} ·{" "}
-                {[d.metodo, d.referencia, d.observaciones, d.id_perfil]
+                {[d.metodo, d.referencia, d.observaciones, responsable(d.id_perfil)]
                   .filter(Boolean)
                   .join(" · ")}
               </li>

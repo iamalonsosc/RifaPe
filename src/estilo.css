@@ -2298,6 +2298,11 @@ button.reporte-indicador { text-align: start; }
 .reporte-valor[data-multilinea] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: pre-line; }
 .reporte-acordeon { margin-top: 1rem; }
 .reporte-acordeon[open] > summary { margin-bottom: .75rem; }
+.reporte-evolucion { display: grid; gap: .75rem; max-height: 26rem; overflow: auto; }
+.reporte-evolucion section { padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; }
+.reporte-evolucion h4 { margin: 0 0 .5rem; }
+.reporte-metodos { display: flex; gap: .5rem; }
+.reporte-metodos img { width: 2rem; height: 2rem; object-fit: contain; border-radius: .3rem; }
 .reporte-acciones { white-space: nowrap; }
 .reporte-paginacion { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .75rem; padding-top: .8rem; }
 .reporte-paginacion .pie-historial { flex: 1 1 24rem; min-width: 0; }

@@ -257,6 +257,7 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   const pagos = reporte.getByRole("table", { name: "Movimientos de dinero" });
   await expect(pagos.getByRole("row")).toHaveCount(2);
   await expect(pagos.getByText("0001")).toBeVisible();
+  await expect(monto("Ingresos netos")).toHaveText(/20\.00/);
   await expect(pagos.getByRole("columnheader", { name: "ID de movimiento" })).toHaveCount(0);
   await expect(reporte.getByLabel("Registros por página").first()).toHaveValue("10");
   expect(solicitudes).toBe(1);
@@ -421,6 +422,7 @@ test("Reportes conserva filtros, distingue cortes de Perú y descarga hojas XLSX
   await pestañas
     .getByRole("button", { name: "Pagos y abonos", exact: true })
     .click();
+  await reporte.getByText(/Devoluciones pendientes al corte/).click();
   await reporte.getByRole("button", { name: "Gestionar", exact: true }).click();
   const devolucion = page.getByRole("dialog", {
     name: "Devoluciones de la operación",

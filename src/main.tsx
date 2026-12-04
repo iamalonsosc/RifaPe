@@ -222,7 +222,7 @@ function Inicio() {
       {cuentaReportes === sesion && (
         <Activity mode={seccion === "Reportes" && !elegida ? "visible" : "hidden"}>
           <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
-            <Reportes rifas={ordenadas} version={version} recargar={recargar} abrirRifa={(destino) => {
+            <Reportes rifas={ordenadas} cuenta={sesion} version={version} recargar={recargar} abrirRifa={(destino) => {
               abrir({ ...destino, origen: "Reportes", desplazamiento: window.scrollY });
               window.scrollTo(0, 0);
             }} abrirPerfil={(id) => {
