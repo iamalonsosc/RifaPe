@@ -1,0 +1,119 @@
+.laboratorio {
+  max-width: 74rem;
+  margin: 0 auto;
+}
+.laboratorio > p {
+  color: var(--muted);
+  margin: 0.25rem 0 1.25rem;
+}
+.columnas-lab {
+  display: grid;
+  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.ajustes-lab,
+.ajustes-lab fieldset {
+  display: grid;
+  gap: 0.8rem;
+}
+.ajustes-lab fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+.ajustes-lab label {
+  display: block;
+}
+.ajustes-lab select,
+.ajustes-lab input[type="number"] {
+  width: 100%;
+}
+.escenario-lab {
+  min-width: 0;
+}
+.escenario-lab:fullscreen {
+  overflow: auto;
+  padding: 1rem;
+  background: var(--bg);
+}
+.escenario-lab:fullscreen .maquina {
+  width: min(47vh, 530px, 90%);
+}
+.escenario-lab .transmision {
+  position: relative;
+  overflow: hidden;
+}
+.cabecera-lab,
+.acciones-lab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.cabecera-lab {
+  justify-content: space-between;
+}
+.cabecera-lab h2,
+.diagnostico-lab h2,
+.ajustes-lab h2 {
+  margin: 0;
+}
+.acciones-lab button:not(.principal) {
+  color: var(--ink);
+}
+.resultado-lab {
+  min-height: 3rem;
+  display: grid;
+  align-content: center;
+}
+.diagnostico-lab dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.85rem;
+}
+.diagnostico-lab dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.diagnostico-lab dd {
+  margin: 0.2rem 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.confeti-lab {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.confeti-lab i {
+  position: absolute;
+  left: calc(3% + var(--i) * 6%);
+  top: 20%;
+  width: 0.4rem;
+  height: 0.7rem;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .confeti-lab i {
+    animation: confeti-lab 0.95s ease-out calc(var(--i) * 12ms);
+  }
+  @keyframes confeti-lab {
+    from {
+      opacity: 1;
+      transform: translateY(-2rem) rotate(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(13rem) rotate(220deg);
+    }
+  }
+}
+@media (max-width: 760px) {
+  .columnas-lab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

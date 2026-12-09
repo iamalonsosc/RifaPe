@@ -1712,7 +1712,18 @@ summary[data-operacion="Ventas"] {
 .cristal canvas {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
 }
+.cuerpo-esfera { position: relative; }
+.salida-oficial { left: 50%; top: 94%; transform: translate(-50%, -50%); }
+@keyframes extraer-pelota {
+  from { left: var(--origen-x, 50%); top: var(--origen-y, 50%); transform: translate(-50%, -50%) scale(.42); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .maquina.mezclando .salida-oficial { animation: extraer-pelota .6s ease-out; }
+}
+.transmision:fullscreen .maquina { width: min(50vh, 540px, 90%); }
 
 .disponibilidad {
   max-width: 980px;

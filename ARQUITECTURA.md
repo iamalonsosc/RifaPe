@@ -17,7 +17,7 @@ Aplicación de una sola página con React 19, TypeScript y Vite. Supabase aporta
 | Reportes administrativos | `src/reportes.tsx`, `src/controles-reportes.tsx`, `src/reportes-{participantes,pagos,ganadores,rentabilidad}.tsx`, `src/finanzas.ts`, `src/comercial.ts`, `src/tablas-reportes.ts`, `src/excel-reportes.ts` | Alcance por rifa y estado, cortes de Perú, cálculos en céntimos, las seis pestañas y exportación XLSX. |
 | Boletos y transmisión | `src/boletos.tsx`, `src/plataformas.tsx` | Plantilla, consulta pública, descargas, catálogo y envío del organizador. |
 | Disponibilidad pública | `src/disponibilidad.tsx`, `src/catalogo-premios.tsx` | Configuración por propietaria, inventario de `numero_rifa` y catálogo compartido con boletos. |
-| Sorteo en vivo | `src/sorteo.tsx`, `src/tombola.tsx` | PostgreSQL determina candidatos y resultados. Canvas representa los números; la pantalla consulta los cambios durante el evento. |
+| Sorteo en vivo y laboratorio | `src/sorteo.tsx`, `src/tombola.tsx`, `src/motor-tombola.ts`, `src/laboratorio-sorteo.tsx` | PostgreSQL determina candidatos y resultados oficiales. Canvas 2D conserva las posiciones por número y recibe la selección como dato. El laboratorio usa el mismo motor con un conjunto ficticio en memoria y el acceso administrativo existente. |
 | Compartido | `src/datos.ts`, `src/controles.tsx`, `src/ayuda.tsx`, `src/estilo.css` | Cliente Supabase, lecturas paginadas, RPC, formatos y componentes reutilizables. |
 
 El panel aplica su paleta y tipografía bajo `.app`. Los estilos base siguen sirviendo a las consultas públicas y a las plantillas de boletos. La sesión sigue usando Supabase Auth y el tema se guarda en la preferencia local existente `tema`.

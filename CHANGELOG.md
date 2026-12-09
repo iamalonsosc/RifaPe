@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 9 de diciembre de 2026 · Etapa 1 de sorteos local | Tómbola persistente durante la transición al ganador, repintado adaptativo y laboratorio administrativo con datos ficticios. [Diagnóstico y verificación](docs/SORTEO_ETAPA_1.md). |
 | 8 de diciembre de 2026 · Rentabilidad local | Mis ganancias y Gastos e inversión sustituyen las vistas de simulación. Recuperación de inversión con costos completos, resultado provisional tras el sorteo si queda una regularización y edición directa de costos de premios. Se conserva Excel. |
 | 6 de diciembre de 2026 · Mejora 05.3 local | Reportes abre una rifa, simplifica el Resumen, separa teléfonos, precisa la cronología y distingue la cobranza vigente de las devoluciones. Incluye el [informe y la conciliación de solo lectura](docs/REPORTES_05_3.md). |
 | 4 de diciembre de 2026 · Mejora 05.2 local | Reportes con encabezado compacto, cuatro indicadores en Resumen, gráficos ligeros, tablas adaptadas a móvil y detalle cronológico de participante. Rentabilidad se organiza en cuatro vistas internas. Los historiales usan la fecha del evento antes de paginar. |

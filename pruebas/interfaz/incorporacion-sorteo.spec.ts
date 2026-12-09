@@ -378,10 +378,25 @@ for (const inmediata of [true, false]) {
         { exact: true },
       ),
     ).toBeVisible();
+    const lienzo = await nueva.locator("canvas").elementHandle();
+    const esferaPintada = () => lienzo!.evaluate((c) => c.isConnected &&
+      c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((a, i) => i % 4 === 3 && a > 0));
+    const historial = Promise.withResolvers<void>();
+    await nueva.route("**/rest/v1/vw_historial_ganadores?**", async (ruta) => {
+      await historial.promise;
+      await ruta.fallback();
+    });
+    const consultando = nueva.waitForRequest("**/rest/v1/vw_historial_ganadores?**");
     await nueva.getByRole("button", { name: "Sacar siguiente número" }).click();
-    await expect(
-      nueva.getByText("Número ganador", { exact: true }),
-    ).toBeVisible();
+    await consultando;
+    try {
+      await expect(nueva.locator(".cristal canvas")).toBeVisible({ timeout: 1000 });
+      expect(await esferaPintada()).toBe(true);
+    } finally {
+      historial.resolve();
+    }
+    await expect(nueva.getByText("Número ganador", { exact: true })).toBeVisible();
+    expect(await esferaPintada()).toBe(true);
     await vender(operaciones, 64);
     await expect(
       operaciones.getByText(

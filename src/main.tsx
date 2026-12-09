@@ -18,13 +18,16 @@ import "./biblioteca-rifas.css";
 import "./administracion-rifa.css";
 
 const Reportes = lazy(() => import("./reportes"));
+const Laboratorio = lazy(() => import("./laboratorio-sorteo"));
+const rutaLaboratorio = "/admin/simulador-sorteo";
+const esRutaLaboratorio = () => location.pathname.replace(/\/$/, "") === rutaLaboratorio;
 
 function Inicio() {
   const [sesion, setSesion] = useState<string | null | undefined>(undefined),
     [perfilCargado, setPerfilCargado] = useState<string | null>(null),
     [error, setError] = useState("");
   const [tema, setTema] = useState(localStorage.getItem("tema") || "claro"),
-    [seccion, ir] = useState<Modulo>("Resumen"),
+    [seccion, ir] = useState<Modulo>(() => esRutaLaboratorio() ? "Laboratorio de sorteos" : "Resumen"),
     [activa, abrir] = useState<DestinoRifa & { origen?: "Resumen" | "Participantes" | "Reportes"; desplazamiento?: number }>(),
     [nuevo, crear] = useState(false);
   const [datos, guardarDatos] = useState<{
@@ -42,6 +45,17 @@ function Inicio() {
   const [idEstadisticas, filtrarResumen] = useState(""),
     [version, actualizar] = useState(0);
   const [cuentaReportes, abrirReportes] = useState<string>();
+  const enLaboratorio = seccion === "Laboratorio de sorteos";
+  useEffect(() => {
+    function volver(evento: PopStateEvent) {
+      if (esRutaLaboratorio() === enLaboratorio) return;
+      ir(esRutaLaboratorio() ? "Laboratorio de sorteos" : evento.state?.modulo ?? "Resumen");
+      abrir(undefined);
+      crear(false);
+    }
+    window.addEventListener("popstate", volver);
+    return () => window.removeEventListener("popstate", volver);
+  }, [enLaboratorio]);
   const [saltoDesdeReportes, abrirPerfilDesdeReportes] = useState<{ cuenta: string; id: string; desplazamiento: number }>();
   const perfilDesdeReportes = saltoDesdeReportes?.cuenta === sesion ? saltoDesdeReportes : undefined;
   const datosCuenta = datos?.cuenta === sesion ? datos : undefined;
@@ -116,7 +130,7 @@ function Inicio() {
     };
   }, [sesion]);
   useEffect(() => {
-    if (!sesion || perfilCargado !== sesion) return;
+    if (!sesion || perfilCargado !== sesion || enLaboratorio) return;
     const cuenta = sesion;
     let vigente = true;
     async function cargar() {
@@ -139,7 +153,7 @@ function Inicio() {
     return () => {
       vigente = false;
     };
-  }, [sesion, perfilCargado, version]);
+  }, [sesion, perfilCargado, version, enLaboratorio]);
   if (!db || !sesion || perfilCargado !== sesion)
     return (
       <main className="acceso">
@@ -197,6 +211,10 @@ function Inicio() {
     );
   const elegida = rifas.find((r) => r.id_rifa === activa?.id);
   function navegar(s: Modulo) {
+    if ((s === "Laboratorio de sorteos") !== enLaboratorio) {
+      history.replaceState({ modulo: seccion }, "");
+      history.pushState({ modulo: s }, "", enLaboratorio ? "/" : rutaLaboratorio);
+    }
     if (s === "Reportes" && sesion) abrirReportes(sesion);
     abrirPerfilDesdeReportes(undefined);
     ir(s);
@@ -217,7 +235,7 @@ function Inicio() {
       }}
     >
       {error && <p role="alert">{error}</p>}
-      {errorConsulta && (seccion !== "Rifas" || elegida || nuevo) && (
+      {errorConsulta && !enLaboratorio && (seccion !== "Rifas" || elegida || nuevo) && (
         <p role="alert">{errorConsulta}</p>
       )}
       {cuentaReportes === sesion && !datosCuenta && cargandoRifas && seccion === "Reportes" && <p role="status">Consultando rifas…</p>}
@@ -235,7 +253,9 @@ function Inicio() {
           </Suspense>
         </Activity>
       )}
-      {elegida ? (
+      {enLaboratorio ? (
+        <Suspense fallback={<p role="status">Abriendo laboratorio…</p>}><Laboratorio key={sesion} /></Suspense>
+      ) : elegida ? (
         <PanelRifa
           key={elegida.id_rifa}
           rifa={elegida}
