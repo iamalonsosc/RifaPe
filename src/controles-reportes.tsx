@@ -14,6 +14,7 @@ import { listarNumeros, type ReporteFinanciero } from "./finanzas";
 import { Paginacion } from "./paginacion";
 import {
   textoCelda,
+  porcentaje,
   vistaSinIdentificadores,
   type Celda,
   type Tabla,
@@ -54,6 +55,8 @@ const tonosEstado: Record<string, string> = {
   Convertida: "fin-info",
   Cancelada: "reporte-neutro",
   Anulada: "fin-perdida",
+  Vencida: "reporte-neutro",
+  "Anulación parcial": "fin-perdida",
   Anulado: "fin-perdida",
   Emitido: "fin-positivo",
   "Pendiente de emisión": "fin-pendiente",
@@ -136,7 +139,9 @@ export function TablaReporte({
   contenido,
   columnasSecundarias = [],
   filtro = "",
+  estable = false,
 }: {
+  estable?: boolean;
   tabla: Tabla;
   etiqueta: string;
   acciones?: ReactNode[];
@@ -174,6 +179,7 @@ export function TablaReporte({
         className="reporte-tabla"
         role="region"
         aria-label={etiqueta}
+        data-estable={estable || undefined}
         data-responsiva={columnasSecundarias.length > 0 || undefined}
         tabIndex={0}
       >
@@ -206,6 +212,14 @@ export function TablaReporte({
                       "Boleto",
                     ].includes(columnas[j]) && typeof texto === "string"
                       ? tonosEstado[texto.split(" · ")[0]]
+                      : undefined;
+                  const ayuda =
+                    estable &&
+                    ["Operación", "Estado"].includes(columnas[j]) &&
+                    (texto === "Cancelada" ||
+                      texto === "Anulada" ||
+                      texto === "Anulación parcial")
+                      ? texto
                       : undefined;
                   const perdida =
                     typeof c === "object" &&
@@ -245,6 +259,7 @@ export function TablaReporte({
                           {texto}
                         </span>
                       )}
+                      {ayuda && <Ayuda tema={ayuda} />}
                     </td>
                   );
                 })}
@@ -270,14 +285,24 @@ export function TablaReporte({
 export function DetalleReporte({
   titulo,
   cerrar,
+  encabezado,
+  cerrarFuera,
   children,
 }: {
+  cerrarFuera?: boolean;
   titulo: string;
   cerrar: () => void;
+  encabezado?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Ventana titulo={titulo} cerrar={cerrar} clase="reporte-detalle">
+    <Ventana
+      titulo={titulo}
+      cerrar={cerrar}
+      clase="reporte-detalle"
+      cerrarFuera={cerrarFuera}
+      encabezado={encabezado}
+    >
       {children}
     </Ventana>
   );
@@ -329,6 +354,178 @@ export function IndicadorReporte({
 
 export const solesReporte = (centimos: number) => soles(centimos / 100);
 
+type SegmentoReporte = { nombre: string; valor: number; tono?: string };
+
+export function DistribucionReporte({
+  segmentos,
+  dona = false,
+  porcentajes = false,
+  formato = (valor) => valor,
+}: {
+  formato?: (valor: number) => ReactNode;
+  segmentos: SegmentoReporte[];
+  dona?: boolean;
+  porcentajes?: boolean;
+}) {
+  const total = segmentos.reduce((suma, grupo) => suma + grupo.valor, 0);
+  let recorrido = 0;
+  return (
+    <div
+      className={
+        dona ? "reporte-distribucion-dona" : "reporte-distribucion-lineal"
+      }
+    >
+      {dona ? (
+        <div className="reporte-dona" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="49" className="reporte-dona-fondo" />
+            {segmentos
+              .filter((s) => s.valor > 0)
+              .map(({ nombre, valor, tono }) => {
+                const longitud = (valor / total) * 100;
+                const inicio = recorrido;
+                recorrido += longitud;
+                return (
+                  <circle
+                    key={nombre}
+                    cx="60"
+                    cy="60"
+                    r="49"
+                    pathLength="100"
+                    className={tono}
+                    strokeDasharray={
+                      longitud === 100
+                        ? "100 0"
+                        : `${Math.max(0, longitud - 0.8)} 100`
+                    }
+                    strokeDashoffset={-inicio}
+                  />
+                );
+              })}
+          </svg>
+          <div>
+            <strong>{total}</strong>
+            <small>Números</small>
+          </div>
+        </div>
+      ) : (
+        <div className="reporte-distribucion" aria-hidden="true">
+          {segmentos
+            .filter((s) => s.valor > 0)
+            .map(({ nombre, valor, tono }) => (
+              <span key={nombre} className={tono} style={{ flexGrow: valor }} />
+            ))}
+        </div>
+      )}
+      <ul className="reporte-leyenda">
+        {segmentos.map(({ nombre, valor, tono }) => (
+          <li key={nombre}>
+            <span className={tono} aria-hidden="true" />
+            <span>
+              {nombre}
+              {porcentajes && total > 0 && (
+                <small>
+                  {(total > 0 ? valor / total : 0).toLocaleString("es-PE", {
+                    style: "percent",
+                    maximumFractionDigits: 2,
+                  })}
+                </small>
+              )}
+            </span>
+            <strong>{formato(valor)}</strong>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function AvanceImportes({
+  titulo,
+  realizado,
+  pendiente,
+  etiqueta,
+  etiquetaTotal,
+  vacio,
+}: {
+  titulo: string;
+  realizado: number;
+  pendiente: number;
+  etiqueta: string;
+  etiquetaTotal: string;
+  vacio: string;
+}) {
+  const total = realizado + pendiente;
+  const avance = total > 0 ? textoCelda(porcentaje(realizado / total)) : null;
+  return (
+    <section className="reporte-panel reporte-avance">
+      <div className="reporte-seccion-cabecera">
+        <h3>{titulo}</h3>
+        {avance && <strong className="fin-positivo">{avance}</strong>}
+      </div>
+      {total > 0 ? (
+        <>
+          <div
+            className="reporte-distribucion"
+            role="progressbar"
+            aria-label={titulo}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Number(((100 * realizado) / total).toFixed(2))}
+          >
+            {realizado > 0 && (
+              <span className="fin-positivo" style={{ flexGrow: realizado }} />
+            )}
+            {pendiente > 0 && (
+              <span className="fin-pendiente" style={{ flexGrow: pendiente }} />
+            )}
+          </div>
+          <div className="reporte-extremos">
+            <span>
+              {etiqueta}
+              <strong className="fin-positivo">
+                {solesReporte(realizado)}
+              </strong>
+            </span>
+            <span>
+              Pendiente
+              <strong className="fin-pendiente">
+                {solesReporte(pendiente)}
+              </strong>
+            </span>
+          </div>
+          <small>
+            {etiquetaTotal} · {solesReporte(total)}
+          </small>
+        </>
+      ) : (
+        <p>{vacio}</p>
+      )}
+    </section>
+  );
+}
+
+export function ColumnasImporte({ datos }: { datos: SegmentoReporte[] }) {
+  const maximo = Math.max(...datos.map((d) => Math.abs(d.valor)), 1);
+  return (
+    <ul className="reporte-columnas-importe">
+      {datos.map(({ nombre, valor, tono }) => (
+        <li key={nombre}>
+          <strong className={tono}>{solesReporte(valor)}</strong>
+          <div aria-hidden="true">
+            <span
+              className={tono}
+              data-negativo={valor < 0 || undefined}
+              style={{ height: `${(Math.abs(valor) / maximo) * 100}%` }}
+            />
+          </div>
+          <span>{nombre}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function NumerosReporte({
   numeros,
   abrir,
@@ -339,7 +536,7 @@ export function NumerosReporte({
   if (!numeros.length) return "—";
   return (
     <span className="reporte-numeros">
-      {listarNumeros(numeros.slice(0, 6))}
+      {listarNumeros([...numeros].sort((a, b) => a - b).slice(0, 6))}
       {numeros.length > 6 && (
         <button
           type="button"
@@ -399,7 +596,13 @@ export function BarrasReporte({
   moneda = false,
   formato,
 }: {
-  datos: { clave?: string; nombre: string; valor: number; tono?: string }[];
+  datos: {
+    clave?: string;
+    nombre: string;
+    valor: number;
+    tono?: string;
+    icono?: ReactNode;
+  }[];
   moneda?: boolean;
   formato?: (valor: number) => ReactNode;
 }) {
@@ -408,9 +611,12 @@ export function BarrasReporte({
     return <p className="reporte-vacio">No hay datos en este alcance.</p>;
   return (
     <div className="reporte-barras">
-      {datos.map(({ clave, nombre, valor, tono }) => (
+      {datos.map(({ clave, nombre, valor, tono, icono }) => (
         <div className="barra-reporte" key={clave ?? nombre}>
-          <span>{nombre}</span>
+          <span className={icono ? "reporte-metodo-etiqueta" : undefined}>
+            {icono}
+            {nombre}
+          </span>
           {max > 0 ? (
             <progress
               aria-label={nombre}
@@ -447,6 +653,13 @@ export function ListaImportes({
               {nombre} {tema && <Ayuda tema={tema} />}
             </dt>
             <dd
+              data-numerico={
+                typeof importe === "number" ||
+                (typeof importe === "object" &&
+                  (importe?.tipo === "moneda" ||
+                    importe?.tipo === "porcentaje")) ||
+                undefined
+              }
               className={
                 typeof importe === "object" &&
                 importe?.tipo === "moneda" &&

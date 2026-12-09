@@ -1,3 +1,4 @@
+import { boletoHistorial, fechaHistorial, fechaEventoOperacion } from "./cronologia-reportes";
 import {
   consolidarParticipante,
   descripcionOferta,
@@ -437,39 +438,33 @@ export function tablaVentasVisible(
   return {
     columnas: [
       "Participante",
+      "Teléfono",
       ...(mostrarRifa ? ["Rifa"] : []),
       "Fecha y hora",
       "Operación",
       "Números",
-      "Cantidad",
       "Importe acordado",
       "Pagado neto",
       "Saldo",
       "Estado de pago",
-      "Modalidad",
       "Boleto",
     ],
     filas: registros.map((o) => {
       const detalle = c.operaciones.get(o.id);
+      const evento = fechaEventoOperacion(o);
       return [
-        [r.nombrePersona(o.idPersona), r.telefono(o.idPersona)]
-          .filter(Boolean)
-          .join("\n"),
+        r.nombrePersona(o.idPersona),
+        r.telefono(o.idPersona),
         ...(mostrarRifa ? [r.nombreRifa(o.idRifa)] : []),
-        fechaHora(o.fecha),
-        o.estado +
-          (o.tipo === "Venta en vivo" || o.tipo === "Reserva con abonos"
-            ? ` · ${o.tipo}`
-            : ""),
+        evento ? fechaHistorial(evento) : "Sin registro",
+        o.estado,
         listarNumeros(o.numeros.slice(0, 6)) +
           (o.numeros.length > 6 ? ` +${o.numeros.length - 6}` : ""),
-        o.numeros.length,
         monedaConocida(detalle?.importe ?? o.original),
         moneda(o.pagado),
         moneda(o.saldo),
         pagoEstado(o.pagado, o.saldo),
-        detalle && modalidadesComerciales[detalle.modalidad],
-        o.boleto,
+        boletoHistorial(o),
       ];
     }),
   };
@@ -509,7 +504,9 @@ export function tablaNumerosComerciales(
           numero(n.numero),
           r.nombrePersona(o.idPersona),
           o.id,
-          fechaHora(o.fecha),
+          soloDocumentados
+            ? (fechaHora(fechaEventoOperacion(o)) ?? "Sin registro")
+            : fechaHora(o.fecha),
           modalidadesComerciales[n.modalidad],
           n.tramo.paquete ? descripcionOferta(n.tramo.paquete, soles) : null,
           monedaConocida(d.base),
@@ -557,7 +554,9 @@ export function tablaNumerosComerciales(
             numero(n.numero),
             r.nombrePersona(o.idPersona),
             o.id,
-            fechaHora(o.fecha),
+            soloDocumentados
+              ? (fechaHora(fechaEventoOperacion(o)) ?? "Sin registro")
+              : fechaHora(o.fecha),
             modalidadesComerciales[n.modalidad],
             n.tramo.paquete ? descripcionOferta(n.tramo.paquete, soles) : null,
             monedaConocida(anterior.base),

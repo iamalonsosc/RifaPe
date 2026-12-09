@@ -4,6 +4,9 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 8 de diciembre de 2026 · Rentabilidad local | Mis ganancias y Gastos e inversión sustituyen las vistas de simulación. Recuperación de inversión con costos completos, resultado provisional tras el sorteo si queda una regularización y edición directa de costos de premios. Se conserva Excel. |
+| 6 de diciembre de 2026 · Mejora 05.3 local | Reportes abre una rifa, simplifica el Resumen, separa teléfonos, precisa la cronología y distingue la cobranza vigente de las devoluciones. Incluye el [informe y la conciliación de solo lectura](docs/REPORTES_05_3.md). |
+| 4 de diciembre de 2026 · Mejora 05.2 local | Reportes con encabezado compacto, cuatro indicadores en Resumen, gráficos ligeros, tablas adaptadas a móvil y detalle cronológico de participante. Rentabilidad se organiza en cuatro vistas internas. Los historiales usan la fecha del evento antes de paginar. |
 | 3 de diciembre de 2026 · Etapa UI/UX 07 local | Rediseño de las seis pestañas de Reportes. Incluye cortes rápidos de Lima, indicadores y gráficos por sección, filtros y paginación, paneles con retorno al contexto, escenarios comerciales y Excel por pestaña con auditoría opcional. Usa las RPC y las vistas existentes. |
 | 3 de diciembre de 2026 · Etapa UI/UX 06.11 local | Directorio alineado, perfil y operaciones compactas, presentación por número de las emisiones y recordatorio editable con vista previa de WhatsApp. Los saldos pendientes y los comprobantes de reserva se distinguen visualmente. |
 | 3 de diciembre de 2026 · Etapa UI/UX 06 local | Directorio y perfil por participante, clasificación por frecuencia, premios adjudicados, contacto por WhatsApp, detección de coincidencias, centro de cobros e historial privado de recordatorios manuales. Migración 27. |

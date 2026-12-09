@@ -250,6 +250,7 @@ function balance(importes: Importes) {
 
 type Operacion = {
   id: string;
+  reservaOrigen?: string | null;
   idRifa: string;
   idPersona: string;
   fecha: string;
@@ -547,6 +548,7 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
         : "Vendida";
     operaciones.push({
       id: v.id_venta,
+      reservaOrigen: v.id_reserva_origen,
       idRifa: v.id_rifa,
       idPersona: v.id_persona,
       fecha: v.fecha_venta,
@@ -909,6 +911,7 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
       operaciones.filter((o) => enPeriodo(o.fecha)).map((o) => o.id),
     ),
     historico,
+    diaCorte,
     advertencias: [...avisos],
     premios,
     gastos,
@@ -946,3 +949,10 @@ export function calcularReporte(datos: FuentesReportes, periodo: Periodo) {
   };
 }
 export type ReporteFinanciero = ReturnType<typeof calcularReporte>;
+
+export function tieneCostos(report: ReporteFinanciero) {
+  return (
+    report.total.gastos > 0 ||
+    report.premios.some((p) => p.importe === 0 || p.inversion > 0)
+  );
+}

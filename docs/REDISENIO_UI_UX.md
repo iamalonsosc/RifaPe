@@ -77,6 +77,15 @@ Pasaron 51 pruebas de `npm test` con PostgreSQL temporal y CORS, y los 72 recorr
 
 La revisión manual queda a cargo del entorno de pruebas autorizado, con Auth, PostgREST, fotos de Storage y apertura del XLSX en Excel. También quedan por contrastar los casos históricos observados en el entorno de origen y por acordar una clasificación explícita de premio principal. Si se incorpora esa clasificación, el esquema y el contrato de lectura deberán revisarse antes de aplicar una migración.
 
+### Mejora 05.2 · Jerarquía visual y cronología de Reportes
+
+- Resumen presenta cuatro indicadores principales, una dona de inventario, avance de cobranza y un bloque de atención. El balance completo y los informes complementarios se abren por separado. Los filtros se concentran en rifa y período, con acceso a estado, fechas y limpieza en **Más filtros**.
+- Participantes reutiliza el diálogo nativo y sustituye las tablas del detalle por tarjetas de rifa, números en etiquetas y un historial vertical. Rentabilidad usa cuatro vistas internas para balance actual, equilibrio, proyección y simulación. Los cálculos y valores de los escenarios proceden de los módulos existentes.
+- La presentación ordena por la fecha del evento antes de paginar. Usa `fecha_venta` o `fecha_creacion` para el alta, `fecha_cambio` para conversiones y `fecha_cancelacion` o `fecha_cambio` para bajas. Las bajas parciales usan `ajuste_venta.fecha`. Los cobros usan `fecha_pago` y las devoluciones usan `fecha_efectiva` o `fecha_devolucion`. Los ganadores se ordenan por `fecha_resultado` y las extracciones por `fecha_extraccion`. Los cambios de gasto y los acuerdos de devolución usan `fecha_registro`. Las fechas se comparan como instantes y se muestran en Lima. Los empates usan la clave interna y las fechas desconocidas se muestran al final.
+- Las seis hojas de Excel conservan sus registros y contratos de exportación. La tabla compartida de bajas aplica la misma cronología en pantalla y en el XLSX. El rediseño usa CSS, SVG, Lucide y los componentes del módulo.
+- La compilación local registró 25.81 kB gzip para el paquete de Reportes en `843a961` y 27.53 kB gzip después del ajuste. El paquete de Excel mantuvo 3.17 kB gzip. Los casos de referencia conservan las cifras de la conciliación y las simulaciones producen los mismos resultados para los mismos parámetros.
+- Pasaron 51 pruebas con PostgreSQL temporal y CORS, 73 recorridos de interfaz en Edge con Supabase simulado, TypeScript, ESLint y la compilación de Vite. Las seis pestañas se probaron entre 320 y 1920 px en ambos temas. El detalle de participante se comprobó con 55 números y sin desbordamiento horizontal a 360, 390, 768 y 1440 px. ESLint se ejecutó excluyendo los árboles de trabajo locales bajo `output/` y los informes de prueba generados.
+
 ## Etapa 05 · Números, ventas e historial
 
 - Las ventas y reservas confirmadas muestran un aviso flotante y descartable. El aviso de reserva y los boletos reservados usan el ámbar del panel administrativo. Si hay información de participación en vivo, el aviso conserva el detalle hasta cerrarlo.

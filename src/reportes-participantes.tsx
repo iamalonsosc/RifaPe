@@ -1,9 +1,25 @@
 import { useState } from "react";
-import { CircleCheck, Clock3, Receipt, Users } from "lucide-react";
+import {
+  ArrowDownUp,
+  CircleCheck,
+  Clock3,
+  Receipt,
+  Ticket,
+  Users,
+} from "lucide-react";
 import type { Comercial } from "./comercial";
+import {
+  boletoHistorial,
+  fechaHistorial,
+  fechaEventoOperacion,
+  ordenarOperaciones,
+} from "./cronologia-reportes";
 import { Campo } from "./controles";
 import {
-  BarrasReporte,
+  DistribucionReporte,
+  PieReporte,
+  usePaginacionReporte,
+  ListaImportes,
   DetalleReporte,
   destinoOperacion,
   IndicadorReporte,
@@ -11,7 +27,7 @@ import {
   solesReporte,
   TablaReporte,
 } from "./controles-reportes";
-import { numero } from "./datos";
+import { fecha, numero } from "./datos";
 import { normalizar, type DestinoRifa } from "./datos-participantes";
 import {
   agrupar,
@@ -19,8 +35,11 @@ import {
   pagoEstado,
   type ReporteFinanciero,
 } from "./finanzas";
-import { tablaParticipantesComerciales } from "./tablas-comerciales";
-import { fechaHora, moneda, type Tabla } from "./tablas-reportes";
+import {
+  detalleOperacion,
+  tablaParticipantesComerciales,
+} from "./tablas-comerciales";
+import { moneda, type Tabla } from "./tablas-reportes";
 
 type Participacion = ReporteFinanciero["participaciones"][number];
 export type FiltrosParticipantesReporte = {
@@ -125,6 +144,7 @@ export function ReporteParticipantes({
 }) {
   const [detalle, abrirDetalle] = useState<ReturnType<typeof consolidar>>();
   const { ranking } = filtros;
+  const [ascendente, cambiarOrdenHistorial] = useState(false);
   const { personas, filas, porPersona } = participantesFiltrados(
     reporte,
     filtros,
@@ -168,6 +188,7 @@ export function ReporteParticipantes({
   const tabla: Tabla = {
     columnas: [
       "Participante",
+      "Teléfono",
       ...(!rifa ? [porPersona ? "Rifas" : "Rifa"] : []),
       "Cantidad",
       "Números vigentes",
@@ -178,9 +199,8 @@ export function ReporteParticipantes({
       "Premios",
     ],
     filas: filas.map((p) => [
-      [reporte.nombrePersona(p.id), reporte.telefono(p.id)]
-        .filter(Boolean)
-        .join("\n"),
+      reporte.nombrePersona(p.id),
+      reporte.telefono(p.id),
       ...(!rifa
         ? [
             porPersona
@@ -204,6 +224,12 @@ export function ReporteParticipantes({
         comercial.participantes.get(p.idRifa + "/" + p.id)?.map((d) => d.op) ??
         [],
     ) ?? [];
+  const ordenadas = ordenarOperaciones(ops, ascendente);
+  const paginaHistorial = usePaginacionReporte(
+    "Operaciones del participante",
+    JSON.stringify([detalle?.id, ascendente]),
+    ops.length,
+  );
   const cuentas = ops.reduce(
     (n, op) => n + (reporte.cuentas.get(op.id)?.pendiente ?? 0),
     0,
@@ -240,8 +266,8 @@ export function ReporteParticipantes({
         <div className="reporte-graficos">
           <div>
             <h3>Distribución por pago</h3>
-            <BarrasReporte
-              datos={[
+            <DistribucionReporte
+              segmentos={[
                 ...estados.map(({ titulo, valor, tono }) => ({
                   nombre: titulo,
                   valor,
@@ -254,31 +280,38 @@ export function ReporteParticipantes({
               ]}
             />
           </div>
-          <dl className="reporte-estadisticas">
-            <div>
-              <dt>Comprometido promedio</dt>
-              <dd>{solesReporte(promedio("comprometido"))}</dd>
-            </div>
-            <div>
-              <dt>Pago neto promedio</dt>
-              <dd>{solesReporte(promedio("pagado"))}</dd>
-            </div>
-            <div>
-              <dt>Saldo pendiente promedio</dt>
-              <dd>{solesReporte(promedio("saldo"))}</dd>
-            </div>
-            <div>
-              <dt>Números vigentes promedio</dt>
-              <dd>
-                {promedio("cantidad").toLocaleString("es-PE", {
-                  maximumFractionDigits: 2,
-                })}
-              </dd>
-            </div>
-          </dl>
+          <details className="reporte-acordeon">
+            <summary>Promedios de los participantes</summary>
+            <dl className="reporte-estadisticas">
+              <div>
+                <dt>Comprometido promedio</dt>
+                <dd>{solesReporte(promedio("comprometido"))}</dd>
+              </div>
+              <div>
+                <dt>Pago neto promedio</dt>
+                <dd>{solesReporte(promedio("pagado"))}</dd>
+              </div>
+              <div>
+                <dt>Saldo pendiente promedio</dt>
+                <dd>{solesReporte(promedio("saldo"))}</dd>
+              </div>
+              <div>
+                <dt>Números vigentes promedio</dt>
+                <dd>
+                  {promedio("cantidad").toLocaleString("es-PE", {
+                    maximumFractionDigits: 2,
+                  })}
+                </dd>
+              </div>
+            </dl>
+          </details>
         </div>
       )}
-      <div className="reporte-filtros">
+      <div className="reporte-seccion-cabecera">
+        <h3>Listado de participantes</h3>
+        <span>{filas.length} registros</span>
+      </div>
+      <div className="reporte-filtros reporte-filtros-listado">
         <Campo titulo="Nombre, teléfono o número">
           <input
             type="search"
@@ -326,10 +359,12 @@ export function ReporteParticipantes({
         <p>Todavía no hay participantes registrados en este alcance.</p>
       ) : (
         <TablaReporte
+          estable
           etiqueta={
             porPersona ? "Participantes consolidados" : "Participantes por rifa"
           }
           tabla={tabla}
+          columnasSecundarias={["Cantidad", "Premios"]}
           filtro={JSON.stringify([
             filtros.busqueda,
             filtros.pago,
@@ -376,7 +411,7 @@ export function ReporteParticipantes({
             columnas: [
               "Participante",
               "Comprometido",
-              "Pagado neto",
+              "Pagado neto histórico",
               "Números adquiridos",
             ],
             filas: top.map((p) => [
@@ -390,12 +425,33 @@ export function ReporteParticipantes({
       </details>
       {detalle && (
         <DetalleReporte
+          cerrarFuera
           titulo={reporte.nombrePersona(detalle.id)}
           cerrar={() => abrirDetalle(undefined)}
+          encabezado={
+            <header className="reporte-persona-cabecera">
+              <span className="reporte-avatar" aria-hidden>
+                {reporte
+                  .nombrePersona(detalle.id)
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((palabra) => palabra[0])
+                  .join("")
+                  .toUpperCase()}
+              </span>
+              <div>
+                <h2>{reporte.nombrePersona(detalle.id)}</h2>
+                <p>
+                  {reporte.telefono(detalle.id)} · {detalle.estado}
+                </p>
+              </div>
+              <button type="button" onClick={() => abrirDetalle(undefined)}>
+                Cerrar
+              </button>
+            </header>
+          }
         >
-          <p>
-            {reporte.telefono(detalle.id)} · {detalle.estado}
-          </p>
           <dl className="reporte-estadisticas">
             <div>
               <dt>Comprometido</dt>
@@ -431,59 +487,163 @@ export function ReporteParticipantes({
               Abrir perfil del participante
             </button>
           </p>
-          {detalle.partidas.map((p) => (
-            <section key={p.idRifa}>
-              <h3>{reporte.nombreRifa(p.idRifa)}</h3>
-              <p>
-                Números vigentes ·{" "}
-                {listarNumeros(p.numeros) || "Sin números vigentes"}
-              </p>
-              <p>
-                Números históricos ·{" "}
-                {listarNumeros(p.historicos) || "Sin registro"}
-              </p>
-              {p.premios.length > 0 && <p>Premios · {p.premios.join(", ")}</p>}
-            </section>
-          ))}
-          <details className="reporte-acordeon">
-            <summary>Detalle de modalidades y precios</summary>
-            <TablaReporte
-              etiqueta="Detalle comercial del participante"
-              filtro={detalle.id}
-              tabla={tablaParticipantesComerciales(
-                reporte,
-                comercial,
-                detalle.partidas,
-              )}
-            />
-          </details>
-          <h3>Operaciones originales</h3>
-          <TablaReporte
-            etiqueta="Operaciones del participante"
-            filtro={detalle.id}
-            tabla={{
-              columnas: ["Rifa", "Fecha", "Estado", "Importe"],
-              filas: ops.map((o) => [
-                reporte.nombreRifa(o.idRifa),
-                fechaHora(o.fecha),
-                o.estado,
-                moneda(o.original),
-              ]),
-            }}
-            acciones={ops.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => {
-                  abrirDetalle(undefined);
-                  abrirRifa(destinoOperacion(o));
-                }}
+          {detalle.partidas.map((p) => {
+            const tablaComercial = tablaParticipantesComerciales(
+              reporte,
+              comercial,
+              [p],
+            );
+            const campos = tablaComercial.columnas.flatMap((titulo, i) =>
+              /^(Números (a precio|de ofertas|con modalidad)|Paquetes|Referencia|Descuento|Importe final|Precio promedio)/.test(
+                titulo,
+              )
+                ? [
+                    [titulo, tablaComercial.filas[0][i]] as [
+                      string,
+                      Tabla["filas"][number][number],
+                    ],
+                  ]
+                : [],
+            );
+            return (
+              <section key={p.idRifa} className="reporte-ficha-rifa">
+                <h3>{reporte.nombreRifa(p.idRifa)}</h3>
+                <p>
+                  {p.numeros.length} números vigentes
+                  {p.premios.length > 0 && (
+                    <> · Premios: {p.premios.join(", ")}</>
+                  )}
+                </p>
+                <EtiquetasNumeros
+                  titulo="Números vigentes"
+                  numeros={p.numeros}
+                />
+                <EtiquetasNumeros
+                  titulo="Números históricos"
+                  numeros={p.historicos}
+                />
+                <details>
+                  <summary>Modalidades y precios históricos</summary>
+                  <ListaImportes filas={campos} />
+                </details>
+              </section>
+            );
+          })}
+          <div className="reporte-seccion-cabecera">
+            <h3>Operaciones originales</h3>
+            <button
+              type="button"
+              onClick={() => cambiarOrdenHistorial(!ascendente)}
+            >
+              <ArrowDownUp size={15} aria-hidden />{" "}
+              {ascendente ? "Más antiguas primero" : "Más recientes primero"}
+            </button>
+          </div>
+          {ordenadas.length > 0 ? (
+            <>
+              <ol
+                aria-label="Operaciones del participante"
+                className="reporte-cronologia"
               >
-                Abrir operación
-              </button>
-            ))}
-          />
+                {ordenadas
+                  .slice(
+                    paginaHistorial.desde,
+                    paginaHistorial.desde + paginaHistorial.tamano,
+                  )
+                  .map((op) => {
+                    const evento = fechaEventoOperacion(op);
+                    const cotizacion = comercial.operaciones.get(op.id);
+                    return (
+                      <li key={op.id}>
+                        <details>
+                          <summary>
+                            <Ticket size={17} aria-hidden />
+                            <span>
+                              <strong>
+                                {op.tipo} · {op.estado}
+                              </strong>
+                              <small>
+                                {evento
+                                  ? fechaHistorial(evento)
+                                  : "Fecha sin registro"}{" "}
+                                · {reporte.nombreRifa(op.idRifa)}
+                              </small>
+                            </span>
+                            <strong>
+                              {op.original === null
+                                ? "—"
+                                : solesReporte(op.original)}
+                            </strong>
+                          </summary>
+                          <ListaImportes
+                            filas={[
+                              ["Fecha original", fecha(op.fecha)],
+                              ["Boleto", boletoHistorial(op)],
+                              ["Pagado neto", moneda(op.pagado)],
+                              ["Saldo", moneda(op.saldo)],
+                              ...detalleOperacion(cotizacion),
+                            ]}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              abrirDetalle(undefined);
+                              abrirRifa(destinoOperacion(op));
+                            }}
+                          >
+                            Abrir operación
+                          </button>
+                        </details>
+                      </li>
+                    );
+                  })}
+              </ol>
+              <PieReporte
+                cantidad={ops.length}
+                etiqueta="Operaciones del participante"
+                paginacion={paginaHistorial}
+              />
+            </>
+          ) : (
+            <p>Sin operaciones registradas.</p>
+          )}
         </DetalleReporte>
+      )}
+    </section>
+  );
+}
+
+function EtiquetasNumeros({
+  titulo,
+  numeros,
+}: {
+  titulo: string;
+  numeros: number[];
+}) {
+  const [todos, mostrar] = useState(false);
+  return (
+    <section className="reporte-etiquetas-numeros">
+      <h4>{titulo}</h4>
+      {numeros.length > 0 ? (
+        <ul>
+          {[...numeros]
+            .sort((a, b) => a - b)
+            .slice(0, todos ? numeros.length : 18)
+            .map((n) => (
+              <li key={n}>{numero(n)}</li>
+            ))}
+        </ul>
+      ) : (
+        <p>Sin números</p>
+      )}
+      {numeros.length > 18 && (
+        <button
+          type="button"
+          aria-expanded={todos}
+          onClick={() => mostrar(!todos)}
+        >
+          {todos ? "Ver menos" : `Ver los ${numeros.length} números`}
+        </button>
       )}
     </section>
   );

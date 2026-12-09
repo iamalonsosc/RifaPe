@@ -2,7 +2,7 @@ import { agrupar, centimos, type ReporteFinanciero } from "./finanzas";
 
 type Oferta = { cantidad: number; precio: number };
 type Paquete = Oferta & { veces: number };
-type FuenteRifa = {
+export type FuenteRifa = {
   id_rifa: string;
   precio_normal: number;
   precio_cierre: number | null;
@@ -326,6 +326,10 @@ export function calcularComercial(
   const totalRendimiento = rendimiento(activas, cobrosActuales);
   return {
     operaciones,
+    alCorte: reporte === actual ? totalRendimiento : rendimiento(
+      [...operaciones.values()],
+      new Map([...operaciones].map(([id, d]) => [id, d.op.pagado])),
+    ),
     nombreRifa: actual.nombreRifa,
     original: (op: OperacionReporte) =>
       detalle(op, fuentes?.operaciones[op.id], true),

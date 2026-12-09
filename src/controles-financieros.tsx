@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Campo, Formulario } from "./controles";
+import { compararCronologia } from "./cronologia-reportes";
 import { campo, fecha, localPeru, rpc, soles } from "./datos";
 import {
   calcularReporte,
@@ -19,7 +20,9 @@ export function Ventana({
   children,
   clase,
   encabezado,
+  cerrarFuera = false,
 }: {
+  cerrarFuera?: boolean;
   titulo: string;
   cerrar: () => void;
   children: ReactNode;
@@ -27,6 +30,12 @@ export function Ventana({
   encabezado?: ReactNode;
 }) {
   const ventana = useRef<HTMLDialogElement>(null);
+  const inicioFuera = useRef(false);
+  function fuera(e: React.MouseEvent<HTMLDialogElement>) {
+    if (!cerrarFuera || e.target !== e.currentTarget) return false;
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom;
+  }
   useEffect(() => {
     const dialogo = ventana.current;
     const origen = document.activeElement;
@@ -44,6 +53,8 @@ export function Ventana({
       ref={ventana}
       className={clase ? "ventana-financiera " + clase : "ventana-financiera"}
       aria-label={titulo}
+      onPointerDown={e => { inicioFuera.current = fuera(e); }}
+      onClick={e => { if (inicioFuera.current && fuera(e)) cerrar(); }}
       onCancel={(e) => {
         e.preventDefault();
         cerrar();
@@ -251,14 +262,18 @@ export function DetalleDevolucion({
   cuenta,
   recargar,
   responsable = (id) => id,
+  recientePrimero = false,
 }: {
   cuenta: CuentaDevolucion;
   recargar: () => void;
   responsable?: (id: string) => string;
+  recientePrimero?: boolean;
 }) {
   const [accion, elegir] = useState<"ampliar" | "registrar">();
   const solicitud = useRef<string | null>(null);
   const saldoNuevo = cuenta.pendiente - cuenta.anteriorPendiente;
+  const historial = recientePrimero ? [...cuenta.historial].sort((a, b) => compararCronologia(a.fecha_registro, b.fecha_registro, String(a.id_revision), String(b.id_revision))) : cuenta.historial;
+  const desembolsos = recientePrimero ? [...cuenta.desembolsos].sort((a, b) => compararCronologia(a.fecha_efectiva, b.fecha_efectiva, a.id_movimiento, b.id_movimiento)) : cuenta.desembolsos;
   return (
     <>
       <p>
@@ -274,7 +289,7 @@ export function DetalleDevolucion({
         <details>
           <summary>Historial de acuerdos</summary>
           <ul>
-            {cuenta.historial.map((c) => (
+            {historial.map((c) => (
               <li key={c.id_revision}>
                 {fecha(c.fecha_registro)} · {modalidades[c.modalidad]} ·{" "}
                 {soles(c.importe)} · {c.motivo} · {responsable(c.id_perfil)}
@@ -287,7 +302,7 @@ export function DetalleDevolucion({
         <details>
           <summary>Desembolsos realizados</summary>
           <ul>
-            {cuenta.desembolsos.map((d) => (
+            {desembolsos.map((d) => (
               <li key={d.id_movimiento}>
                 {fecha(d.fecha_efectiva)} · {soles(d.importe)} ·{" "}
                 {[d.metodo, d.referencia, d.observaciones, responsable(d.id_perfil)]

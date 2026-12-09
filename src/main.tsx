@@ -220,10 +220,11 @@ function Inicio() {
       {errorConsulta && (seccion !== "Rifas" || elegida || nuevo) && (
         <p role="alert">{errorConsulta}</p>
       )}
-      {cuentaReportes === sesion && (
+      {cuentaReportes === sesion && !datosCuenta && cargandoRifas && seccion === "Reportes" && <p role="status">Consultando rifas…</p>}
+      {cuentaReportes === sesion && datosCuenta && (
         <Activity mode={seccion === "Reportes" && !elegida ? "visible" : "hidden"}>
           <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
-            <Reportes rifas={ordenadas} cuenta={sesion} version={version} recargar={recargar} abrirRifa={(destino) => {
+            <Reportes key={sesion} rifas={rifas} cuenta={sesion} version={version} recargar={recargar} abrirRifa={(destino) => {
               abrir({ ...destino, origen: "Reportes", desplazamiento: window.scrollY });
               window.scrollTo(0, 0);
             }} abrirPerfil={(id) => {

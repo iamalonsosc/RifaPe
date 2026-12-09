@@ -1,8 +1,16 @@
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Clock3, Wallet } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Banknote,
+  Clock3,
+  Wallet,
+} from "lucide-react";
+import { compararCronologia } from "./cronologia-reportes";
 import { Campo } from "./controles";
 import {
   BarrasReporte,
+  ColumnasImporte,
   DetalleReporte,
   destinoOperacion,
   FiltrosConteo,
@@ -57,7 +65,6 @@ export function filtrarMovimientos(
           ?.numeros.some((n) => numero(n).includes(termino))),
   );
   const ordenes: Record<string, (a: Movimiento, b: Movimiento) => number> = {
-    antiguo: (a, b) => Date.parse(a.fecha) - Date.parse(b.fecha),
     mayor: (a, b) => Math.abs(b.importe) - Math.abs(a.importe),
     menor: (a, b) => Math.abs(a.importe) - Math.abs(b.importe),
   };
@@ -65,10 +72,24 @@ export function filtrarMovimientos(
     (m) => !filtros.tipo || m.tipo === filtros.tipo,
   );
   const comparar = ordenes[filtros.orden];
-  return { base, filtrados: comparar ? filtrados.sort(comparar) : filtrados };
+  return {
+    base,
+    filtrados: filtrados.sort(
+      (a, b) =>
+        (comparar?.(a, b) ?? 0) ||
+        compararCronologia(
+          a.fecha,
+          b.fecha,
+          a.id,
+          b.id,
+          filtros.orden === "antiguo",
+        ),
+    ),
+  };
 }
 
 function grupoFecha(fecha: string, frecuencia: string) {
+  if (!Number.isFinite(Date.parse(fecha))) return "Fecha sin registro";
   const dia = localPeru(fecha).slice(0, 10);
   if (frecuencia === "mes") return dia.slice(0, 7);
   if (frecuencia === "día") return dia;
@@ -112,6 +133,18 @@ export function ReportePagos({
       clave,
       nombre: nombreMetodo(clave),
       valor: movimientos.reduce((n, m) => n + m.importe, 0),
+      tono:
+        clave === "yape"
+          ? "fin-proyeccion"
+          : clave === "plin"
+            ? "fin-info"
+            : "fin-positivo",
+      icono:
+        clave === "yape" || clave === "plin" ? (
+          <img src={`/${clave}.png`} alt="" />
+        ) : (
+          <Banknote size={17} aria-hidden />
+        ),
     }))
     .sort((a, b) => b.valor - a.valor);
   const metodosDisponibles = [
@@ -172,27 +205,23 @@ export function ReportePagos({
       </div>
       {reporte.movimientos.length > 0 ? (
         <div className="reporte-graficos">
-          <section>
+          <section className="reporte-superficie">
             <h3>Flujo de dinero</h3>
-            <BarrasReporte
-              moneda
+            <ColumnasImporte
               datos={[
                 { nombre: "Entradas", valor: cobrado, tono: "fin-positivo" },
                 { nombre: "Salidas", valor: -devuelto, tono: "fin-perdida" },
-                { nombre: "Ingreso neto", valor: cobrado - devuelto },
+                {
+                  nombre: "Ingreso neto",
+                  valor: cobrado - devuelto,
+                  tono: cobrado < devuelto ? "fin-perdida" : "fin-info",
+                },
               ]}
             />
           </section>
-          <section>
+          <section className="reporte-superficie">
             <h3>Ingresos por método</h3>
             <BarrasReporte moneda datos={porMetodo} />
-            <div className="reporte-metodos">
-              {porMetodo
-                .filter((m) => m.clave === "yape" || m.clave === "plin")
-                .map((m) => (
-                  <img key={m.clave} src={`/${m.clave}.png`} alt={m.nombre} />
-                ))}
-            </div>
           </section>
         </div>
       ) : (
@@ -243,7 +272,10 @@ export function ReportePagos({
           </div>
         )}
       </details>
-      <h3>Historial financiero</h3>
+      <div className="reporte-seccion-cabecera">
+        <h3>Historial financiero</h3>
+        <span>{filtrados.length} movimientos</span>
+      </div>
       <FiltrosConteo
         etiqueta="Tipo de movimiento"
         activo={filtros.tipo}
