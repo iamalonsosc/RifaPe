@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { numero } from "./datos";
 import { MotorTombola, type Calidad, type Metricas } from "./motor-tombola";
 
@@ -10,6 +10,7 @@ export function Tombola({
   muestra,
   mezcla,
   salida,
+  adornoSalida,
   alPintar,
   calidad = "automatica",
   observacion,
@@ -17,6 +18,7 @@ export function Tombola({
   muestra?: readonly number[];
   mezcla: boolean;
   salida?: number;
+  adornoSalida?: ReactNode;
   alPintar?: (cantidad: number) => void;
   calidad?: Calidad;
   observacion?: ObservacionTombola;
@@ -51,6 +53,7 @@ export function Tombola({
         {salida !== undefined && (
           <span key={salida} className="salida-oficial">
             {numero(salida)}
+            {adornoSalida}
           </span>
         )}
       </div>

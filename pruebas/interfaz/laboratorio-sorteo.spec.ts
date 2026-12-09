@@ -25,8 +25,16 @@ async function ingresar(page: Page, autorizado = true, inicio = ruta) {
       });
     if (path === "/rest/v1/perfil" && req.method() === "GET")
       return route.fulfill({ json: autorizado ? [{ id_perfil: id }] : [] });
-    if (inicio === "/" && new URL(page.url()).pathname === "/" && req.method() === "GET" &&
-      ["/rest/v1/rifa", "/rest/v1/vw_resumen_rifa", "/rest/v1/vw_estados_rifa"].includes(path))
+    if (
+      inicio === "/" &&
+      new URL(page.url()).pathname === "/" &&
+      req.method() === "GET" &&
+      [
+        "/rest/v1/rifa",
+        "/rest/v1/vw_resumen_rifa",
+        "/rest/v1/vw_estados_rifa",
+      ].includes(path)
+    )
       return route.fulfill({ json: [] });
     inesperadas.push(req.method() + " " + path);
     return route.abort();
@@ -48,18 +56,24 @@ const lectura = (page: Page, nombre: string) =>
     })
     .locator("dd");
 
-test("Abrir el laboratorio desde el menú", async ({page}) => {
+test("Abrir el laboratorio desde el menú", async ({ page }) => {
   const red = await ingresar(page, true, "/");
-  await expect(page.getByRole("heading", {name:"Resumen general"})).toBeVisible();
-  await page.getByRole("button", {name:"Laboratorio de sorteos"}).click();
+  await expect(
+    page.getByRole("heading", { name: "Resumen general" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Laboratorio de sorteos" }).click();
   await expect(page).toHaveURL(new RegExp(ruta + "$"));
-  await expect(page.getByRole("heading", {name:"Laboratorio de sorteos"})).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Laboratorio de sorteos" }),
+  ).toBeVisible();
   if (process.env.RIFAPES_REVISAR_LAB === "1") {
     test.setTimeout(0);
     await page.pause();
   }
   await page.goBack();
-  await expect(page.getByRole("heading", {name:"Resumen general"})).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Resumen general" }),
+  ).toBeVisible();
   expect(red).toEqual([]);
 });
 
@@ -161,6 +175,64 @@ for (const regla of [1, 3]) {
   );
 }
 
+test("El confeti brota de la ganadora y el halo respeta el movimiento reducido", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  await page.getByLabel("Regla de extracción").selectOption("3");
+  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  const extraer = page.getByRole("button", { name: "Extraer pelota" });
+  const halo = page.locator(".salida-oficial .celebracion-pelota-lab");
+  for (const cantidad of [1, 2]) {
+    await extraer.click();
+    await expect(page.locator(".historial-lab li")).toHaveCount(cantidad);
+    await expect(halo).toHaveCount(0);
+  }
+  await extraer.click();
+  await expect(page.getByText(/^Número ganador ·/)).toBeVisible();
+  await expect(halo.locator("i")).toHaveCount(26);
+  const trayectorias = await halo.evaluate((el) => {
+    const piezas = [...el.querySelectorAll("i")];
+    const animaciones = piezas.map((pieza) => pieza.getAnimations()[0]);
+    const centro = el.getBoundingClientRect();
+    function avanzar(fraccion: number) {
+      animaciones.forEach((a) => {
+        a.pause();
+        const tiempos = a.effect!.getTiming();
+        a.currentTime = tiempos.delay + Number(tiempos.duration) * fraccion;
+      });
+      return piezas.map((pieza) => {
+        const r = pieza.getBoundingClientRect();
+        return {
+          x: r.x + r.width / 2 - centro.x - centro.width / 2,
+          y: r.y + r.height / 2 - centro.y - centro.height / 2,
+        };
+      });
+    }
+    return { inicio: avanzar(0), brote: avanzar(0.44) };
+  });
+  expect(trayectorias.inicio.every(({ x, y }) => Math.hypot(x, y) < 2)).toBe(
+    true,
+  );
+  expect(trayectorias.brote.some(({ x, y }) => x < -30 && y < -35)).toBe(true);
+  expect(trayectorias.brote.some(({ x, y }) => x > 30 && y < -35)).toBe(true);
+  await page
+    .locator(".transmision")
+    .screenshot({
+      path: test.info().outputPath("confeti-desde-la-pelota.png"),
+    });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(halo.locator("i").first()).toHaveCSS("animation-name", "none");
+  await expect(halo).not.toHaveCSS("box-shadow", "none");
+  await page.getByLabel("Confeti").uncheck();
+  await expect(halo.locator("i")).toHaveCount(0);
+  await expect(halo).not.toHaveCSS("box-shadow", "none");
+  expect(red).toEqual([]);
+});
+
 test("150 pelotas, redimensión, pantalla completa, visibilidad y calidad", async ({
   page,
   context,
@@ -214,11 +286,9 @@ test("150 pelotas, redimensión, pantalla completa, visibilidad y calidad", asyn
   expect(await lienzo!.evaluate((c) => c.isConnected)).toBe(true);
   await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
   await expect(lectura(page, "Errores detectados")).toHaveText("0");
-  await page
-    .locator(".escenario-lab")
-    .screenshot({
-      path: test.info().outputPath("ganador-laboratorio-movil.png"),
-    });
+  await page.locator(".escenario-lab").screenshot({
+    path: test.info().outputPath("ganador-laboratorio-movil.png"),
+  });
   await expect(page.locator(".historial-lab li")).toHaveCount(1);
   expect(red).toEqual([]);
 });
