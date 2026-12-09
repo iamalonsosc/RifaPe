@@ -31,7 +31,9 @@ En el sorteo oficial, la tómbola presenta cada ganador nuevo con el mismo halo 
 
 El menú administrativo abre `/admin/simulador-sorteo`. El ensayo usa 10, 25, 50, 75, 100, 125 o 150 pelotas ficticias. Inicia con 100 números, 25 premios, 6,5 segundos, primera pelota válida, calidad automática, sonido y confeti. La regla de tres rondas permite reutilizar los descartes en premios posteriores y excluye a los ganadores previos del ensayo. El máximo de premios del ensayo deja suficientes números para las rondas del último premio.
 
-Se puede extraer manualmente, alternar las extracciones automáticas, reiniciar y abrir en pantalla completa. El panel muestra medidas del navegador y del motor, y presenta «No disponible» cuando falta una lectura. El sorteo oficial sigue usando las reglas y los resultados de PostgreSQL.
+El organizador puede elegir el juego inicial y cambiarlo entre premios. **Cambiar juego** abre un diálogo accesible por teclado con vistas previas estáticas. La esfera está disponible y la ruleta se muestra deshabilitada. Cancelar conserva el juego y el resultado en pantalla. Confirmar prepara el próximo premio sin iniciar una extracción. **Continuar con el mismo juego** también prepara el premio siguiente y espera el inicio manual. La extracción, la preparación del juego y las rondas de un mismo premio bloquean cambios simultáneos.
+
+El ensayo también permite activar las extracciones automáticas de forma explícita, reiniciar y abrir una presentación limpia en pantalla completa. **Salir de pantalla completa** devuelve los controles. El historial plegable registra el juego por ronda junto con el número, el premio y el momento del resultado en memoria. Si el lienzo falla, el resultado sigue disponible en el escenario y el historial. El panel muestra medidas del navegador y del motor, y presenta «No disponible» cuando falta una lectura. El sorteo oficial usa las reglas y los resultados de PostgreSQL.
 
 ## Configuración de la rifa
 

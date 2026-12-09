@@ -1,6 +1,6 @@
 import { numero } from "./datos";
 
-export type Calidad = "automatica" | "baja" | "media" | "alta";
+import type { Calidad, Metricas } from "./juegos-sorteo";
 type Efectiva = Exclude<Calidad, "automatica">;
 const colores = [
   "#d44256",
@@ -53,6 +53,7 @@ export class MotorTombola {
   constructor(
     private canvas: HTMLCanvasElement,
     private contar?: (n: number) => void,
+    private alError?: () => void,
   ) {
     this.ctx = canvas.getContext("2d");
     if (!this.ctx || !this.textura) this.errores++;
@@ -62,6 +63,7 @@ export class MotorTombola {
     this.movimiento.addEventListener("change", this.reanudar);
     canvas.addEventListener("contextlost", this.perder);
     canvas.addEventListener("contextrestored", this.restaurar);
+    if (this.errores) this.alError?.();
   }
 
   actualizar(
@@ -270,20 +272,20 @@ export class MotorTombola {
     this.perdido = true;
     this.detener();
     this.contar?.(0);
+    this.alError?.();
   };
   private restaurar = () => {
     this.perdido = false;
     this.redimensionar();
     this.contar?.(this.activas);
   };
-  diagnostico() {
+  diagnostico(): Metricas {
     const datos = this.intervalos
       .slice(0, Math.min(this.muestras, this.intervalos.length))
       .sort();
-    const ms =
-      datos.length
-        ? datos.reduce((a, b) => a + b, 0) / datos.length
-        : null;
+    const ms = datos.length
+      ? datos.reduce((a, b) => a + b, 0) / datos.length
+      : null;
     const bytes = (
       performance as Performance & { memory?: { usedJSHeapSize: number } }
     ).memory?.usedJSHeapSize;
@@ -314,4 +316,3 @@ export class MotorTombola {
     this.atlas.width = this.atlas.height = 0;
   }
 }
-export type Metricas = ReturnType<MotorTombola["diagnostico"]>;

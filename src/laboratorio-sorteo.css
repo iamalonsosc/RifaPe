@@ -88,3 +88,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.escenario-lab:fullscreen .acciones-lab,
+.escenario-lab:fullscreen .diagnostico-lab {
+  display: none;
+}
+.historial-lab summary {
+  cursor: pointer;
+  font-weight: 650;
+}

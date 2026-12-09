@@ -1,67 +1,19 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Campo } from "./controles";
 import { numero } from "./datos";
-import { Tombola } from "./tombola";
-import type { Calidad, Metricas } from "./motor-tombola";
+import { juegoInicial, juegos } from "./catalogo-juegos";
+import { VisorJuegos, useControladorJuegos } from "./controlador-juegos";
+import {
+  avanzar,
+  elegibles,
+  ensayoInicial,
+  siguientePremio,
+} from "./ensayo-sorteo";
+import { SelectorJuegos } from "./selector-juegos";
+import { ResultadoJuego } from "./resultado-juego";
+import type { Calidad, FotogramaJuego, Juego, Metricas } from "./juegos-sorteo";
+import { useSonidoSorteo } from "./sonido-sorteo";
 import "./laboratorio-sorteo.css";
-
-interface Seleccion {
-  premio: number;
-  ronda: number;
-  n: number;
-  ganadora: boolean;
-}
-interface Ensayo {
-  fase: "configuracion" | "lista" | "mezcla" | "salida" | "resultado";
-  historial: Seleccion[];
-  actual?: Seleccion;
-  muestra?: number[];
-}
-const inicial: Ensayo = { fase: "configuracion", historial: [] };
-type Accion =
-  | { tipo: "iniciar" | "reiniciar" | "salida" | "resultado" }
-  | {
-      tipo: "extraer";
-      numeros: number[];
-      premios: number;
-      regla: number;
-      azar: number;
-    };
-
-function avanzar(s: Ensayo, a: Accion): Ensayo {
-  switch (a.tipo) {
-    case "reiniciar":
-      return inicial;
-    case "iniciar":
-      return s.fase === "configuracion" ? { ...inicial, fase: "lista" } : s;
-    case "salida":
-      return s.fase === "mezcla" ? { ...s, fase: "salida" } : s;
-    case "resultado":
-      return s.fase === "salida" && s.actual
-        ? { ...s, fase: "resultado", historial: [...s.historial, s.actual] }
-        : s;
-    case "extraer": {
-      if (s.fase !== "lista" && s.fase !== "resultado") return s;
-      const ultima = s.historial.at(-1);
-      const premio = ultima ? ultima.premio + Number(ultima.ganadora) : 1;
-      if (premio > a.premios) return s;
-      const ronda = ultima && ultima.premio === premio ? ultima.ronda + 1 : 1;
-      const usados = new Set(
-        s.historial
-          .filter((e) => e.ganadora || e.premio === premio)
-          .map((e) => e.n),
-      );
-      const muestra = a.numeros.filter((n) => !usados.has(n));
-      const n = muestra[Math.floor(a.azar * muestra.length)];
-      return {
-        ...s,
-        fase: "mezcla",
-        muestra,
-        actual: { premio, ronda, n, ganadora: ronda === a.regla },
-      };
-    }
-  }
-}
 
 // El reloj del ensayo cuenta solo tiempo visible y conserva el tiempo restante al volver.
 function despuesDe(ms: number, completar: () => void) {
@@ -111,7 +63,7 @@ function Diagnostico({
     ["Calidad efectiva", m?.calidad],
     ["Ciclos de animación activos", m?.ciclos],
     ["Remontajes de la esfera", remontajes],
-    ["Errores detectados", m && m.errores + errores],
+    ["Errores detectados", (m?.errores ?? 0) + errores],
     ["Memoria JS de la página", valor(m?.memoria, " MiB")],
   ];
   return (
@@ -137,13 +89,13 @@ export default function Laboratorio() {
   const [calidad, calidadGrafica] = useState<Calidad>("automatica");
   const [sonido, activarSonido] = useState(true),
     [confeti, activarConfeti] = useState(true);
-  const [s, enviar] = useReducer(avanzar, inicial);
+  const [s, enviar] = useReducer(avanzar, ensayoInicial);
   const [auto, automaticas] = useState(false),
     [reinicios, reiniciarMotor] = useState(0);
+  const autoActivo = useRef(false);
   const [metricas, informar] = useState<Metricas>();
   const [observacion] = useState(() => ({ montajes: 0, informar }));
   const [fallos, registrar] = useState({ total: 0, ultimo: "" });
-  const audio = useRef<AudioContext | null>(null);
   const escenario = useRef<HTMLDivElement>(null);
   const bolas = useMemo(
     () => Array.from({ length: cantidad }, (_, i) => i + 1),
@@ -151,8 +103,31 @@ export default function Laboratorio() {
   );
   const { fase, actual } = s;
   const configurando = fase === "configuracion";
-  const terminada =
-    fase === "resultado" && actual?.ganadora && actual.premio === premios;
+  const terminada = fase === "finalizado";
+  const confirmado = fase === "ganador" || terminada;
+  const resultado = confirmado || fase === "descartada";
+  const permiteCambiar = configurando || fase === "lista" || fase === "ganador";
+  const control = useControladorJuegos(juegoInicial, permiteCambiar);
+  const [selector, mostrarSelector] = useState(false);
+  const selectorAbierto = useRef(false);
+  const [presentacion, presentar] = useState(false);
+  const participantes = useMemo(() => elegibles(s, bolas), [s, bolas]);
+  const juego = control.activo.juego;
+  const fotograma: FotogramaJuego =
+    (fase === "salida" || resultado) && actual?.juego === juego.id
+      ? {
+          fase: resultado ? "resultado" : "salida",
+          numero: actual.n,
+          ganador: !!confirmado,
+        }
+      : { fase: fase === "mezcla" ? "mezcla" : "reposo" };
+  const prepararAudio = useSonidoSorteo(
+    sonido,
+    resultado,
+    !!actual?.ganadora,
+    fallo,
+  );
+  const duracionMs = Number(duracion) * 1000;
   const mezclando = fase === "mezcla" || fase === "salida";
   const valido =
     Number(duracion) >= 0.5 &&
@@ -160,77 +135,91 @@ export default function Laboratorio() {
     Number.isInteger(premios) &&
     premios >= 1 &&
     premios <= cantidad - regla + 1;
-  const extraer = () =>
+  function configurarAuto(activo: boolean) {
+    autoActivo.current = activo;
+    automaticas(activo);
+  }
+  function bloqueado() {
+    return selectorAbierto.current || control.enCurso() || control.ocupado;
+  }
+  function extraer() {
+    if (
+      bloqueado() ||
+      autoActivo.current ||
+      (fase !== "lista" && fase !== "descartada")
+    )
+      return;
     enviar({
       tipo: "extraer",
       numeros: bolas,
       premios,
       regla,
       azar: Math.random(),
+      juego: juego.id,
+      automatico: false,
     });
+  }
+  function continuar() {
+    if (bloqueado() || fase !== "ganador") return;
+    configurarAuto(false);
+    enviar({ tipo: "continuar" });
+  }
+  function abrirSelector() {
+    if (!permiteCambiar || bloqueado() || document.fullscreenElement) return;
+    selectorAbierto.current = true;
+    mostrarSelector(true);
+  }
+  function cerrarSelector() {
+    selectorAbierto.current = false;
+    mostrarSelector(false);
+  }
+  async function confirmarJuego(elegido: Juego) {
+    if (bloqueado() || !permiteCambiar || !elegido.disponible) return;
+    configurarAuto(false);
+    if (await control.cambiar(elegido)) enviar({ tipo: "continuar" });
+  }
+  useEffect(() => {
+    const actualizar = () =>
+      presentar(document.fullscreenElement === escenario.current);
+    document.addEventListener("fullscreenchange", actualizar);
+    return () => document.removeEventListener("fullscreenchange", actualizar);
+  }, []);
   function fallo(mensaje: string) {
     registrar((f) => ({ total: f.total + 1, ultimo: mensaje }));
   }
-  function prepararAudio() {
-    try {
-      audio.current ??= new AudioContext();
-      void audio.current
-        .resume()
-        .catch(() => fallo("No se pudo activar el sonido."));
-    } catch {
-      fallo("Sonido no disponible.");
-    }
-  }
-  useEffect(
-    () => () => {
-      if (audio.current) void audio.current.close();
-    },
-    [],
-  );
-  useEffect(() => {
-    if (fase !== "resultado" || !sonido || audio.current?.state !== "running")
-      return;
-    const ctx = audio.current,
-      tono = ctx.createOscillator(),
-      volumen = ctx.createGain();
-    tono.frequency.value = actual?.ganadora ? 784 : 440;
-    volumen.gain.setValueAtTime(0.055, ctx.currentTime);
-    volumen.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
-    tono.connect(volumen).connect(ctx.destination);
-    tono.start();
-    tono.stop(ctx.currentTime + 0.2);
-    tono.onended = () => {
-      tono.disconnect();
-      volumen.disconnect();
-    };
-    return () => {
-      tono.disconnect();
-      volumen.disconnect();
-    };
-  }, [fase, sonido, actual]);
   useEffect(() => {
     const ms = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0
-      : Number(duracion) * 1000;
+      : duracionMs;
     const salida = Math.min(600, ms / 2);
     if (fase === "mezcla")
       return despuesDe(ms - salida, () => enviar({ tipo: "salida" }));
     if (fase === "salida")
-      return despuesDe(salida, () => enviar({ tipo: "resultado" }));
-  }, [fase, duracion]);
+      return despuesDe(salida, () =>
+        enviar({ tipo: "resultado", fecha: new Date().toISOString(), premios }),
+      );
+  }, [fase, duracionMs, premios]);
   useEffect(() => {
-    if (!auto || terminada || (fase !== "resultado" && fase !== "lista"))
+    if (
+      !auto ||
+      selector ||
+      control.ocupado ||
+      !["lista", "descartada", "ganador"].includes(fase)
+    )
       return;
-    return despuesDe(fase === "lista" ? 0 : 850, () =>
+    return despuesDe(fase === "lista" ? 0 : 850, () => {
+      if (!autoActivo.current || selectorAbierto.current) return;
       enviar({
         tipo: "extraer",
         numeros: bolas,
         premios,
         regla,
         azar: Math.random(),
-      }),
-    );
-  }, [auto, terminada, fase, bolas, premios, regla]);
+        juego: juego.id,
+        automatico: true,
+      });
+    });
+  }, [auto, selector, control.ocupado, fase, bolas, premios, regla, juego.id]);
 
   return (
     <div className="laboratorio">
@@ -326,9 +315,11 @@ export default function Laboratorio() {
         </section>
         <div className="escenario-lab" ref={escenario}>
           <section className="transmision">
+            <p className="ceja">Rifa de ensayo</p>
             <div className="cabecera-lab">
               <h2>
-                Premio {actual?.premio ?? 1} de {premios || "…"}
+                Premio {actual?.premio ?? siguientePremio(s)} de{" "}
+                {premios || "…"}
               </h2>
               <button
                 className="pantalla-completa"
@@ -342,74 +333,105 @@ export default function Laboratorio() {
                   ).catch(() => fallo("Pantalla completa no disponible."));
                 }}
               >
-                Pantalla completa
+                {presentacion
+                  ? "Salir de pantalla completa"
+                  : "Pantalla completa"}
               </button>
             </div>
-            <Tombola
+            <p className="juego-activo-lab">
+              {juego.nombre} ·{" "}
+              {
+                (mezclando ? (s.muestra ?? participantes) : participantes)
+                  .length
+              }{" "}
+              elegibles
+            </p>
+            <VisorJuegos
               key={reinicios}
-              muestra={s.muestra ?? bolas}
-              mezcla={mezclando}
-              salida={
-                fase === "salida" || fase === "resultado"
-                  ? actual?.n
-                  : undefined
-              }
-              calidad={calidad}
-              observacion={observacion}
-              ganadora={fase === "resultado" && actual?.ganadora}
-              confeti={confeti}
+              control={control}
+              elegiblesPendientes={participantes}
+              alFallar={() => {
+                informar(undefined);
+                fallo("La animación no está disponible.");
+              }}
+              escena={{
+                elegibles: s.muestra ?? participantes,
+                fotograma,
+                duracionMs,
+                calidad,
+                confeti,
+                observacion,
+              }}
             />
-            <div role="status" className="resultado-lab">
-              {fase === "resultado" && actual ? (
-                <>
-                  <strong>
-                    {actual.ganadora ? "Número ganador" : "Número no ganador"} ·{" "}
-                    {numero(actual.n)}
-                  </strong>
-                  {terminada && <span>Ensayo terminado</span>}
-                </>
-              ) : mezclando ? (
-                "Extracción " + actual?.ronda + " de " + regla
-              ) : configurando ? (
-                "Listo para iniciar"
-              ) : (
-                "Listo para extraer"
-              )}
-            </div>
+            <ResultadoJuego
+              resultado={resultado ? actual : undefined}
+              terminado={terminada}
+              siguiente={fase === "ganador" ? siguientePremio(s) : undefined}
+              estado={
+                mezclando
+                  ? "Extracción " + actual?.ronda + " de " + regla
+                  : configurando
+                    ? "Listo para iniciar"
+                    : "Listo para extraer"
+              }
+            />
+            {control.ocupado && <p role="status">Preparando juego…</p>}
             <div className="acciones-lab">
+              {control.ocupado && (
+                <button onClick={control.cancelar}>Cancelar cambio</button>
+              )}
               {configurando ? (
                 <button
                   className="principal"
-                  disabled={!valido}
+                  disabled={!valido || control.ocupado}
                   onClick={() => {
+                    if (bloqueado() || !valido) return;
                     if (sonido) prepararAudio();
                     enviar({ tipo: "iniciar" });
                   }}
                 >
                   Iniciar
                 </button>
+              ) : fase === "ganador" ? (
+                <button
+                  className="principal"
+                  disabled={control.ocupado}
+                  onClick={continuar}
+                >
+                  Continuar con el mismo juego
+                </button>
               ) : (
                 <button
                   className="principal"
-                  disabled={mezclando || terminada || auto}
+                  disabled={mezclando || terminada || auto || control.ocupado}
                   onClick={extraer}
                 >
                   Extraer pelota
                 </button>
               )}
               <button
-                disabled={configurando || terminada}
+                disabled={!permiteCambiar || control.ocupado}
+                onClick={abrirSelector}
+              >
+                Cambiar juego
+              </button>
+              <button
+                disabled={configurando || terminada || control.ocupado}
                 aria-pressed={auto && !terminada}
-                onClick={() => automaticas(!auto)}
+                onClick={() => {
+                  if (!bloqueado() && !configurando && !terminada)
+                    configurarAuto(!autoActivo.current);
+                }}
               >
                 {auto && !terminada
                   ? "Pausar automáticas"
                   : "Extracciones automáticas"}
               </button>
               <button
-                disabled={configurando}
+                disabled={configurando || control.ocupado}
                 onClick={() => {
-                  automaticas(false);
+                  if (bloqueado() || configurando) return;
+                  configurarAuto(false);
                   enviar({ tipo: "reiniciar" });
                   reiniciarMotor((n) => n + 1);
                   informar(undefined);
@@ -418,6 +440,7 @@ export default function Laboratorio() {
                 Reiniciar
               </button>
             </div>
+            {control.error && <p role="alert">{control.error}</p>}
             {fallos.ultimo && <p role="alert">{fallos.ultimo}</p>}
           </section>
           <Diagnostico
@@ -428,20 +451,30 @@ export default function Laboratorio() {
         </div>
       </div>
       {!!s.historial.length && (
-        <section className="historial-lab">
-          <h2>Extracciones del ensayo</h2>
+        <details className="historial-lab" open>
+          <summary>Extracciones del ensayo</summary>
           <ol reversed>
             {s.historial
               .slice()
               .reverse()
               .map((e) => (
-                <li key={e.premio + "-" + e.ronda}>
+                <li key={e.premio + "-" + e.ronda} data-juego={e.juego}>
                   Premio {e.premio} · Ronda {e.ronda} · {numero(e.n)} ·{" "}
-                  {e.ganadora ? "Ganador" : "No ganador"}
+                  {juegos.find((ficha) => ficha.id === e.juego)?.nombre ??
+                    e.juego}{" "}
+                  · {e.ganadora ? "Ganador" : "No ganador"}
                 </li>
               ))}
           </ol>
-        </section>
+        </details>
+      )}
+      {selector && (
+        <SelectorJuegos
+          catalogo={juegos}
+          activo={juego.id}
+          alCerrar={cerrarSelector}
+          alConfirmar={confirmarJuego}
+        />
       )}
     </div>
   );

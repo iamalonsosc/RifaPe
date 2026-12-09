@@ -119,6 +119,9 @@ test("Cantidades, controles y reinicio durante la extracción", async ({
       page.getByRole("button", { name: "Extraer pelota" }),
     ).toBeDisabled();
     await expect(page.locator(".historial-lab li")).toHaveCount(1);
+    await page
+      .getByRole("button", { name: "Continuar con el mismo juego" })
+      .click();
     await page.getByRole("button", { name: "Extraer pelota" }).click();
     await page.getByRole("button", { name: "Reiniciar" }).click();
   }
@@ -219,11 +222,9 @@ test("El confeti brota de la ganadora y el halo respeta el movimiento reducido",
   );
   expect(trayectorias.brote.some(({ x, y }) => x < -30 && y < -35)).toBe(true);
   expect(trayectorias.brote.some(({ x, y }) => x > 30 && y < -35)).toBe(true);
-  await page
-    .locator(".transmision")
-    .screenshot({
-      path: test.info().outputPath("confeti-desde-la-pelota.png"),
-    });
+  await page.locator(".transmision").screenshot({
+    path: test.info().outputPath("confeti-desde-la-pelota.png"),
+  });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(halo.locator("i").first()).toHaveCSS("animation-name", "none");
   await expect(halo).not.toHaveCSS("box-shadow", "none");
@@ -256,7 +257,12 @@ test("150 pelotas, redimensión, pantalla completa, visibilidad y calidad", asyn
   expect(fps).toBeLessThan(33);
   await page.getByRole("button", { name: "Pantalla completa" }).click();
   expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-  await page.getByRole("button", { name: "Pantalla completa" }).click();
+  await expect(
+    page.getByRole("button", { name: "Cambiar juego" }),
+  ).toBeHidden();
+  await page
+    .getByRole("button", { name: "Salir de pantalla completa" })
+    .click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(
@@ -291,4 +297,253 @@ test("150 pelotas, redimensión, pantalla completa, visibilidad y calidad", asyn
   });
   await expect(page.locator(".historial-lab li")).toHaveCount(1);
   expect(red).toEqual([]);
+});
+
+test("Muestra local de rendimiento con 150 pelotas", async ({ page }) => {
+  test.skip(process.env.RIFAPES_MEDIR_LAB !== "1", "Medición local optativa");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await ingresar(page);
+  await page
+    .getByRole("combobox", { name: "Números", exact: true })
+    .selectOption("150");
+  await page.getByLabel("Duración de extracción (s)").fill("15");
+  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  await page.getByRole("button", { name: "Extraer pelota" }).click();
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("1");
+  await page.waitForTimeout(3500);
+  const valores = await Promise.all(
+    [
+      "FPS actuales",
+      "Intervalo p95",
+      "Calidad efectiva",
+      "Memoria JS de la página",
+    ].map(async (nombre) => [
+      nombre,
+      await lectura(page, nombre).textContent(),
+    ]),
+  );
+  console.log(JSON.stringify(Object.fromEntries(valores)));
+});
+
+test("Selector entre premios, teclado e inicio manual", async ({ page }) => {
+  const red = await ingresar(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cambiar = page.getByRole("button", { name: "Cambiar juego" });
+  const dialogo = page.getByRole("dialog", { name: "Cambiar juego" });
+  const historia = page.locator(".historial-lab li");
+  const extraer = page.getByRole("button", { name: "Extraer pelota" });
+  const continuar = page.getByRole("button", {
+    name: "Continuar con el mismo juego",
+  });
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  await page.getByLabel("Sonido").uncheck();
+  await cambiar.focus();
+  await cambiar.press("Enter");
+  await expect(dialogo).toBeVisible();
+  await expect(
+    dialogo.getByRole("radio", { name: "Ruleta circular" }),
+  ).toBeDisabled();
+  await expect(
+    dialogo.getByRole("radio", { name: "Esfera de pelotas" }),
+  ).toBeChecked();
+  await expect(dialogo.getByText("Juego actual")).toBeVisible();
+  await expect(dialogo.getByText("Próximamente")).toBeVisible();
+  expect(
+    await dialogo
+      .locator("img")
+      .evaluateAll((imagenes) =>
+        imagenes.every(
+          (img) =>
+            img instanceof HTMLImageElement &&
+            img.complete &&
+            img.naturalWidth > 0,
+        ),
+      ),
+  ).toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath("selector-claro-movil.png"),
+  });
+  await page.keyboard.press("Escape");
+  await expect(dialogo).toBeHidden();
+  await expect(cambiar).toBeFocused();
+  await page.getByRole("button", { name: "Cambiar tema" }).click();
+  await cambiar.click();
+  await page.screenshot({
+    path: test.info().outputPath("selector-oscuro-movil.png"),
+  });
+  await dialogo.getByRole("button", { name: "Confirmar juego" }).click();
+  const canvas = await page.locator("canvas").elementHandle();
+  await expect(historia).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  await extraer.click();
+  await expect(cambiar).toBeDisabled();
+  await expect(historia).toHaveCount(1);
+  await expect(historia.first()).toHaveAttribute("data-juego", "balls");
+  await expect(continuar).toBeEnabled();
+  const ganador = await page.getByText(/^Número ganador ·/).textContent();
+
+  await cambiar.click();
+  await dialogo.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByText(/^Número ganador ·/)).toHaveText(ganador!);
+  await expect(
+    page.getByRole("heading", { name: "Premio 1 de 25" }),
+  ).toBeVisible();
+  await continuar.dblclick({ force: true });
+  await expect(
+    page.getByRole("heading", { name: "Premio 2 de 25" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Esfera de pelotas · 99 elegibles"),
+  ).toBeVisible();
+  await expect(extraer).toBeEnabled();
+  await expect(historia).toHaveCount(1);
+
+  await extraer.click();
+  await expect(historia).toHaveCount(2);
+  await cambiar.click();
+  await dialogo.getByRole("button", { name: "Confirmar juego" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Premio 3 de 25" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Esfera de pelotas · 98 elegibles"),
+  ).toBeVisible();
+  await expect(extraer).toBeEnabled();
+  await expect(historia).toHaveCount(2);
+  expect(await canvas!.evaluate((elemento) => elemento.isConnected)).toBe(true);
+
+  const historial = page.getByText("Extracciones del ensayo");
+  await historial.click();
+  await expect(historia.first()).toBeHidden();
+  await historial.click();
+  await expect(historia.first()).toBeVisible();
+  expect(red).toEqual([]);
+});
+
+test("Bloqueo durante tres rondas y recuperación del resultado sin Canvas", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  await page.getByLabel("Regla de extracción").selectOption("3");
+  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  const cambiar = page.getByRole("button", { name: "Cambiar juego" });
+  const extraer = page.getByRole("button", { name: "Extraer pelota" });
+  const historia = page.locator(".historial-lab li");
+  for (const ronda of [1, 2, 3]) {
+    await extraer.click();
+    await expect(cambiar).toBeDisabled();
+    if (ronda === 3) await page.locator("canvas").dispatchEvent("contextlost");
+    await expect(historia).toHaveCount(ronda);
+    if (ronda < 3) await expect(cambiar).toBeDisabled();
+  }
+  await expect(page.getByText(/^Número ganador ·/)).toBeVisible();
+  await expect(
+    page.getByText("El resultado se conserva en el ensayo."),
+  ).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(cambiar).toBeEnabled();
+  await expect(historia.first()).toHaveText(/Premio 1 · Ronda 3.*· Ganador$/);
+  expect(red).toEqual([]);
+});
+
+test("Controlador conserva escena, bloquea duplicados y libera al activar", async ({
+  page,
+}) => {
+  await page.route("**/controlador-prueba", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><body></body>",
+    }),
+  );
+  await page.goto("/controlador-prueba");
+  const estado = await page.evaluateHandle(async () => {
+    const ruta = "/pruebas/interfaz/fixture-controlador-juegos.tsx";
+    const { montarControlador } = await import(ruta);
+    return montarControlador();
+  });
+  await expect(page.getByTestId("escena-inicial")).toHaveText("reposo");
+  await page.getByRole("button", { name: "Alternar mezcla" }).click();
+  await page.getByRole("button", { name: "Doble cambio" }).click();
+  expect(await estado.evaluate((x) => x.eventos)).toEqual(["montar inicial"]);
+  await expect(page.getByTestId("escena-inicial")).toHaveText("mezcla");
+  await page.getByRole("button", { name: "Alternar mezcla" }).click();
+  await page.clock.install();
+  await page.getByRole("button", { name: "Doble cambio" }).click();
+  const entrante = page.locator(".entrante.visible");
+  await expect(entrante).toHaveCount(1);
+  expect(
+    await entrante.evaluate((capa) =>
+      capa.getAnimations().some((a) => a.effect?.getTiming().duration === 300),
+    ),
+  ).toBe(true);
+  await expect(page.getByTestId("escena-inicial")).toHaveText("reposo");
+  await expect(page.getByTestId("escena-nueva")).toHaveText("reposo");
+  await page.getByRole("button", { name: "Alternar mezcla" }).click();
+  await page.clock.runFor(350);
+  await expect(page.getByTestId("activo")).toHaveText("nueva");
+  await expect(page.getByTestId("escena-inicial")).toHaveCount(0);
+  await expect(page.getByTestId("escena-nueva")).toHaveText("reposo");
+  expect(await estado.evaluate((x) => x.eventos)).toEqual([
+    "montar inicial",
+    "cargar nueva",
+    "montar nueva",
+    "liberar inicial",
+  ]);
+});
+
+test("Controlador recupera la escena ante errores, cancelación y desmontaje", async ({
+  page,
+}) => {
+  await page.route("**/controlador-prueba", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><body></body>",
+    }),
+  );
+  await page.goto("/controlador-prueba");
+  const estado = await page.evaluateHandle(async () => {
+    const ruta = "/pruebas/interfaz/fixture-controlador-juegos.tsx";
+    const { montarControlador } = await import(ruta);
+    return montarControlador();
+  });
+  for (const nombre of ["Fallo de carga", "Fallo gráfico"]) {
+    await page.getByRole("button", { name: nombre }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Se conserva el escenario anterior",
+    );
+    await expect(page.getByTestId("escena-inicial")).toHaveText("reposo");
+  }
+  await expect(page.getByTestId("escena-grafico")).toHaveCount(0);
+  const cargar = page.getByRole("button", { name: "Carga lenta" });
+  await cargar.click();
+  await expect(page.locator(".visor-juegos")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await page.getByRole("button", { name: "Cancelar carga" }).click();
+  await expect(page.locator(".visor-juegos")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await cargar.click();
+  await expect(page.locator(".visor-juegos")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await estado.evaluate((x) => x.desmontar());
+  expect(await estado.evaluate((x) => x.eventos)).toEqual([
+    "montar inicial",
+    "montar grafico",
+    "liberar grafico",
+    "cargar lenta",
+    "abortar lenta",
+    "cargar lenta",
+    "abortar lenta",
+    "liberar inicial",
+  ]);
 });

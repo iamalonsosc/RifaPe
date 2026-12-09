@@ -1,34 +1,9 @@
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { CelebracionSorteo } from "./celebracion-sorteo";
 import { numero } from "./datos";
-import { MotorTombola, type Calidad, type Metricas } from "./motor-tombola";
+import { MotorTombola } from "./motor-tombola";
+import type { Calidad, ObservacionJuego } from "./juegos-sorteo";
 
-const coloresConfeti = [
-  "#ffcd59",
-  "#fa7da2",
-  "#61e7be",
-  "#bfa3ff",
-  "#79d3ff",
-  "#ff9865",
-];
-const piezasConfeti = Array.from({ length: 26 }, (_, i) => {
-  const direccion = i % 2 === 0 ? -1 : 1;
-  const alcance = 8 + ((i * 7) % 37);
-  return {
-    "--alcance": direccion * alcance + "cqw",
-    "--altura": -(22 + ((i * 13) % 44)) + "cqw",
-    "--caida": 4 + ((i * 5) % 15) + "cqw",
-    "--giro": direccion * (250 + ((i * 43) % 440)) + "deg",
-    "--duracion": 880 + ((i * 39) % 380) + "ms",
-    "--demora": ((i * 17) % 92) + "ms",
-    backgroundColor:
-      coloresConfeti[(i + Math.floor(i / 6)) % coloresConfeti.length],
-  } as CSSProperties;
-});
-
-export interface ObservacionTombola {
-  montajes: number;
-  informar: (m: Metricas) => void;
-}
 export function Tombola({
   muestra,
   mezcla,
@@ -36,6 +11,7 @@ export function Tombola({
   ganadora,
   confeti = false,
   alPintar,
+  alError,
   calidad = "automatica",
   observacion,
 }: {
@@ -45,30 +21,31 @@ export function Tombola({
   ganadora?: boolean;
   confeti?: boolean;
   alPintar?: (cantidad: number) => void;
+  alError?: () => void;
   calidad?: Calidad;
-  observacion?: ObservacionTombola;
+  observacion?: ObservacionJuego;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const motor = useRef<MotorTombola | null>(null);
   useLayoutEffect(() => {
-    const instancia = new MotorTombola(canvas.current!, alPintar);
+    const instancia = new MotorTombola(canvas.current!, alPintar, alError);
     motor.current = instancia;
-    if (observacion) observacion.montajes++;
-    const reloj =
-      observacion &&
-      window.setInterval(
-        () => observacion.informar(instancia.diagnostico()),
-        1000,
-      );
     return () => {
-      window.clearInterval(reloj);
       instancia.liberar();
       motor.current = null;
     };
-  }, [alPintar, observacion]);
+  }, [alPintar, alError]);
   useLayoutEffect(() => {
     motor.current?.actualizar(muestra, mezcla, salida, calidad);
-  }, [muestra, mezcla, salida, calidad, alPintar, observacion]);
+  }, [muestra, mezcla, salida, calidad, alPintar, alError]);
+  useLayoutEffect(() => {
+    if (!observacion) return;
+    observacion.montajes++;
+    const reloj = window.setInterval(() => {
+      if (motor.current) observacion.informar(motor.current.diagnostico());
+    }, 1000);
+    return () => window.clearInterval(reloj);
+  }, [observacion]);
   return (
     <div className={mezcla ? "maquina mezclando" : "maquina"}>
       <div className="cuerpo-esfera">
@@ -78,14 +55,7 @@ export function Tombola({
         {salida !== undefined && (
           <span key={salida} className="salida-oficial">
             {numero(salida)}
-            {ganadora && (
-              <span className="celebracion-pelota" aria-hidden="true">
-                {confeti &&
-                  piezasConfeti.map((estilo, i) => (
-                    <i key={i} style={estilo} />
-                  ))}
-              </span>
-            )}
+            {ganadora && <CelebracionSorteo confeti={confeti} />}
           </span>
         )}
       </div>

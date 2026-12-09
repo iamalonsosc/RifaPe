@@ -17,7 +17,7 @@ Aplicación de una sola página con React 19, TypeScript y Vite. Supabase aporta
 | Reportes administrativos | `src/reportes.tsx`, `src/controles-reportes.tsx`, `src/reportes-{participantes,pagos,ganadores,rentabilidad}.tsx`, `src/finanzas.ts`, `src/comercial.ts`, `src/tablas-reportes.ts`, `src/excel-reportes.ts` | Alcance por rifa y estado, cortes de Perú, cálculos en céntimos, las seis pestañas y exportación XLSX. |
 | Boletos y transmisión | `src/boletos.tsx`, `src/plataformas.tsx` | Plantilla, consulta pública, descargas, catálogo y envío del organizador. |
 | Disponibilidad pública | `src/disponibilidad.tsx`, `src/catalogo-premios.tsx` | Configuración por propietaria, inventario de `numero_rifa` y catálogo compartido con boletos. |
-| Sorteo en vivo y laboratorio | `src/sorteo.tsx`, `src/tombola.tsx`, `src/motor-tombola.ts`, `src/laboratorio-sorteo.tsx` | PostgreSQL determina candidatos y resultados oficiales. Canvas 2D conserva las posiciones por número y recibe la selección como dato. El laboratorio usa el mismo motor con un conjunto ficticio en memoria y el acceso administrativo existente. |
+| Sorteo en vivo y laboratorio | `src/sorteo.tsx`, `src/tombola.tsx`, `src/motor-tombola.ts`, `src/laboratorio-sorteo.tsx` | PostgreSQL determina candidatos y resultados oficiales. Canvas 2D conserva las posiciones por número y recibe la selección como dato. El laboratorio usa el mismo motor a través del controlador visual, con datos ficticios en memoria y el acceso administrativo existente. |
 | Compartido | `src/datos.ts`, `src/controles.tsx`, `src/ayuda.tsx`, `src/estilo.css` | Cliente Supabase, lecturas paginadas, RPC, formatos y componentes reutilizables. |
 
 El panel aplica su paleta y tipografía bajo `.app`. Los estilos base siguen sirviendo a las consultas públicas y a las plantillas de boletos. La sesión sigue usando Supabase Auth y el tema se guarda en la preferencia local existente `tema`.
@@ -61,3 +61,51 @@ Las definiciones SQL evolucionan en `supabase/migrations/`; al revisar una funci
 - `src/comercial.ts` concentra los cálculos en céntimos. `src/tablas-comerciales.ts` comparte las tablas con la interfaz y el XLSX. La proyección usa el inventario actual, la admisión oficial durante el sorteo y paquetes que el motor aplica al cotizar la cantidad del paquete. El simulador opera con estado temporal del navegador.
 
 **Cobros y comunicaciones privadas.** La migración 27 expone las reservas cobrables mediante `vw_cobros_reserva`, una vista `security_invoker` que conserva la identidad de la reserva, la cotización pactada y el saldo neto de su venta vinculada. `recordatorio_pago` usa claves foráneas a reserva, venta opcional y perfil. La RLS permite leer a la propietaria. La inserción se realiza mediante `confirmar_recordatorio_pago`, con bloqueo compartido con las mutaciones de la rifa, revalidación de saldo e idempotencia por UUID. Los enlaces públicos conservan sus contratos.
+
+## Juegos intercambiables (Bloque A)
+
+### Punto de partida
+
+- En el sorteo oficial, `src/sorteo.tsx` coordina las consultas de candidatos e historial, la extracción y su reintento. PostgreSQL valida la elegibilidad, ordena por `orden_sorteo`, congela candidatos por premio, aplica las reglas de repetición por persona o número y registra cada extracción. La ganadora es la ronda configurada en `numero_extraccion_ganadora`. El lienzo recibe números y resultado. El [diagnóstico de la etapa 1](docs/SORTEO_ETAPA_1.md) explica la corrección del parpadeo y el ciclo Canvas 2D.
+- El laboratorio determina en memoria la siguiente ronda y sus elegibles, excluye ganadores anteriores y excluye todas las extracciones del premio en curso. Cada número representa un participante ficticio. En la regla de tres rondas, la tercera gana y los números descartados pueden entrar al premio siguiente. El progreso y la hora de cada resultado residen en el ensayo.
+
+### Responsabilidades y ciclo
+
+| Capa | Responsabilidad |
+| --- | --- |
+| `ensayo-sorteo.ts` | Orden, rondas, elegibilidad, selección local y registro por premio, ronda, número, fecha e identificador de juego. Conserva el resultado elegido durante toda la presentación. |
+| `juegos-sorteo.ts` y `catalogo-juegos.tsx` | Contrato React de escenario, estados visuales, calidad, duración, celebración, métricas y catálogo. Una ficha disponible carga un componente con una señal cancelable. Una ficha deshabilitada solo aporta metadatos. |
+| `controlador-juegos.tsx` | Serializa cargas, valida disponibilidad y permiso de cambio, espera a que el módulo confirme que está listo y cruza las escenas en aproximadamente 300 ms. Conserva la escena anterior hasta el relevo. El módulo entrante se prepara en reposo. Si falla o se cancela, conserva el anterior. El plazo de preparación es de 10 segundos. |
+| `catalogo-juegos.tsx`, `tombola.tsx` y `motor-tombola.ts` | La esfera traduce las fases a las propiedades de la tómbola. Conserva el atlas, posiciones, Canvas 2D, RAF, redimensión, pausa por visibilidad, calidad adaptativa y métricas cada segundo. React libera los recursos al desmontar. Si se pierde el contexto, el laboratorio usa una imagen y el resumen textual del resultado. |
+| `laboratorio-sorteo.tsx`, `selector-juegos.tsx` y `resultado-juego.tsx` | El organizador prepara, extrae y decide cuándo continuar. El escenario y el resumen se comparten por juego. Vista limpia en pantalla completa, controles fuera de la presentación, historial plegable y diálogo nativo. |
+| `sonido-sorteo.ts` y `celebracion-sorteo.tsx` | El laboratorio reutiliza un contexto de audio para los tonos de extracción y victoria. La celebración visual ya la comparten la esfera oficial y la del laboratorio, con movimiento reducido y confeti configurable en el ensayo. |
+
+El ensayo pasa de configuración a listo, mezcla, salida y registro en memoria. Las extracciones descartadas vuelven a quedar listas para la ronda siguiente sin habilitar el selector. Una ganadora queda visible hasta que el organizador continúe o confirme un cambio. El último premio pasa a finalizado. El modo automático del laboratorio es una acción explícita y se pausa al confirmar un juego o al continuar manualmente. Los bloqueos de operación se aplican en el controlador y en el reductor del ensayo.
+
+### Incorporar la ruleta en el Bloque B
+
+1. Implementar un componente de escenario para `wheel` que reciba candidatos, duración, calidad y número resuelto en `salida`. La animación debe terminar en ese número.
+2. Cambiar la ficha a disponible después de validarla. Usar `import()` en `cargar`, respetar la señal al preparar recursos y avisar con `alPreparar` cuando exista un fotograma estable. Invocar `alFallar` si el recurso o el motor se interrumpen.
+3. Arrancar trabajo gráfico solo cuando la fase lo requiera. Pausar al ocultar la pestaña, adaptarse al contenedor y cancelar RAF, observadores y eventos al desmontar. Reutilizar el resumen, el tono de victoria y la celebración. Validar el relevo físico y visual con esfera y ruleta en ambos órdenes, en móvil y en proyección.
+
+### Integración oficial en el Bloque C
+
+Propuesta para Supabase. Registrar una clave de juego estable en la primera extracción confirmada de cada premio, bajo el bloqueo transaccional e idempotencia que ya usa la RPC. Las rondas posteriores heredarían esa clave y el historial la expondría junto con el resultado. El campo y el argumento de RPC serían compatibles con clientes antiguos. Para resultados históricos con clave nula, la presentación mostraría la esfera. Definir entonces la persistencia de una preferencia previa a la primera ronda, la recuperación entre dispositivos y la política de reversión. La selección, la elegibilidad y las probabilidades seguirían a cargo de PostgreSQL.
+
+### Medición y revisión local
+
+El [README](README.md#probar-el-laboratorio-de-sorteos) explica cómo abrir el laboratorio con Auth simulado. Ejecuta `npm run test:interfaz -- laboratorio-sorteo --grep Controlador` con Edge para probar cambios, bloqueos, cancelación y recursos con módulos ficticios de prueba. Para una comparación repetible, asigna `RIFAPES_MEDIR_LAB=1` y ejecuta `npm run test:interfaz -- laboratorio-sorteo --grep 'Muestra local' --repeat-each=2`. La prueba toma una lectura de FPS, intervalo p95, calidad y heap JS en Edge headless, a 1280 × 720 con 150 pelotas. La lectura de heap depende del muestreo del navegador. GPU, retención de memoria prolongada y equipo de proyección requieren mediciones separadas.
+
+En Windows con Edge 158 headless se tomaron dos lecturas por versión, unos cuatro segundos después de iniciar la mezcla. La calidad automática se mantuvo en alta.
+
+| Lectura | Base 860958b | Bloque A |
+| --- | ---: | ---: |
+| FPS actuales | 60,0 en ambas muestras | 60,0 en ambas muestras |
+| Intervalo p95 | 16,8 ms | 16,7–16,8 ms |
+| Heap JS informado por la página | 26,1 MiB | 26,5–26,8 MiB |
+
+La cadencia fue equivalente en estas muestras. El heap instantáneo, tomado del navegador, solo describe esas lecturas y no permite determinar retención de memoria.
+
+La suite de interfaz aprobó 86 recorridos con Supabase simulado, incluidas ambas modalidades oficiales de incorporación y los recorridos del laboratorio. La medición optativa se ejecutó por separado. PostgreSQL temporal y CORS aprobaron 52 comprobaciones. En un checkout que contenga otros worktrees bajo `output/`, usa `npm run lint -- --ignore-pattern 'output/**'` para evaluar solo este repositorio. También se ejecutó `npm run build` con TypeScript y Vite.
+
+Para revertir el Bloque A en su rama, aplica `git revert` al commit «Preparar juegos intercambiables en el laboratorio de sorteos». Para abrir la versión anterior de la celebración oficial conservando este trabajo, usa `git switch codex/celebracion-sorteo-oficial`. El Bloque A se revierte en el cliente, sus recursos, sus pruebas y su documentación.

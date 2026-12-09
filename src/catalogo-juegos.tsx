@@ -1,0 +1,50 @@
+import { useEffect } from "react";
+import { Tombola } from "./tombola";
+import type { EscenaJuego, Juego, JuegoDisponible } from "./juegos-sorteo";
+
+function Esfera({
+  elegibles,
+  calidad,
+  fotograma,
+  confeti,
+  observacion,
+  alPreparar,
+  alFallar,
+}: EscenaJuego) {
+  useEffect(alPreparar, [alPreparar]);
+  return (
+    <Tombola
+      muestra={elegibles}
+      mezcla={fotograma.fase === "mezcla" || fotograma.fase === "salida"}
+      salida={"numero" in fotograma ? fotograma.numero : undefined}
+      ganadora={fotograma.fase === "resultado" && fotograma.ganador}
+      confeti={confeti}
+      calidad={calidad}
+      observacion={observacion}
+      alError={alFallar}
+    />
+  );
+}
+
+export const esfera = {
+  id: "balls",
+  nombre: "Esfera de pelotas",
+  descripcion: "La tómbola de RifaPes mezcla y revela los números del sorteo.",
+  imagen: "/juegos/balls.png",
+  disponible: true,
+  capacidades: ["metricas", "celebracion"],
+  cargar: async () => Esfera,
+} satisfies JuegoDisponible;
+
+export const juegoInicial = { juego: esfera, Escena: Esfera };
+
+export const juegos: readonly Juego[] = [
+  esfera,
+  {
+    id: "wheel",
+    nombre: "Ruleta circular",
+    descripcion: "Una rueda numerada para presentar cada extracción.",
+    imagen: "/juegos/wheel.png",
+    disponible: false,
+  },
+];

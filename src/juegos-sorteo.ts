@@ -1,0 +1,50 @@
+import type { ComponentType } from "react";
+
+export type Calidad = "automatica" | "baja" | "media" | "alta";
+
+export interface Metricas {
+  fps: number | null;
+  promedio: number | null;
+  ms: number | null;
+  p95: number | null;
+  activas: number;
+  calidad: Exclude<Calidad, "automatica">;
+  ciclos: number;
+  errores: number;
+  memoria: number | null;
+}
+
+export interface ObservacionJuego {
+  montajes: number;
+  informar: (metricas: Metricas) => void;
+}
+
+export type FotogramaJuego =
+  | { fase: "reposo" | "mezcla" }
+  | { fase: "salida" | "resultado"; numero: number; ganador: boolean };
+
+export interface EscenaJuego {
+  elegibles: readonly number[];
+  calidad: Calidad;
+  duracionMs: number;
+  fotograma: FotogramaJuego;
+  confeti: boolean;
+  alPreparar: () => void;
+  alFallar: () => void;
+  observacion?: ObservacionJuego;
+}
+
+interface FichaJuego {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  imagen: string;
+}
+
+export interface JuegoDisponible extends FichaJuego {
+  disponible: true;
+  capacidades: readonly ("metricas" | "celebracion")[];
+  cargar: (signal: AbortSignal) => Promise<ComponentType<EscenaJuego>>;
+}
+
+export type Juego = JuegoDisponible | (FichaJuego & { disponible: false });
