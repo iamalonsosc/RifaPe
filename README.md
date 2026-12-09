@@ -83,6 +83,21 @@ npm run dev
 
 Abre la dirección que indica Vite. Entra con tu cuenta, crea una rifa y agrega sus premios en el orden de revelación. Registra participantes desde el menú lateral o desde la selección de números. Al guardar la plantilla, los cambios de presentación se aplican también a los boletos emitidos. Vuelve a descargar las imágenes o PDF que quieras actualizar.
 
+### Probar el laboratorio de sorteos
+
+Ejecuta `npm run dev` con las variables de un Supabase local o de pruebas. Ingresa con un perfil de administradora autorizado y abre **Laboratorio de sorteos** en el menú o visita `/admin/simulador-sorteo` en el puerto que indique Vite. Pulsa **Iniciar** y escoge una extracción manual o automática. El simulador genera sus números, premios e historial en memoria.
+
+También puedes hacer una revisión interactiva sin cuenta ni proyecto de Supabase. Instala las dependencias con `npm ci` y usa este comando desde PowerShell con Microsoft Edge instalado. Playwright iniciará sesión con un perfil simulado y pausará el navegador en el laboratorio. Reanuda el inspector al terminar para cerrar la prueba.
+
+```powershell
+$env:CANAL_NAVEGADOR = 'msedge'
+$env:RIFAPES_REVISAR_LAB = '1'
+npm run test:interfaz -- laboratorio-sorteo --grep 'desde el menú' --headed
+Remove-Item Env:RIFAPES_REVISAR_LAB
+```
+
+El informe de esta etapa incluye la comparación de rendimiento, los resultados de verificación y el procedimiento de reversión. [Diagnóstico de sorteos](docs/SORTEO_ETAPA_1.md).
+
 ## 5. Desplegar en Cloudflare Pages
 
 En Cloudflare Pages usa Node 24, `npm run build` como comando y `dist` como directorio de salida. En Producción y Vista previa configura `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y `VITE_PUBLIC_BASE_URL=https://rifape.pages.dev`. El build usa esa base para los enlaces, QR y mensajes e incluye `public/_headers`. Si la variable de base pública falta en un build de producción, el código usa `https://rifape.pages.dev`. Cloudflare Pages resuelve las rutas directas de la SPA con `index.html`. Conserva publicado el sitio anterior en Netlify para los QR y enlaces emitidos hacia ese dominio. Su configuración sigue en `netlify.toml`.

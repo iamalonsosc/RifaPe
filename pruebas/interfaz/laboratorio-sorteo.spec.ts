@@ -1,0 +1,294 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const ruta = "/admin/simulador-sorteo";
+async function ingresar(page: Page, autorizado = true, inicio = ruta) {
+  const id = "a16acdee-e0be-4550-9189-94d4563b4bb4";
+  const token =
+    [
+      { alg: "HS256", typ: "JWT" },
+      { sub: id, exp: Math.floor(Date.now() / 1000) + 3600 },
+    ]
+      .map((x) => Buffer.from(JSON.stringify(x)).toString("base64url"))
+      .join(".") + ".AA";
+  const inesperadas: string[] = [];
+  await page.route("https://pruebas.supabase.co/**", async (route) => {
+    const req = route.request(),
+      path = new URL(req.url()).pathname;
+    if (path === "/auth/v1/token" && req.method() === "POST")
+      return route.fulfill({
+        json: {
+          access_token: token,
+          refresh_token: "prueba",
+          expires_in: 3600,
+          user: { id },
+        },
+      });
+    if (path === "/rest/v1/perfil" && req.method() === "GET")
+      return route.fulfill({ json: autorizado ? [{ id_perfil: id }] : [] });
+    if (
+      inicio === "/" &&
+      new URL(page.url()).pathname === "/" &&
+      req.method() === "GET" &&
+      [
+        "/rest/v1/rifa",
+        "/rest/v1/vw_resumen_rifa",
+        "/rest/v1/vw_estados_rifa",
+      ].includes(path)
+    )
+      return route.fulfill({ json: [] });
+    inesperadas.push(req.method() + " " + path);
+    return route.abort();
+  });
+  await page.goto(inicio);
+  await expect(
+    page.getByRole("heading", { name: "Iniciar sesión" }),
+  ).toBeVisible();
+  await page.getByLabel("Correo electrónico").fill("admin@example.invalid");
+  await page.getByLabel("Contraseña").fill("solo-prueba");
+  await page.getByRole("button", { name: "Ingresar" }).click();
+  return inesperadas;
+}
+const lectura = (page: Page, nombre: string) =>
+  page
+    .locator(".diagnostico-lab dl > div")
+    .filter({
+      has: page.getByText(nombre, { exact: true }),
+    })
+    .locator("dd");
+
+test("Abrir el laboratorio desde el menú", async ({ page }) => {
+  const red = await ingresar(page, true, "/");
+  await expect(
+    page.getByRole("heading", { name: "Resumen general" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Laboratorio de sorteos" }).click();
+  await expect(page).toHaveURL(new RegExp(ruta + "$"));
+  await expect(
+    page.getByRole("heading", { name: "Laboratorio de sorteos" }),
+  ).toBeVisible();
+  if (process.env.RIFAPES_REVISAR_LAB === "1") {
+    test.setTimeout(0);
+    await page.pause();
+  }
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { name: "Resumen general" }),
+  ).toBeVisible();
+  expect(red).toEqual([]);
+});
+
+test("La ruta directa exige el perfil de administradora", async ({ page }) => {
+  const red = await ingresar(page, false);
+  await expect(
+    page.getByText("Esta cuenta no tiene el perfil de administradora."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Laboratorio de sorteos" }),
+  ).toHaveCount(0);
+  expect(red).toEqual([]);
+});
+
+test("Cantidades, controles y reinicio durante la extracción", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await expect(
+    page.getByRole("combobox", { name: "Números", exact: true }),
+  ).toHaveValue("100");
+  await expect(page.getByLabel("Premios", { exact: true })).toHaveValue("25");
+  await expect(page.getByLabel("Duración de extracción (s)")).toHaveValue(
+    "6.5",
+  );
+  await expect(page.getByLabel("Regla de extracción")).toHaveValue("1");
+  await expect(page.getByLabel("Calidad gráfica")).toHaveValue("automatica");
+  for (const nombre of ["Sonido", "Confeti"])
+    await expect(page.getByLabel(nombre)).toBeChecked();
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  for (const cantidad of [10, 25, 50, 75, 100, 125, 150]) {
+    await page
+      .getByRole("combobox", { name: "Números", exact: true })
+      .selectOption(String(cantidad));
+    await expect(
+      page.getByLabel(cantidad + " pelotas en la esfera"),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Extraer pelota" })
+      .dblclick({ force: true });
+    await expect(
+      page.getByRole("button", { name: "Extraer pelota" }),
+    ).toBeDisabled();
+    await expect(page.locator(".historial-lab li")).toHaveCount(1);
+    await page.getByRole("button", { name: "Extraer pelota" }).click();
+    await page.getByRole("button", { name: "Reiniciar" }).click();
+  }
+  await expect(lectura(page, "Remontajes de la esfera")).toHaveText("7");
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  await expect(page.locator(".historial-lab")).toHaveCount(0);
+  expect(red).toEqual([]);
+});
+
+for (const regla of [1, 3]) {
+  test(
+    "25 premios ficticios completos con regla " + regla,
+    async ({ page }) => {
+      const red = await ingresar(page);
+      await expect(
+        page.getByRole("heading", { name: "Laboratorio de sorteos" }),
+      ).toBeVisible();
+      await page.clock.install();
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.getByLabel("Regla de extracción").selectOption(String(regla));
+      await page.getByLabel("Sonido").uncheck();
+      await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Extracciones automáticas" })
+        .click();
+      await expect
+        .poll(
+          async () => {
+            await page.clock.runFor(2000);
+            return page.locator(".historial-lab li").count();
+          },
+          { timeout: 24000, intervals: [0] },
+        )
+        .toBe(25 * regla);
+      await expect(
+        page.getByText("Ensayo terminado", { exact: true }),
+      ).toBeVisible();
+      const filas = await page.locator(".historial-lab li").allTextContents();
+      expect(filas.length).toBe(25 * regla);
+      const elegidos = filas
+        .filter((f) => f.endsWith("· Ganador"))
+        .map((f) => f.split(" · ")[2]);
+      expect(new Set(elegidos).size).toBe(25);
+      for (let p = 1; p <= 25; p++) {
+        const rondas = filas.filter((f) => f.startsWith("Premio " + p + " · "));
+        expect(new Set(rondas.map((f) => f.split(" · ")[2])).size).toBe(regla);
+      }
+      await expect(lectura(page, "Ciclos de animación activos")).toHaveText(
+        "0",
+      );
+      await expect(lectura(page, "Remontajes de la esfera")).toHaveText("0");
+      expect(red).toEqual([]);
+    },
+  );
+}
+
+test("El confeti brota de la ganadora y el halo respeta el movimiento reducido", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  await page.getByLabel("Regla de extracción").selectOption("3");
+  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  const extraer = page.getByRole("button", { name: "Extraer pelota" });
+  const halo = page.locator(".salida-oficial .celebracion-pelota-lab");
+  for (const cantidad of [1, 2]) {
+    await extraer.click();
+    await expect(page.locator(".historial-lab li")).toHaveCount(cantidad);
+    await expect(halo).toHaveCount(0);
+  }
+  await extraer.click();
+  await expect(page.getByText(/^Número ganador ·/)).toBeVisible();
+  await expect(halo.locator("i")).toHaveCount(26);
+  const trayectorias = await halo.evaluate((el) => {
+    const piezas = [...el.querySelectorAll("i")];
+    const animaciones = piezas.map((pieza) => pieza.getAnimations()[0]);
+    const centro = el.getBoundingClientRect();
+    function avanzar(fraccion: number) {
+      animaciones.forEach((a) => {
+        a.pause();
+        const tiempos = a.effect!.getTiming();
+        a.currentTime = tiempos.delay + Number(tiempos.duration) * fraccion;
+      });
+      return piezas.map((pieza) => {
+        const r = pieza.getBoundingClientRect();
+        return {
+          x: r.x + r.width / 2 - centro.x - centro.width / 2,
+          y: r.y + r.height / 2 - centro.y - centro.height / 2,
+        };
+      });
+    }
+    return { inicio: avanzar(0), brote: avanzar(0.44) };
+  });
+  expect(trayectorias.inicio.every(({ x, y }) => Math.hypot(x, y) < 2)).toBe(
+    true,
+  );
+  expect(trayectorias.brote.some(({ x, y }) => x < -30 && y < -35)).toBe(true);
+  expect(trayectorias.brote.some(({ x, y }) => x > 30 && y < -35)).toBe(true);
+  await page
+    .locator(".transmision")
+    .screenshot({
+      path: test.info().outputPath("confeti-desde-la-pelota.png"),
+    });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(halo.locator("i").first()).toHaveCSS("animation-name", "none");
+  await expect(halo).not.toHaveCSS("box-shadow", "none");
+  await page.getByLabel("Confeti").uncheck();
+  await expect(halo.locator("i")).toHaveCount(0);
+  await expect(halo).not.toHaveCSS("box-shadow", "none");
+  expect(red).toEqual([]);
+});
+
+test("150 pelotas, redimensión, pantalla completa, visibilidad y calidad", async ({
+  page,
+  context,
+}) => {
+  const red = await ingresar(page);
+  await page
+    .getByRole("combobox", { name: "Números", exact: true })
+    .selectOption("150");
+  await page.getByLabel("Calidad gráfica").selectOption("media");
+  await expect(lectura(page, "Calidad efectiva")).toHaveText("media");
+  await page.getByLabel("Calidad gráfica").selectOption("alta");
+  await expect(lectura(page, "Calidad efectiva")).toHaveText("alta");
+  await page.getByLabel("Calidad gráfica").selectOption("baja");
+  await page.getByRole("button", { name: "Cambiar tema" }).click();
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  const lienzo = await page.locator("canvas").elementHandle();
+  await page.getByRole("button", { name: "Extraer pelota" }).click();
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("1");
+  const fps = Number(await lectura(page, "FPS actuales").textContent());
+  expect(fps).toBeGreaterThan(0);
+  expect(fps).toBeLessThan(33);
+  await page.getByRole("button", { name: "Pantalla completa" }).click();
+  expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await page.getByRole("button", { name: "Pantalla completa" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  const otra = await context.newPage();
+  await otra.bringToFront();
+  await page.bringToFront();
+  await otra.close();
+  // Headless puede mantener ambas páginas visibles. Ejercitar también la señal del navegador.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByText(/^Número ganador ·/)).toBeVisible({
+    timeout: 10000,
+  });
+  expect(await lienzo!.evaluate((c) => c.isConnected)).toBe(true);
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  await expect(lectura(page, "Errores detectados")).toHaveText("0");
+  await page.locator(".escenario-lab").screenshot({
+    path: test.info().outputPath("ganador-laboratorio-movil.png"),
+  });
+  await expect(page.locator(".historial-lab li")).toHaveCount(1);
+  expect(red).toEqual([]);
+});

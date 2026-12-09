@@ -2,6 +2,19 @@ import { Tombola } from "./tombola";
 import { useState, useEffect, useRef } from "react";
 import { Accion } from "./controles";
 import { filas, rpc, numero, type Premio, type Rifa, type Fila } from "./datos";
+
+function esperarAnimacion(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolver) => {
+    if (!ms || signal.aborted) return resolver();
+    function terminar() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", terminar);
+      resolver();
+    }
+    const timer = setTimeout(terminar, ms);
+    signal.addEventListener("abort", terminar, { once: true });
+  });
+}
 export function Sorteo({
   r,
   premios,
@@ -16,10 +29,10 @@ export function Sorteo({
   const [extracciones, set] = useState<Fila[]>([]),
     [ganadores, resultados] = useState<Fila[]>([]),
     [err, error] = useState(""),
-    [listo, preparar] = useState(false);
+    [versionHistorial, preparar] = useState<number>();
+  const listo = versionHistorial === version;
   useEffect(() => {
     let vivo = true;
-    preparar(false);
     async function cargar() {
       const f: [string, string] = ["id_rifa", r.id_rifa];
       const [e, g] = await Promise.all([
@@ -29,11 +42,13 @@ export function Sorteo({
       if (vivo) {
         set(e);
         resultados(g);
-        preparar(true);
+        preparar(version);
         error("");
       }
     }
-    void cargar().catch((e) => error(e.message));
+    void cargar().catch((e) => {
+      if (vivo) error(e.message);
+    });
     return () => {
       vivo = false;
     };
@@ -68,6 +83,7 @@ export function Sorteo({
     extracciones: number;
     ultimo_premio?: string;
     premioConsultado?: string;
+    versionConsultada?: number;
     vendidos: number;
     abiertas: boolean;
     puede_vender?: boolean;
@@ -79,10 +95,20 @@ export function Sorteo({
   }>();
   const premioId = p?.id_premio_rifa;
   const [seleccionOficial, fijarSeleccion] = useState<{
+    premio: string;
+    orden: number;
     numeros: number[];
     participantes: number;
   }>();
-  const mezclando = seleccionOficial !== undefined;
+  const seleccion =
+    seleccionOficial &&
+    seleccionOficial.premio === premioId &&
+    seleccionOficial.orden >= pasos.length
+      ? seleccionOficial
+      : undefined;
+  const mezclando = extrayendo && !!seleccion;
+  const operacion = useRef<AbortController | null>(null);
+  useEffect(() => () => operacion.current?.abort(), []);
   const solicitud = useRef<{ clave: string; id: string } | undefined>(
     undefined,
   );
@@ -101,7 +127,7 @@ export function Sorteo({
           p_rifa: r.id_rifa,
           p_premio: premioId ?? null,
         });
-        if (vivo) {
+        if (vivo && !operacion.current) {
           if (
             x.estado_rifa !== r.estado ||
             x.extracciones !== extracciones.length
@@ -115,6 +141,7 @@ export function Sorteo({
             return;
           }
           x.premioConsultado = premioId;
+          x.versionConsultada = version;
           error("");
           candidatos((anterior) =>
             anterior && JSON.stringify(anterior) === JSON.stringify(x)
@@ -146,21 +173,32 @@ export function Sorteo({
     clave,
   ]);
   const resumenPremio =
-    resumen?.premioConsultado === premioId ? resumen : undefined;
-  const numerosEsfera = seleccionOficial?.numeros ?? resumenPremio?.muestra ?? [];
-  const participantes = seleccionOficial?.participantes ?? resumenPremio?.participantes;
-  const operacionApertura = resumen?.puede_vender === false ? "cobros" : "ventas";
-  const [pelotas, contarPelotas] = useState(0);
-  const consistente =
-    !!resumen &&
-    resumen.premioConsultado === premioId &&
-    resumen.estado_rifa === r.estado &&
-    resumen.numeros > 0 &&
-    resumen.numeros === pelotas &&
-    resumen.numeros === resumen.muestra?.length &&
-    new Set(resumen.muestra).size === resumen.numeros;
+    listo &&
+    resumen?.versionConsultada === version &&
+    resumen?.premioConsultado === premioId
+      ? resumen
+      : undefined;
   const ultimo = pasos.at(-1),
     orden = pasos.length + 1;
+  const historicos = ultimo?.numeros_elegibles;
+  const numerosEsfera =
+    (ganador || mezclando || !resumenPremio ? seleccion?.numeros : undefined) ??
+    (ganador && Array.isArray(historicos) ? historicos : undefined) ??
+    resumenPremio?.muestra ??
+    undefined;
+  const participantes =
+    (mezclando ? seleccion?.participantes : undefined) ??
+    resumenPremio?.participantes;
+  const operacionApertura =
+    resumen?.puede_vender === false ? "cobros" : "ventas";
+  const [pelotas, contarPelotas] = useState(0);
+  const consistente =
+    !!resumenPremio &&
+    resumenPremio.estado_rifa === r.estado &&
+    resumenPremio.numeros > 0 &&
+    resumenPremio.numeros === pelotas &&
+    resumenPremio.numeros === resumenPremio.muestra?.length &&
+    new Set(resumenPremio.muestra).size === resumenPremio.numeros;
   const valor = (e: Fila) => numero(Number(e.numero));
   return (
     <>
@@ -181,10 +219,24 @@ export function Sorteo({
           </button>
         )}
         {err && <p role="alert">{err}</p>}
+        {err && !listo && <button onClick={recargar}>Reintentar historial</button>}
+        {["activa", "en_sorteo"].includes(r.estado) && (
+          <Tombola
+            alPintar={contarPelotas}
+            muestra={numerosEsfera}
+            mezcla={mezclando}
+            salida={
+              seleccion && salida !== undefined
+                ? salida
+                : !extrayendo && ultimo
+                  ? Number(ultimo.numero)
+                  : undefined
+            }
+          />
+        )}
         {r.estado === "activa" ? (
           <>
             <h2>Iniciar sorteo</h2>
-            <Tombola muestra={resumen?.muestra ?? []} mezcla={false} />
             <p>
               {r.permitir_ventas_sorteo
                 ? "Las ventas seguirán abiertas."
@@ -213,7 +265,7 @@ export function Sorteo({
           <h2>
             {r.estado === "anulada" ? "Rifa anulada" : "Sorteo terminado"}
           </h2>
-        ) : listo && p ? (
+        ) : p && versionHistorial !== undefined ? (
           <>
             <h2>{p.es_sorpresa && !ganador ? "Premio sorpresa" : p.nombre}</h2>
             {(p.imagen_url || p.es_sorpresa) && (
@@ -239,7 +291,7 @@ export function Sorteo({
             {!ganador && resumenPremio && (
               <p>
                 {resumenPremio.vendidos} vendidos vigentes · {pelotas} pelotas
-                en el sorteo · {numerosEsfera.length} números habilitados
+                en el sorteo · {numerosEsfera?.length ?? 0} números habilitados
                 {participantes !== undefined && (
                   <> · {participantes} participantes</>
                 )}
@@ -261,12 +313,16 @@ export function Sorteo({
             {r.permitir_ventas_sorteo && pendiente && resumen && (
               <Accion
                 texto={
-                  (resumen.abiertas ? "Cerrar " : "Reabrir ") + operacionApertura
+                  (resumen.abiertas ? "Cerrar " : "Reabrir ") +
+                  operacionApertura
                 }
                 ejecutar={async () => {
                   const gestion =
-                    operacionApertura === "cobros" ? "los cobros" : "las ventas";
-                  if (!confirm("¿Cambiar el estado de " + gestion + "?")) return;
+                    operacionApertura === "cobros"
+                      ? "los cobros"
+                      : "las ventas";
+                  if (!confirm("¿Cambiar el estado de " + gestion + "?"))
+                    return;
                   await rpc("cambiar_apertura_ventas", {
                     p_rifa: r.id_rifa,
                     p_abrir: !resumen.abiertas,
@@ -275,12 +331,6 @@ export function Sorteo({
                 }}
               />
             )}
-            <Tombola
-              alPintar={contarPelotas}
-              muestra={numerosEsfera}
-              mezcla={mezclando}
-              salida={mezclando ? salida : undefined}
-            />
             {pasos.length > 0 && (
               <div className="rondas">
                 {pasos.map((e) => (
@@ -352,7 +402,11 @@ export function Sorteo({
                   ayuda="Sacar número"
                   texto={orden === 1 ? "Sortear" : "Sacar siguiente número"}
                   ejecutar={async () => {
+                    if (operacion.current || !consistente) return;
+                    const controlador = new AbortController();
+                    operacion.current = controlador;
                     mostrar(p.id_premio_rifa);
+                    fijarSeleccion(undefined);
                     extraida(undefined);
                     extraer(true);
                     try {
@@ -374,7 +428,10 @@ export function Sorteo({
                         p_solicitud: solicitud.current.id,
                         p_elegibles: null,
                       });
+                      if (controlador.signal.aborted) return;
                       fijarSeleccion({
+                        premio: p.id_premio_rifa,
+                        orden,
                         numeros: resultado.numeros_elegibles,
                         participantes: resultado.participantes_elegibles,
                       });
@@ -386,23 +443,29 @@ export function Sorteo({
                           "id_numero_rifa",
                           String(resultado.id_numero_rifa),
                         ]),
-                        new Promise((ok) =>
-                          setTimeout(ok, reducida ? 0 : 2200),
+                        esperarAnimacion(
+                          reducida ? 0 : 2200,
+                          controlador.signal,
                         ),
                       ]);
                       const bola = datos.find(
                         (n) => n.id_numero_rifa === resultado.id_numero_rifa,
                       );
+                      if (controlador.signal.aborted) return;
                       if (bola) {
                         extraida(Number(bola.numero));
                         if (!reducida)
-                          await new Promise((ok) => setTimeout(ok, 850));
+                          await esperarAnimacion(850, controlador.signal);
                       }
-                      if (resultado?.es_ganadora) celebrar(p.id_premio_rifa);
+                      if (!controlador.signal.aborted && resultado.es_ganadora)
+                        celebrar(p.id_premio_rifa);
                     } finally {
-                      fijarSeleccion(undefined);
-                      extraer(false);
-                      recargar();
+                      operacion.current = null;
+                      if (!controlador.signal.aborted) {
+                        controlador.abort();
+                        extraer(false);
+                        recargar();
+                      }
                     }
                   }}
                 />
@@ -459,7 +522,11 @@ export function Sorteo({
               Array.isArray(e.numeros_elegibles) && (
                 <details>
                   <summary>Números elegibles al iniciar el premio</summary>
-                  <p>{e.numeros_elegibles.map((n) => numero(Number(n))).join(", ")}</p>
+                  <p>
+                    {e.numeros_elegibles
+                      .map((n) => numero(Number(n)))
+                      .join(", ")}
+                  </p>
                 </details>
               )}
           </div>

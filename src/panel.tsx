@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ChartColumn,
+  FlaskConical,
   ChevronDown,
   ChevronRight,
   LayoutDashboard,
@@ -22,6 +23,7 @@ const modulos = [
   { nombre: "Rifas", Icono: Layers },
   { nombre: "Participantes", Icono: Users },
   { nombre: "Reportes", Icono: ChartColumn },
+  { nombre: "Laboratorio de sorteos", Icono: FlaskConical },
 ] as const;
 
 export type Modulo = (typeof modulos)[number]["nombre"];
