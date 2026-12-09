@@ -1,39 +1,9 @@
-import {
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Campo } from "./controles";
 import { numero } from "./datos";
 import { Tombola } from "./tombola";
 import type { Calidad, Metricas } from "./motor-tombola";
 import "./laboratorio-sorteo.css";
-
-const coloresConfeti = [
-  "#ffcd59",
-  "#fa7da2",
-  "#61e7be",
-  "#bfa3ff",
-  "#79d3ff",
-  "#ff9865",
-];
-const piezasConfeti = Array.from({ length: 26 }, (_, i) => {
-  const direccion = i % 2 === 0 ? -1 : 1;
-  const alcance = 8 + ((i * 7) % 37);
-  return {
-    "--alcance": direccion * alcance + "cqw",
-    "--altura": -(22 + ((i * 13) % 44)) + "cqw",
-    "--caida": 4 + ((i * 5) % 15) + "cqw",
-    "--giro": direccion * (250 + ((i * 43) % 440)) + "deg",
-    "--duracion": 880 + ((i * 39) % 380) + "ms",
-    "--demora": ((i * 17) % 92) + "ms",
-    backgroundColor:
-      coloresConfeti[(i + Math.floor(i / 6)) % coloresConfeti.length],
-  } as CSSProperties;
-});
 
 interface Seleccion {
   premio: number;
@@ -386,17 +356,8 @@ export default function Laboratorio() {
               }
               calidad={calidad}
               observacion={observacion}
-              adornoSalida={
-                fase === "resultado" &&
-                actual?.ganadora && (
-                  <span className="celebracion-pelota-lab" aria-hidden="true">
-                    {confeti &&
-                      piezasConfeti.map((estilo, i) => (
-                        <i key={i} style={estilo} />
-                      ))}
-                  </span>
-                )
-              }
+              ganadora={fase === "resultado" && actual?.ganadora}
+              confeti={confeti}
             />
             <div role="status" className="resultado-lab">
               {fase === "resultado" && actual ? (

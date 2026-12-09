@@ -23,6 +23,10 @@
 | Selector de envío de boletos | Cada número del comprobante agrupado necesita una emisión vigente de una venta pagada o de una reserva vigente. Se puede enviar el boleto emitido de una reserva aunque todavía no tenga abonos. El selector muestra tarjetas, busca por nombre, teléfono o número y ordena por la emisión más reciente del grupo. | Aparición al emitir una reserva sin pago o completar una venta, exclusión de ventas pendientes y boletos anulados, búsqueda y actualización en una pestaña abierta, incluso después del sorteo. |
 | Sorteo y ventas en vivo | Las ventas durante el sorteo requieren habilitación por rifa y un precio positivo. La incorporación inmediata permite participar desde el premio actual mientras esté abierto. La opción predeterminada asigna las nuevas ventas al siguiente premio cuando el actual ya se presentó. En ambas modalidades, la primera extracción bloquea las asignaciones hasta el final del premio. Solo se aceptan nuevas ventas en vivo cuando queda un premio al que puedan incorporarse. Los abonos siguen sus reglas de apertura y estado. | Ambas modalidades, tres rondas, doble clic, recarga y reapertura, exclusiones por número y persona, ventas y extracciones concurrentes en ambos órdenes, límite del último premio, cobros y resultados históricos. |
 
+## Presentación del sorteo oficial
+
+En el sorteo oficial, la tómbola presenta cada ganador nuevo con el mismo halo dorado y confeti del laboratorio. Un ganador ya registrado conserva el halo al volver a abrir la pantalla. La preferencia de movimiento reducido mantiene el halo estático.
+
 ## Laboratorio de sorteos
 
 El menú administrativo abre `/admin/simulador-sorteo`. El ensayo usa 10, 25, 50, 75, 100, 125 o 150 pelotas ficticias. Inicia con 100 números, 25 premios, 6,5 segundos, primera pelota válida, calidad automática, sonido y confeti. La regla de tres rondas permite reutilizar los descartes en premios posteriores y excluye a los ganadores previos del ensayo. El máximo de premios del ensayo deja suficientes números para las rondas del último premio.
