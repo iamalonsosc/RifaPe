@@ -185,7 +185,7 @@ test("El confeti brota de la ganadora y el halo respeta el movimiento reducido",
   await page.getByLabel("Sonido").uncheck();
   await page.getByRole("button", { name: "Iniciar", exact: true }).click();
   const extraer = page.getByRole("button", { name: "Extraer pelota" });
-  const halo = page.locator(".salida-oficial .celebracion-pelota-lab");
+  const halo = page.locator(".salida-oficial .celebracion-pelota");
   for (const cantidad of [1, 2]) {
     await extraer.click();
     await expect(page.locator(".historial-lab li")).toHaveCount(cantidad);

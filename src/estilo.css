@@ -1052,20 +1052,6 @@ input {
   color: #fff;
   padding: 4vh 5vw;
 }
-@keyframes celebrar {
-  from {
-    transform: scale(0.8);
-    filter: brightness(1.6);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .celebracion {
-    animation: none;
-  }
-}
 
 .transmision:not(:fullscreen) .ganadores-pantalla {
   display: none;
@@ -1282,6 +1268,7 @@ input {
   border: 1px solid #97b7a5;
 }
 .maquina {
+  container-type: inline-size;
   position: relative;
   width: min(350px, 90%);
   margin: 18px auto 24px;
@@ -1379,14 +1366,8 @@ input {
 .rondas .premiado {
   background: #226347;
 }
-.celebracion {
-  border-radius: 16px;
-  background: radial-gradient(ellipse, #d6b04844, transparent 70%);
-  animation: celebrar 0.85s ease-out;
-}
 @media (prefers-reduced-motion: reduce) {
   .salida-oficial,
-  .celebracion,
   .globo-ayuda {
     animation: none;
   }
@@ -1434,9 +1415,6 @@ input {
   color: #fff4c9;
   animation: none;
 }
-.transmision .bola.celebracion {
-  animation: celebrar 0.85s ease-out;
-}
 .movimiento {
   box-shadow: none;
   border-radius: 0;
@@ -1453,11 +1431,6 @@ input {
 }
 [data-tema="oscuro"] .saldo-abierto {
   color: #f2b45e;
-}
-@media (prefers-reduced-motion: reduce) {
-  .transmision .bola.celebracion {
-    animation: none;
-  }
 }
 
 .boleto {
@@ -1724,6 +1697,59 @@ summary[data-operacion="Ventas"] {
   .maquina.mezclando .salida-oficial { animation: extraer-pelota .6s ease-out; }
 }
 .transmision:fullscreen .maquina { width: min(50vh, 540px, 90%); }
+.celebracion-pelota {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px rgb(255 223 140 / 75%),
+    0 0 0.6rem rgb(255 202 86 / 65%),
+    0 0 1.45rem 0.2rem rgb(255 174 54 / 34%);
+}
+.celebracion-pelota i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(4px, 1.7cqw, 8px);
+  height: clamp(7px, 2.8cqw, 13px);
+  border-radius: 1px;
+  opacity: 0;
+}
+.celebracion-pelota i:nth-child(3n) {
+  height: clamp(4px, 1.7cqw, 8px);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .celebracion-pelota i {
+    animation: brote-confeti var(--duracion) linear var(--demora) both;
+  }
+  @keyframes brote-confeti {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.35);
+      animation-timing-function: cubic-bezier(0.16, 0.65, 0.45, 1);
+    }
+    15% {
+      opacity: 1;
+    }
+    45% {
+      opacity: 1;
+      transform: translate(-50%, -50%)
+        translate(calc(var(--alcance) * 0.68), var(--altura))
+        rotate(calc(var(--giro) * 0.45));
+      animation-timing-function: cubic-bezier(0.35, 0.05, 0.75, 0.8);
+    }
+    74% {
+      opacity: 0.85;
+    }
+    to {
+      opacity: 0;
+      transform: translate(-50%, -50%) translate(var(--alcance), var(--caida))
+        rotate(var(--giro)) scale(0.7);
+    }
+  }
+}
 
 .disponibilidad {
   max-width: 980px;

@@ -30,6 +30,8 @@ export function Sorteo({
     [ganadores, resultados] = useState<Fila[]>([]),
     [err, error] = useState(""),
     [versionHistorial, preparar] = useState<number>();
+  const ganadoresVistos = useRef<Set<number> | undefined>(undefined);
+  const [celebracion, celebrar] = useState<number>();
   const listo = versionHistorial === version;
   useEffect(() => {
     let vivo = true;
@@ -40,6 +42,13 @@ export function Sorteo({
         filas<Fila>("vw_historial_ganadores", f, "orden_sorteo"),
       ]);
       if (vivo) {
+        const ordenes = new Set(g.map((fila) => Number(fila.orden_sorteo)));
+        const anteriores = ganadoresVistos.current;
+        const nuevo =
+          anteriores &&
+          g.filter((fila) => !anteriores.has(Number(fila.orden_sorteo))).at(-1);
+        if (nuevo) celebrar(Number(nuevo.orden_sorteo));
+        ganadoresVistos.current = ordenes;
         set(e);
         resultados(g);
         preparar(version);
@@ -76,7 +85,6 @@ export function Sorteo({
   );
   const escenario = useRef<HTMLElement>(null);
   const [salida, extraida] = useState<number>();
-  const [mostrarCelebracion, celebrar] = useState("");
   const [extrayendo, extraer] = useState(false);
   const [resumen, candidatos] = useState<{
     estado_rifa: string;
@@ -219,18 +227,24 @@ export function Sorteo({
           </button>
         )}
         {err && <p role="alert">{err}</p>}
-        {err && !listo && <button onClick={recargar}>Reintentar historial</button>}
+        {err && !listo && (
+          <button onClick={recargar}>Reintentar historial</button>
+        )}
         {["activa", "en_sorteo"].includes(r.estado) && (
           <Tombola
             alPintar={contarPelotas}
             muestra={numerosEsfera}
             mezcla={mezclando}
+            ganadora={!!ganador}
+            confeti={!!ganador && Number(ganador.orden_sorteo) === celebracion}
             salida={
-              seleccion && salida !== undefined
-                ? salida
-                : !extrayendo && ultimo
-                  ? Number(ultimo.numero)
-                  : undefined
+              ganador
+                ? Number(ganador.numero)
+                : seleccion && salida !== undefined
+                  ? salida
+                  : !extrayendo && ultimo
+                    ? Number(ultimo.numero)
+                    : undefined
             }
           />
         )}
@@ -349,12 +363,7 @@ export function Sorteo({
             {ganador ? (
               <div aria-live="polite">
                 <p>Número ganador</p>
-                <div
-                  className={
-                    "bola " +
-                    (mostrarCelebracion === premioId ? "celebracion" : "")
-                  }
-                >
+                <div className="bola">
                   <span className="pelota-seleccionada">
                     {numero(Number(ganador.numero))}
                   </span>{" "}
@@ -457,8 +466,6 @@ export function Sorteo({
                         if (!reducida)
                           await esperarAnimacion(850, controlador.signal);
                       }
-                      if (!controlador.signal.aborted && resultado.es_ganadora)
-                        celebrar(p.id_premio_rifa);
                     } finally {
                       operacion.current = null;
                       if (!controlador.signal.aborted) {

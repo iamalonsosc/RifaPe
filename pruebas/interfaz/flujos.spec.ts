@@ -771,6 +771,11 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     .screenshot({ path: test.info().outputPath("mezcla.png") });
   await expect(pantalla.locator(".salida-oficial")).toHaveText("007");
   await expect(observadora.locator(".transmision .bola")).toContainText("007 · Alonso");
+  for (const vista of [page, observadora]) {
+    const halo = vista.locator(".salida-oficial .celebracion-pelota");
+    await expect(halo).not.toHaveCSS("box-shadow", "none");
+    await expect(halo.locator("i")).toHaveCount(26);
+  }
   await observadora.getByRole("button", { name: "Boletos", exact: true }).click();
   await expect(observadora.getByRole("list", { name: "Boletos disponibles para envío" }).getByRole("button")).toHaveCount(2);
   await observadora.close();
@@ -789,6 +794,8 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await expect(
     pantalla.getByRole("heading", { name: "Ventilador" }),
   ).toBeVisible();
+  await expect(pantalla.locator(".salida-oficial .celebracion-pelota")).not.toHaveCSS("box-shadow", "none");
+  await expect(pantalla.locator(".salida-oficial .celebracion-pelota i")).toHaveCount(0);
   await pantalla.screenshot({ path: test.info().outputPath("ganador.png") });
   await pantalla.getByRole("button", { name: "Siguiente premio" }).click();
   await expect(
