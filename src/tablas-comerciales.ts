@@ -1,3 +1,4 @@
+import { boletoHistorial, fechaHistorial, fechaEventoOperacion } from "./cronologia-reportes";
 import {
   consolidarParticipante,
   descripcionOferta,
@@ -9,7 +10,12 @@ import {
   type OperacionReporte,
 } from "./comercial";
 import { numero, soles } from "./datos";
-import { estadosRifa, listarNumeros, type ReporteFinanciero } from "./finanzas";
+import {
+  estadosRifa,
+  listarNumeros,
+  pagoEstado,
+  type ReporteFinanciero,
+} from "./finanzas";
 import {
   fechaHora,
   moneda,
@@ -423,11 +429,53 @@ export function tablaOperacionesComerciales(
   };
 }
 
+export function tablaVentasVisible(
+  r: ReporteFinanciero,
+  c: Comercial,
+  registros: OperacionReporte[],
+  mostrarRifa: boolean,
+): Tabla {
+  return {
+    columnas: [
+      "Participante",
+      "Teléfono",
+      ...(mostrarRifa ? ["Rifa"] : []),
+      "Fecha y hora",
+      "Operación",
+      "Números",
+      "Importe acordado",
+      "Pagado neto",
+      "Saldo",
+      "Estado de pago",
+      "Boleto",
+    ],
+    filas: registros.map((o) => {
+      const detalle = c.operaciones.get(o.id);
+      const evento = fechaEventoOperacion(o);
+      return [
+        r.nombrePersona(o.idPersona),
+        r.telefono(o.idPersona),
+        ...(mostrarRifa ? [r.nombreRifa(o.idRifa)] : []),
+        evento ? fechaHistorial(evento) : "Sin registro",
+        o.estado,
+        listarNumeros(o.numeros.slice(0, 6)) +
+          (o.numeros.length > 6 ? ` +${o.numeros.length - 6}` : ""),
+        monedaConocida(detalle?.importe ?? o.original),
+        moneda(o.pagado),
+        moneda(o.saldo),
+        pagoEstado(o.pagado, o.saldo),
+        boletoHistorial(o),
+      ];
+    }),
+  };
+}
+
 export function tablaNumerosComerciales(
   r: ReporteFinanciero,
   c: Comercial,
   registros: OperacionReporte[] = r.operaciones,
   modalidad = "",
+  soloDocumentados = false,
 ): Tabla {
   return {
     columnas: [
@@ -456,25 +504,41 @@ export function tablaNumerosComerciales(
           numero(n.numero),
           r.nombrePersona(o.idPersona),
           o.id,
-          fechaHora(o.fecha),
+          soloDocumentados
+            ? (fechaHora(fechaEventoOperacion(o)) ?? "Sin registro")
+            : fechaHora(o.fecha),
           modalidadesComerciales[n.modalidad],
           n.tramo.paquete ? descripcionOferta(n.tramo.paquete, soles) : null,
           monedaConocida(d.base),
-          monedaConocida(n.importe),
+          monedaConocida(
+            soloDocumentados &&
+              !n.valorRegistrado &&
+              (n.modalidadAsignada ||
+                n.tramo.paquete ||
+                n.modalidad === "desconocida")
+              ? null
+              : n.importe,
+          ),
           o.estado,
           n.importe === null
             ? "No disponible"
-            : n.valorRegistrado
-              ? n.modalidadAsignada
-                ? "Asignación registrada · modalidad analítica"
-                : n.tramo.paquete
-                  ? "Asignación registrada del paquete"
-                  : "Valor registrado"
-              : n.modalidadAsignada
-                ? "Distribución y modalidad analíticas"
-                : n.tramo.paquete || n.modalidad === "desconocida"
-                  ? "Distribución analítica"
-                  : "Tarifa unitaria pactada",
+            : soloDocumentados &&
+                !n.valorRegistrado &&
+                (n.modalidadAsignada ||
+                  n.tramo.paquete ||
+                  n.modalidad === "desconocida")
+              ? "Sin importe individual registrado"
+              : n.valorRegistrado
+                ? n.modalidadAsignada
+                  ? "Asignación registrada · modalidad analítica"
+                  : n.tramo.paquete
+                    ? "Asignación registrada del paquete"
+                    : "Valor registrado"
+                : n.modalidadAsignada
+                  ? "Distribución y modalidad analíticas"
+                  : n.tramo.paquete || n.modalidad === "desconocida"
+                    ? "Distribución analítica"
+                    : "Tarifa unitaria pactada",
         ]);
       if (d.numeros.length < o.numeros.length) {
         const vigentes = new Set(d.numeros);
@@ -490,7 +554,9 @@ export function tablaNumerosComerciales(
             numero(n.numero),
             r.nombrePersona(o.idPersona),
             o.id,
-            fechaHora(o.fecha),
+            soloDocumentados
+              ? (fechaHora(fechaEventoOperacion(o)) ?? "Sin registro")
+              : fechaHora(o.fecha),
             modalidadesComerciales[n.modalidad],
             n.tramo.paquete ? descripcionOferta(n.tramo.paquete, soles) : null,
             monedaConocida(anterior.base),

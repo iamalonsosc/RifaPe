@@ -1,6 +1,6 @@
 import { Disponibilidad } from "./disponibilidad";
 import { createRoot } from "react-dom/client";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Activity, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Ticket as Icono } from "lucide-react";
 import { db, filas, type Rifa, type Fila } from "./datos";
 import { Formulario, Campo } from "./controles";
@@ -25,7 +25,7 @@ function Inicio() {
     [error, setError] = useState("");
   const [tema, setTema] = useState(localStorage.getItem("tema") || "claro"),
     [seccion, ir] = useState<Modulo>("Resumen"),
-    [activa, abrir] = useState<DestinoRifa & { origen?: "Resumen" | "Participantes"; desplazamiento?: number }>(),
+    [activa, abrir] = useState<DestinoRifa & { origen?: "Resumen" | "Participantes" | "Reportes"; desplazamiento?: number }>(),
     [nuevo, crear] = useState(false);
   const [datos, guardarDatos] = useState<{
     cuenta: string;
@@ -41,6 +41,9 @@ function Inicio() {
   }>();
   const [idEstadisticas, filtrarResumen] = useState(""),
     [version, actualizar] = useState(0);
+  const [cuentaReportes, abrirReportes] = useState<string>();
+  const [saltoDesdeReportes, abrirPerfilDesdeReportes] = useState<{ cuenta: string; id: string; desplazamiento: number }>();
+  const perfilDesdeReportes = saltoDesdeReportes?.cuenta === sesion ? saltoDesdeReportes : undefined;
   const datosCuenta = datos?.cuenta === sesion ? datos : undefined;
   const { rifas = [], resumen = [], estados = [] } = datosCuenta ?? {};
   const rifasPorId = useMemo(() => new Map(datosCuenta?.rifas.map((r) => [r.id_rifa, r])), [datosCuenta]);
@@ -194,6 +197,8 @@ function Inicio() {
     );
   const elegida = rifas.find((r) => r.id_rifa === activa?.id);
   function navegar(s: Modulo) {
+    if (s === "Reportes" && sesion) abrirReportes(sesion);
+    abrirPerfilDesdeReportes(undefined);
     ir(s);
     abrir(undefined);
     crear(false);
@@ -215,6 +220,21 @@ function Inicio() {
       {errorConsulta && (seccion !== "Rifas" || elegida || nuevo) && (
         <p role="alert">{errorConsulta}</p>
       )}
+      {cuentaReportes === sesion && !datosCuenta && cargandoRifas && seccion === "Reportes" && <p role="status">Consultando rifas…</p>}
+      {cuentaReportes === sesion && datosCuenta && (
+        <Activity mode={seccion === "Reportes" && !elegida ? "visible" : "hidden"}>
+          <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
+            <Reportes key={sesion} rifas={rifas} cuenta={sesion} version={version} recargar={recargar} abrirRifa={(destino) => {
+              abrir({ ...destino, origen: "Reportes", desplazamiento: window.scrollY });
+              window.scrollTo(0, 0);
+            }} abrirPerfil={(id) => {
+              abrirPerfilDesdeReportes({ cuenta: sesion, id, desplazamiento: window.scrollY });
+              ir("Participantes");
+              window.scrollTo(0, 0);
+            }} />
+          </Suspense>
+        </Activity>
+      )}
       {elegida ? (
         <PanelRifa
           key={elegida.id_rifa}
@@ -230,17 +250,17 @@ function Inicio() {
             requestAnimationFrame(() => window.scrollTo(0, activa?.desplazamiento ?? 0));
           } : undefined}
           volverARifas={() => navegar("Rifas")}
+          volverAReportes={activa?.origen === "Reportes" ? () => {
+            abrir(undefined);
+            requestAnimationFrame(() => window.scrollTo(0, activa.desplazamiento ?? 0));
+          } : undefined}
           volverAlResumen={
             activa?.origen === "Resumen" ? () => navegar("Resumen") : undefined
           }
           version={version}
           recargar={recargar}
         />
-      ) : seccion === "Reportes" ? (
-        <Suspense fallback={<p role="status">Abriendo Reportes…</p>}>
-          <Reportes rifas={ordenadas} version={version} recargar={recargar} />
-        </Suspense>
-      ) : nuevo ? (
+      ) : seccion === "Reportes" ? null : nuevo ? (
         <>
           <button onClick={() => crear(false)}>← Volver</button>
           <h1>Nueva rifa</h1>
@@ -287,8 +307,13 @@ function Inicio() {
       ) : null}
       {seccion === "Participantes" && (
         <div hidden={!!elegida}>
-          <Participantes key={sesion} cuenta={sesion} version={version} ahora={ahora}
+          <Participantes key={sesion + (perfilDesdeReportes?.id ?? "")} cuenta={sesion} version={version} ahora={ahora}
             rifas={rifasPorId} recargar={recargar}
+            perfilInicial={perfilDesdeReportes?.id}
+            volverAReportes={perfilDesdeReportes ? () => {
+              navegar("Reportes");
+              requestAnimationFrame(() => window.scrollTo(0, perfilDesdeReportes.desplazamiento));
+            } : undefined}
             abrirRifa={(destino) => {
               abrir({ ...destino, origen: "Participantes", desplazamiento: window.scrollY });
               window.scrollTo(0, 0);

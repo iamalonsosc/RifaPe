@@ -1,4 +1,5 @@
 import { fecha, numero, soles } from "./datos";
+import { compararCronologia } from "./cronologia-reportes";
 import {
   estadosRifa,
   listarNumeros,
@@ -21,6 +22,27 @@ type Valor = {
 };
 export type Celda = string | number | null | undefined | Valor;
 export type Tabla = { columnas: string[]; filas: Celda[][] };
+export function vistaSinIdentificadores(
+  tabla: Tabla,
+  responsable?: (id: string) => string,
+): Tabla {
+  const indices = tabla.columnas.flatMap((nombre, i) =>
+    /^ID\b|^UUID\b/i.test(nombre) ? [] : [i],
+  );
+  return {
+    columnas: indices.map((i) => tabla.columnas[i]),
+    filas: tabla.filas.map((fila) =>
+      indices.map((i) => {
+        const valor = fila[i];
+        return tabla.columnas[i] === "Responsable" &&
+          typeof valor === "string" &&
+          /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(valor)
+          ? (responsable?.(valor) ?? "Nombre no registrado")
+          : valor;
+      }),
+    ),
+  };
+}
 export const moneda = (n: number | null): Celda =>
   n === null ? null : { tipo: "moneda", valor: n / 100 };
 export const porcentaje = (n: number | null): Celda =>
@@ -244,6 +266,10 @@ export function ganadores(r: ReporteFinanciero): Tabla {
       "Estado de pago al sortear",
       "Resultado",
       "Extracción",
+      "ID de premio",
+      "ID de extracción",
+      "ID de participante",
+      "ID de operación",
     ],
     filas: r.resultados.map((e) => [
       r.nombreRifa(e.id_rifa),
@@ -256,53 +282,67 @@ export function ganadores(r: ReporteFinanciero): Tabla {
       e.pago,
       e.ganador ? "Ganador" : "Extracción sin premio",
       e.orden_extraccion,
+      e.id_premio_rifa,
+      e.id_extraccion,
+      e.id_persona,
+      e.operacion,
     ]),
   };
 }
 export function bajas(r: ReporteFinanciero): Tabla {
   const totales = r.bajas.map((o) => {
     const c = r.cuentas.get(o.id);
-    return [
-      r.nombreRifa(o.idRifa),
-      r.nombrePersona(o.idPersona),
-      listarNumeros(o.numeros),
-      o.estado,
-      fechaHora(o.fecha),
-      fechaHora(o.fechaBaja),
-      moneda(o.original),
-      moneda(o.bruto),
-      c && o.bruto > 0 ? modalidadDevolucion(c) : null,
-      moneda(c?.comprometido ?? 0),
-      moneda(c?.devuelto ?? 0),
-      moneda(c?.pendiente ?? 0),
-      moneda(Math.max(0, o.bruto - (c?.comprometido ?? 0))),
-      estadoDevolucion(c),
-      o.motivo,
-      o.responsable,
-      o.id,
-    ];
+    return {
+      fecha: o.fechaBaja,
+      clave: o.id,
+      fila: [
+        r.nombreRifa(o.idRifa),
+        r.nombrePersona(o.idPersona),
+        listarNumeros(o.numeros),
+        o.estado,
+        fechaHora(o.fecha),
+        fechaHora(o.fechaBaja) ?? "Sin registro",
+        moneda(o.original),
+        moneda(o.bruto),
+        c && o.bruto > 0 ? modalidadDevolucion(c) : null,
+        moneda(c?.comprometido ?? 0),
+        moneda(c?.devuelto ?? 0),
+        moneda(c?.pendiente ?? 0),
+        moneda(Math.max(0, o.bruto - (c?.comprometido ?? 0))),
+        estadoDevolucion(c),
+        o.motivo,
+        o.responsable,
+        o.id,
+      ],
+    };
   });
   const parciales = r.anulacionesParciales.map((a) => {
     const o = r.operacionesPorId.get(a.id_venta)!;
-    return [
-      r.nombreRifa(o.idRifa),
-      r.nombrePersona(o.idPersona),
-      a.numeros_retirados ? listarNumeros(a.numeros_retirados) : "Sin registro",
-      "Anulación parcial",
-      fechaHora(o.fecha),
-      fechaHora(a.fecha),
-      moneda(o.original),
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      a.motivo,
-      a.id_perfil,
-      o.id,
-    ];
+    return {
+      fecha: a.fecha,
+      clave: a.id_ajuste,
+      fila: [
+        r.nombreRifa(o.idRifa),
+        r.nombrePersona(o.idPersona),
+        a.numeros_retirados
+          ? listarNumeros(a.numeros_retirados)
+          : "Sin registro",
+        "Anulación parcial",
+        fechaHora(o.fecha),
+        fechaHora(a.fecha),
+        moneda(o.original),
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        a.motivo,
+        a.id_perfil,
+        o.id,
+      ],
+    };
   });
   return {
     columnas: [
@@ -324,7 +364,9 @@ export function bajas(r: ReporteFinanciero): Tabla {
       "Responsable",
       "ID de operación",
     ],
-    filas: [...totales, ...parciales],
+    filas: [...totales, ...parciales]
+      .sort((a, b) => compararCronologia(a.fecha, b.fecha, a.clave, b.clave))
+      .map(({ fila }) => fila),
   };
 }
 export function tablaCostos(r: ReporteFinanciero): Tabla {

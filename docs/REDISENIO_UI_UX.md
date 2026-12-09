@@ -1,6 +1,6 @@
 # Rediseño UI/UX de RifaPes 3.0
 
-El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa en `feature/redisenio-ui-ux`. La rama se creó a partir de `e408b01` y avanzó hasta `e0fd515`, la referencia local de `origin/main` que ya incluía las etapas anteriores y las correcciones posteriores de enlaces públicos.
+Las etapas 01 a 06 se desarrollaron en `feature/redisenio-ui-ux` y se integraron en `origin/main` mediante `11c19e9`. La etapa 07 parte de esa revisión y se desarrolla en `feature/redisenio-reportes-experiencia-publica`.
 
 | Etapa | Alcance | Estado en la rama |
 | --- | --- | --- |
@@ -12,7 +12,79 @@ El rediseño conserva los flujos de negocio y se desarrolla de forma acumulativa
 | 05 | Números, ventas e historial de operaciones | Implementación local en esta rama. La paginación está en `239ae14`. La aprobación visual y funcional sigue pendiente. |
 | 05.1 | Rediseño de operaciones y pagos | Implementada y validada localmente. Pendiente de aprobación visual y funcional. |
 | 06 | Centro de gestión de participantes | Implementación local. Consulta y confirmación verificadas en PostgreSQL temporal. Validación en una vista previa de Supabase pendiente. |
-| 07–11 | Reportes, logo Boleto ganador, páginas públicas, sorteo en vivo y validación integral | Pendientes de autorización. |
+| 07 | Reportes e inteligencia comercial | Validación local completada. Revisión manual pendiente. |
+| 08–11 | Logo Boleto ganador, páginas públicas, sorteo en vivo y validación integral | Pendientes. |
+
+## Etapa 07 · Reportes e inteligencia comercial
+
+La base `11c19e9` de `origin/main` incorpora las etapas 01 a 06. Reportes ya obtiene una instantánea autorizada mediante `fuentes_reportes`. `finanzas.ts` calcula cierres, movimientos, devoluciones, costos y resultados. `comercial.ts` aporta cotizaciones históricas, modalidades, inventario y simulaciones. Las tablas compartidas alimentan la interfaz y las seis hojas de Excel. Los editores existentes guardan mediante RPC. La etapa reutiliza esos contratos.
+
+### 07.0 · Infraestructura compartida
+
+- Los períodos rápidos usan el día de Lima y mantienen el corte inclusivo existente. Los filtros generales y la pestaña se conservan en memoria al salir y regresar dentro de la sesión administrativa.
+- Se reutilizan `Campo`, `Paginacion` y `Ventana`. Las tablas paginan 10, 20 o 50 registros, alinean importes y ocultan columnas de identificadores. Los detalles de operación y participante se abren en un panel lateral que ocupa toda la pantalla en móvil.
+- Las pruebas de conciliación existentes fijan la referencia en S/ 40 de ingresos netos y S/ 8 de ganancia proyectada. El corte al 30 de noviembre devuelve S/ 50 comprometidos, S/ 20 netos y S/ 30 pendientes. El caso comercial de 100 números registra S/ 925 netos, S/ 575 de ganancia y 62.16 % de margen.
+
+### 07.1 · Resumen
+
+- El balance muestra seis indicadores al corte, distribución de inventario, avance de cobranza y comparación de ingresos e inversión. El avance sale de las obligaciones vigentes, el gráfico de rentabilidad usa el neto y los movimientos mantienen su alcance por fecha efectiva.
+- El balance por rifa abre un detalle con acceso a la ficha. Las estadísticas y las referencias, modalidades y ofertas históricas permanecen disponibles en acordeones. Los importes provienen de `calcularReporte` y `calcularComercial`.
+
+### 07.2 · Participantes
+
+- La vista consolidada agrupa por identificador de persona. Al cambiar a Por rifa, cada participación mantiene sus números y su cotización. El estado de pago usa los compromisos vigentes y el neto de esas obligaciones. El pago neto histórico y las devoluciones pendientes conservan su alcance.
+- La tabla presenta hasta seis números por rifa y abre el detalle comercial, el perfil de la etapa 06 y el historial original de operaciones. Los indicadores, promedios y ranking se calculan sobre el alcance completo, con paginación independiente para la consulta y el ranking.
+
+### 07.3 · Ventas y reservas
+
+- Los indicadores miden operaciones vigentes e importes pactados al corte. El historial conserva tipos, estados, modalidades y cotizaciones. El detalle por número deja sin importe los repartos analíticos que carecen de valor pactado individual. Excel conserva esos repartos identificados por su origen.
+- La consulta distingue estado comercial, estado del pago y emisión. Al convertir una reserva con boleto, el registro de venta reasigna el boleto existente a su detalle mediante `registrar_venta_interna` de la migración 22. Una venta vigente con ese boleto puede conservar saldo mientras cobra. La emisión explícita histórica también admitía ventas vigentes con saldo. Estos caminos explican combinaciones válidas, pero el caso de una fila real requiere contrastar emisión, vínculo a reserva, pagos efectivos y corte con datos autorizados. Se conservan los registros y reglas de emisión.
+
+### 07.4 · Pagos y abonos
+
+- Los indicadores y gráficos usan las fechas efectivas de pagos y salidas. Las devoluciones pendientes conservan su corte acumulado. La evolución agrupa por día de Lima, semana desde el lunes o mes, usando las fechas con actividad.
+- El historial permite buscar referencias y abre el movimiento y su operación original. Solo muestra el saldo histórico obtenido por el cálculo existente. El acuerdo y los desembolsos usan el control de devoluciones y las RPC ya existentes. El nombre del responsable se muestra cuando coincide con la administradora identificada por la consulta.
+
+### 07.5 · Ganadores
+
+- Las tarjetas y la tabla consultan premios al corte y resultados oficiales del período. Los ganadores se cuentan por persona y el análisis de premios múltiples lista cada resultado. Las fotos y el tipo de sorpresa reutilizan `vw_premios_rifa`. El filtro de principales requiere una clasificación registrada. Las fuentes vigentes carecen de ese dato y la prioridad del boleto tiene su propia finalidad.
+- El historial muestra las extracciones almacenadas, con la fecha efectiva de cada una. La regla de la ficha se presenta para la consulta actual. El acceso a Boletos exige una emisión vigente vinculada al número y a la operación histórica identificada por el resultado.
+
+### 07.6 · Rentabilidad
+
+- El balance consolidado conserva el margen calculado sobre importes totales y compara ingresos, inversión y rentabilidad por rifa. Las fichas reutilizan las fotos autorizadas y conservan los editores de costos y gastos.
+- Los supuestos de ventas y cobranza añaden al cálculo vigente la fracción de deuda esperada y descuentan los gastos estimados. Con 100 % de cobranza y sin gastos futuros, la ganancia potencial coincide con la fórmula anterior. Los escenarios son temporales y el simulador mixto conserva su cálculo por modalidad.
+- El punto de equilibrio se abre por separado. La consulta indica si existe inversión conocida, si la cobranza puede cubrirla y si la disponibilidad admite recuperar el faltante. Un precio cero con inversión por recuperar devuelve una cantidad indeterminada y un escenario inalcanzable.
+
+### 07.7 · Excel
+
+- El reporte completo conserva las seis hojas originales y permite elegir una combinación de ellas. Pestaña actual reutiliza el conjunto filtrado de la vista antes de paginar. Las hojas identifican el alcance y mantienen cotizaciones, detalles por número y escenarios comerciales etiquetados como simulaciones.
+- La exportación normal oculta identificadores técnicos. Una opción desactivada por defecto habilita columnas de auditoría. Los importes conservan formato numérico, las fechas usan Lima y los números y referencias se escriben como texto para preservar ceros iniciales y evitar interpretar fórmulas.
+
+### 07.8 · Conciliación y revisión
+
+Se ejecutó el mismo caso de referencia sobre una copia exacta de `11c19e9` y sobre el rediseño con Playwright y Supabase simulado. Los importes se contrastaron en la interfaz, mediante las funciones de cálculo y en las celdas exportadas.
+
+| Conjunto de prueba | Base | Etapa 07 |
+|---|---|---|
+| Balance general | S/ 40.00 netos y S/ 8.00 de ganancia proyectada | S/ 40.00 netos y S/ 8.00 de ganancia proyectada |
+| Corte al 30 de noviembre en Lima | S/ 50.00 comprometidos, S/ 20.00 netos y S/ 30.00 pendientes | S/ 50.00 comprometidos, S/ 20.00 netos y S/ 30.00 pendientes |
+| Rifa de 100 números | 99 vendidos, S/ 925.00 netos, S/ 575.00 de ganancia y margen de 62.16 % | 99 vendidos, S/ 925.00 netos, S/ 575.00 de ganancia y margen de 62.16 % |
+
+El caso de volumen verifica que los importes y las hojas se generan sobre todos los movimientos, mientras la interfaz pagina 10, 20 o 50 registros y permite buscar más allá de la página actual. La matriz visual recorre las seis pestañas a 320, 768, 1024 y 1440 px en ambos temas. Las pruebas cubren el cierre con Escape y retorno de foco, la recuperación de la consulta, el historial con 55 números, el reintento de carga y la separación entre dinero real y simulaciones.
+
+Pasaron 51 pruebas de `npm test` con PostgreSQL temporal y CORS, y los 72 recorridos de `npm run test:interfaz` en Edge con Supabase simulado. El recorrido del Resumen general se repitió en la suite estable tras una navegación que interrumpió la primera ejecución. Pasaron TypeScript y la compilación de Vite, con avisos de tamaño de chunks y directivas de Lucide. ESLint pasó con `npm run lint -- --ignore-pattern 'output/**' --ignore-pattern 'playwright-report/**'`. La ejecución sin esos patrones encuentra otros árboles de trabajo locales bajo `output/`.
+
+La revisión manual queda a cargo del entorno de pruebas autorizado, con Auth, PostgREST, fotos de Storage y apertura del XLSX en Excel. También quedan por contrastar los casos históricos observados en el entorno de origen y por acordar una clasificación explícita de premio principal. Si se incorpora esa clasificación, el esquema y el contrato de lectura deberán revisarse antes de aplicar una migración.
+
+### Mejora 05.2 · Jerarquía visual y cronología de Reportes
+
+- Resumen presenta cuatro indicadores principales, una dona de inventario, avance de cobranza y un bloque de atención. El balance completo y los informes complementarios se abren por separado. Los filtros se concentran en rifa y período, con acceso a estado, fechas y limpieza en **Más filtros**.
+- Participantes reutiliza el diálogo nativo y sustituye las tablas del detalle por tarjetas de rifa, números en etiquetas y un historial vertical. Rentabilidad usa cuatro vistas internas para balance actual, equilibrio, proyección y simulación. Los cálculos y valores de los escenarios proceden de los módulos existentes.
+- La presentación ordena por la fecha del evento antes de paginar. Usa `fecha_venta` o `fecha_creacion` para el alta, `fecha_cambio` para conversiones y `fecha_cancelacion` o `fecha_cambio` para bajas. Las bajas parciales usan `ajuste_venta.fecha`. Los cobros usan `fecha_pago` y las devoluciones usan `fecha_efectiva` o `fecha_devolucion`. Los ganadores se ordenan por `fecha_resultado` y las extracciones por `fecha_extraccion`. Los cambios de gasto y los acuerdos de devolución usan `fecha_registro`. Las fechas se comparan como instantes y se muestran en Lima. Los empates usan la clave interna y las fechas desconocidas se muestran al final.
+- Las seis hojas de Excel conservan sus registros y contratos de exportación. La tabla compartida de bajas aplica la misma cronología en pantalla y en el XLSX. El rediseño usa CSS, SVG, Lucide y los componentes del módulo.
+- La compilación local registró 25.81 kB gzip para el paquete de Reportes en `843a961` y 27.53 kB gzip después del ajuste. El paquete de Excel mantuvo 3.17 kB gzip. Los casos de referencia conservan las cifras de la conciliación y las simulaciones producen los mismos resultados para los mismos parámetros.
+- Pasaron 51 pruebas con PostgreSQL temporal y CORS, 73 recorridos de interfaz en Edge con Supabase simulado, TypeScript, ESLint y la compilación de Vite. Las seis pestañas se probaron entre 320 y 1920 px en ambos temas. El detalle de participante se comprobó con 55 números y sin desbordamiento horizontal a 360, 390, 768 y 1440 px. ESLint se ejecutó excluyendo los árboles de trabajo locales bajo `output/` y los informes de prueba generados.
 
 ## Etapa 05 · Números, ventas e historial
 

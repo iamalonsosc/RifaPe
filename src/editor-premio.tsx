@@ -50,6 +50,7 @@ export function EditorPremio({
   premios,
   recargar,
   costo,
+  soloCosto: editarSoloCosto = false,
   panel,
 }: {
   r: Rifa;
@@ -57,6 +58,7 @@ export function EditorPremio({
   siguiente: number;
   premios: Premio[];
   recargar: () => void;
+  soloCosto?: boolean;
   costo?: { costo: number | null; fecha_adquisicion: string | null };
   panel?: {
     cancelar: () => void;
@@ -89,7 +91,7 @@ export function EditorPremio({
       ...premios.flatMap((x) => (x.prioridad ? [x.prioridad] : [])),
     ]),
   ).sort((a, b) => a - b);
-  const soloCosto = r.estado !== "activa";
+  const soloCosto = editarSoloCosto || r.estado !== "activa";
   const camposCosto = (
     <>
       <Campo titulo="Costo del premio (S/)">

@@ -653,6 +653,7 @@ export function PanelRifa({
   volverARifas,
   volverAlResumen,
   volverAParticipantes,
+  volverAReportes,
   operacionInicial,
   compartirInicial,
   version,
@@ -665,6 +666,7 @@ export function PanelRifa({
   volverARifas: () => void;
   volverAlResumen?: () => void;
   volverAParticipantes?: () => void;
+  volverAReportes?: () => void;
   operacionInicial?: string;
   compartirInicial?: { persona: string; numero: number };
   version: number;
@@ -738,6 +740,7 @@ export function PanelRifa({
   return (
     <>
       {volverAParticipantes && <button type="button" onClick={volverAParticipantes}>← Volver a Participantes</button>}
+      {volverAReportes && <button type="button" onClick={volverAReportes}>← Volver a Reportes</button>}
       <CabeceraRifa
         rifa={r}
         resumen={resumen}

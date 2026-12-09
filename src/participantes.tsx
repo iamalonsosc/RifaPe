@@ -704,6 +704,7 @@ function Perfil({
   version,
   recargar,
   volver,
+  textoVolver = "Volver al directorio",
   editar,
   abrirRifa,
   recordar,
@@ -715,6 +716,7 @@ function Perfil({
   version: number;
   recargar: () => void;
   volver: () => void;
+  textoVolver?: string;
   editar: () => void;
   abrirRifa: AbrirRifa;
   recordar?: () => void;
@@ -741,7 +743,7 @@ function Perfil({
     <>
       <div className="centro-ruta">
         <button onClick={volver}>
-          <ArrowLeft size={16} aria-hidden /> Volver al directorio
+          <ArrowLeft size={16} aria-hidden /> {textoVolver}
         </button>
         <span>Participantes / {nombre(persona)}</span>
       </div>
@@ -947,6 +949,8 @@ export function Participantes({
   ahora,
   recargar,
   abrirRifa,
+  perfilInicial,
+  volverAReportes,
 }: {
   cuenta: string;
   rifas: Map<string, Rifa>;
@@ -954,6 +958,8 @@ export function Participantes({
   ahora: number;
   recargar: () => void;
   abrirRifa: AbrirRifa;
+  perfilInicial?: string;
+  volverAReportes?: () => void;
 }) {
   const consulta = useConsulta(cargarDirectorio, version, true);
   const cobros = useConsulta(cargarCobros, version, true);
@@ -1000,7 +1006,7 @@ export function Participantes({
     [ganador, filtrarGanador] = useState(false),
     [rifa, cambiarRifa] = useState(""),
     [orden, ordenar] = useState(ordenes[0]);
-  const [perfil, seleccionar] = useState<string>(),
+  const [perfil, seleccionar] = useState(perfilInicial),
     [editor, editar] = useState<"nuevo" | "editar">(),
     [salto, guardarSalto] = useState(0);
   const pag = usePagina("directorio");
@@ -1096,7 +1102,8 @@ export function Participantes({
           rifas={rifas}
           version={version}
           recargar={recargar}
-          volver={volver}
+          volver={volverAReportes ?? volver}
+          textoVolver={volverAReportes ? "Volver a Reportes" : undefined}
           editar={() => editar("editar")}
           abrirRifa={abrirRifa}
           historial={historialPara(actual.persona.id_persona)}

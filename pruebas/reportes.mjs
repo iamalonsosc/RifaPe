@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
@@ -43,6 +44,53 @@ export async function probarReportes(t, { q, uno, otra, admin, pago, vender }) {
     null,
   ];
   let rifa;
+
+  await t.test(
+    "Conciliación de solo lectura por propietaria con ventas vigentes y dadas de baja",
+    async () => {
+      const id = await crear("Conciliación de prueba");
+      const titular = await uno("select guardar_persona('Titular de prueba')");
+      const ns = await ids(id);
+      const anterior = await vender(ns.slice(0, 3), id, titular);
+      await pago(anterior, 30);
+      await registrar(anterior, "parcial", 10);
+      const vigente = await vender(ns.slice(0, 3), id, titular);
+      await pago(vigente, 30);
+      const sql = (await readFile("docs/diagnostico-reportes-05-3.sql", "utf8"))
+        .replaceAll("'NOMBRE DE RIFA'", "'CONCILIACIÓN DE PRUEBA'")
+        .replaceAll("'participante de ejemplo a'", "'titular de prueba'");
+      const [inicio, totales, cronologia] = sql.split(/;\s*\n/);
+      await q(inicio);
+      try {
+        const [p] = await q(totales);
+        assert.equal(p.id_persona, titular);
+        assert.deepEqual(
+          [
+            p.numeros_adquiridos,
+            p.comprometido_vigente,
+            p.neto_historico,
+            p.pagado_vigente,
+            p.neto_en_bajas,
+            p.pendiente_devolver,
+          ].map(Number),
+          [3, 30, 60, 30, 30, 10],
+        );
+        const eventos = await q(cronologia);
+        assert.equal(
+          eventos.filter((e) => e.evento === "Pago o abono confirmado").length,
+          2,
+        );
+        assert.equal(
+          eventos.find((e) => e.evento === "Acuerdo de devolución")
+            .id_operacion,
+          anterior,
+        );
+        assert.equal(eventos.filter((e) => e.evento === "Alta").length, 2);
+      } finally {
+        await q("rollback");
+      }
+    },
+  );
 
   await t.test(
     "Fuentes completas, costo privado y auditoría de gastos",

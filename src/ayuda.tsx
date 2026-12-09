@@ -22,6 +22,9 @@ const explicaciones = {
     "Una vez iniciada la primera extracción de un premio, los participantes permanecerán bloqueados hasta que dicho premio finalice completamente.",
   Emitir:
     "Genera un boleto por número. Conserva su QR aunque se abone después. La configuración de la rifa determina si participan las reservas vigentes y las ventas con saldo.",
+  Cancelada: "Se liberó una reserva o se dio de baja una venta pendiente. En bajas antiguas puede faltar el estado previo. Los abonos conservan su historial y la devolución depende del acuerdo registrado.",
+  Anulada: "Se dio de baja una venta que ya figuraba como pagada. Sus números se liberan y los boletos afectados se invalidan. El dinero se descuenta al efectuar la devolución.",
+  "Anulación parcial": "Se retiraron algunos números de la venta. Los demás conservan su vigencia. El ajuste queda en el historial.",
   Cancelar:
     "Al liberar la reserva o cancelar la venta se anulan sus boletos y se liberan sus números. Los pagos anteriores conservan su historial.",
   "Sacar número":

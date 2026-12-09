@@ -2,7 +2,7 @@ import { agrupar, centimos, type ReporteFinanciero } from "./finanzas";
 
 type Oferta = { cantidad: number; precio: number };
 type Paquete = Oferta & { veces: number };
-type FuenteRifa = {
+export type FuenteRifa = {
   id_rifa: string;
   precio_normal: number;
   precio_cierre: number | null;
@@ -326,6 +326,10 @@ export function calcularComercial(
   const totalRendimiento = rendimiento(activas, cobrosActuales);
   return {
     operaciones,
+    alCorte: reporte === actual ? totalRendimiento : rendimiento(
+      [...operaciones.values()],
+      new Map([...operaciones].map(([id, d]) => [id, d.op.pagado])),
+    ),
     nombreRifa: actual.nombreRifa,
     original: (op: OperacionReporte) =>
       detalle(op, fuentes?.operaciones[op.id], true),
@@ -363,10 +367,19 @@ export type Comercial = ReturnType<typeof calcularComercial>;
 type RifaComercial = Comercial["rifas"][number];
 export type Asignacion = { normal: number; vivo: number; paquetes: number[] };
 
+export function proyectarIngresos(balance: RifaComercial["balance"], futuras: number, porcentajeCobranza = 100, gastoFuturo = 0) {
+  if (!Number.isFinite(porcentajeCobranza) || porcentajeCobranza < 0 || porcentajeCobranza > 100 ||
+      !Number.isSafeInteger(gastoFuturo) || gastoFuturo < 0 || !Number.isSafeInteger(futuras) || futuras < 0) return null;
+  const cobranza = Math.round(balance.saldo * porcentajeCobranza / 100);
+  const ingresos = balance.neto + cobranza + futuras;
+  const ganancia = balance.proyectada - balance.saldo + cobranza + futuras - gastoFuturo;
+  return { cobranza, ingresos, ganancia, margen: ingresos > 0 ? ganancia / ingresos : null };
+}
+
 export function simular(rifa: RifaComercial, asignacion: Asignacion) {
   const { fuente, disponibles, balance, estado } = rifa;
   const { normal, vivo, paquetes } = asignacion;
-  if (!fuente?.admite_ventas || disponibles <= 0) return null;
+  if (!fuente?.admite_ventas || disponibles <= 0 || !["activa", "en_sorteo"].includes(estado)) return null;
   if (
     ![normal, vivo, ...paquetes].every(
       (n) => Number.isSafeInteger(n) && n >= 0,
@@ -389,8 +402,8 @@ export function simular(rifa: RifaComercial, asignacion: Asignacion) {
   );
   const enVivo = vivo * centimos(fuente.precio_en_vivo ?? 0);
   const futuras = normales + ofertas + enVivo;
-  const ingresos = balance.neto + balance.saldo + futuras;
-  const ganancia = balance.proyectada + futuras;
+  const proyeccion = proyectarIngresos(balance, futuras);
+  if (!proyeccion) return null;
   const ahorroOfertas = base * (numeros - normal - vivo) - ofertas;
   const cambioEnVivo = variacion(base * vivo, enVivo);
   return {
@@ -402,9 +415,7 @@ export function simular(rifa: RifaComercial, asignacion: Asignacion) {
     futuras,
     descuento: ahorroOfertas + (cambioEnVivo.descuento ?? 0),
     incremento: cambioEnVivo.incremento,
-    ingresos,
-    ganancia,
-    margen: ingresos > 0 ? ganancia / ingresos : null,
+    ...proyeccion,
   };
 }
 
@@ -455,7 +466,9 @@ export function escenarios(rifa: RifaComercial) {
   const faltante = Math.max(0, rifa.balance.inversion - ajustado);
   return lista.flatMap((e) => {
     const proyeccion = simular(rifa, e.asignacion);
-    const unidades = Math.ceil(faltante / centimos(e.unidad));
+    const precio = centimos(e.unidad);
+    const unidades = faltante === 0 ? 0 : precio > 0 ? Math.ceil(faltante / precio) : null;
+    const numerosEquilibrio = unidades === null ? null : unidades * e.cantidad;
     return proyeccion
       ? [
           {
@@ -464,8 +477,8 @@ export function escenarios(rifa: RifaComercial) {
             ajustado,
             faltante,
             unidades,
-            numerosEquilibrio: unidades * e.cantidad,
-            alcanza: unidades * e.cantidad <= disponibles,
+            numerosEquilibrio,
+            alcanza: numerosEquilibrio !== null && numerosEquilibrio <= disponibles,
           },
         ]
       : [];
