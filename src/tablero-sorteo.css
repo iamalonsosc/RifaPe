@@ -1,0 +1,402 @@
+.escenario-oficial,
+.escenario-lab {
+  container-type: inline-size;
+  --fondo-escenario: #f2f8f4;
+  --panel-escenario: #fffdf8;
+  --borde-escenario: #c9dcd2;
+  --pista-escenario: #d9e7df;
+  --avance-escenario: #167653;
+  --azul-escenario: #20599b;
+  --dorado-escenario: #815300;
+  --cerradas-escenario: #8d492c;
+}
+
+[data-tema="oscuro"] :is(.escenario-oficial, .escenario-lab) {
+  --fondo-escenario: #11252b;
+  --panel-escenario: #193337;
+  --borde-escenario: #345353;
+  --pista-escenario: #385653;
+  --avance-escenario: #71deaa;
+  --azul-escenario: #9bc9ff;
+  --dorado-escenario: #ffe08a;
+  --cerradas-escenario: #ffb68e;
+}
+
+:is(.escenario-oficial, .escenario-lab) {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: clamp(0.65rem, 1.6vw, 1.25rem);
+  border: 1px solid var(--borde-escenario);
+  border-radius: 1rem;
+  background: var(--fondo-escenario);
+  color: var(--ink);
+}
+
+:is(.escenario-oficial, .escenario-lab) > p,
+.reapertura-sorteo p {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.82rem;
+}
+
+:is(.escenario-oficial, .escenario-lab) .barra-sorteo {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+:is(.escenario-oficial, .escenario-lab):is(:fullscreen, [data-presentacion]) {
+  border: 0;
+  border-radius: 0;
+  padding: clamp(0.55rem, 2dvh, 1.5rem) clamp(0.65rem, 2vw, 2rem) 5rem;
+}
+
+.tablero-sorteo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "identidad premios"
+    "premio premio"
+    "juego juego"
+    "marcadores marcadores"
+    "resumen resumen"
+    "ventas ventas";
+  gap: 0.65rem;
+  align-items: center;
+  text-align: start;
+}
+
+.tablero-sorteo h2,
+.tablero-sorteo h3,
+.tablero-sorteo p,
+.tablero-sorteo dl,
+.tablero-sorteo dd {
+  margin: 0;
+}
+
+.identidad-sorteo {
+  grid-area: identidad;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.12rem 0.65rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.identidad-sorteo strong {
+  color: var(--avance-escenario);
+}
+
+.identidad-sorteo span,
+.premio-escenario p,
+.juego-oficial > p,
+.resumen-escenario p,
+.resumen-escenario dt,
+.marcadores-sorteo p,
+.avance-rondas > span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.avance-premios {
+  grid-area: premios;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  min-width: 6.2rem;
+  text-align: end;
+}
+
+.tablero-sorteo progress,
+.segmentos-ronda span {
+  display: block;
+  width: 100%;
+  height: 0.3rem;
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--pista-escenario);
+  accent-color: var(--avance-escenario);
+}
+
+.tablero-sorteo progress::-webkit-progress-bar {
+  background: var(--pista-escenario);
+}
+
+.tablero-sorteo progress::-webkit-progress-value {
+  background: var(--avance-escenario);
+  border-radius: 1rem;
+}
+
+.tablero-sorteo progress::-moz-progress-bar {
+  background: var(--avance-escenario);
+  border-radius: 1rem;
+}
+
+.premio-escenario {
+  grid-area: premio;
+  border-top: 1px solid var(--borde-escenario);
+  border-bottom: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.2rem 0.15rem;
+  margin: 0;
+  color: var(--ink);
+  text-align: center;
+}
+
+.premio-escenario h2 {
+  font-size: clamp(1.15rem, 3.1cqw, 2rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.premio-escenario img {
+  flex: none;
+  width: clamp(2.6rem, 7cqw, 4rem);
+  aspect-ratio: 1;
+  border-radius: 0.5rem;
+  object-fit: cover;
+}
+
+.tablero-sorteo .juego-oficial {
+  --lado-juego: min(90%, 23rem);
+  grid-area: juego;
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  min-height: min(88cqw, 27rem);
+  padding: 0.65rem;
+  border: 1px dashed var(--borde-escenario);
+  border-radius: 0.9rem;
+  background: color-mix(
+    in srgb,
+    var(--panel-escenario) 55%,
+    var(--fondo-escenario)
+  );
+  text-align: center;
+}
+
+.tablero-sorteo .capa-juego {
+  display: grid;
+  align-items: center;
+}
+
+.tablero-sorteo .capa-juego.entrante {
+  background: var(--fondo-escenario);
+}
+
+.tablero-sorteo .juego-oficial .maquina,
+.tablero-sorteo .juego-oficial .ruleta {
+  width: var(--lado-juego);
+  margin: 0.45rem auto;
+}
+
+.tablero-sorteo .juego-oficial > p {
+  margin-top: 0.3rem;
+}
+
+.marcadores-sorteo {
+  grid-area: marcadores;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.resumen-escenario,
+.resultado-oficial,
+.avance-rondas {
+  padding: clamp(0.65rem, 1.65cqw, 1.1rem);
+  margin: 0;
+  border: 1px solid var(--borde-escenario);
+  border-radius: 0.8rem;
+  background: var(--panel-escenario);
+  box-shadow: none;
+  min-width: 0;
+}
+
+.tablero-sorteo h3 {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.resultado-oficial,
+.avance-rondas {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.resultado-oficial {
+  text-align: center;
+  justify-items: center;
+}
+
+.resultado-oficial p {
+  min-height: 2.35em;
+}
+
+.resultado-oficial .numero-escenario {
+  color: inherit;
+  font-size: clamp(2.8rem, 8cqw, 5.25rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.resultado-oficial b {
+  display: block;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.resultado-oficial[data-estado="extraido"] {
+  color: var(--azul-escenario);
+}
+
+.resultado-oficial[data-estado="ganador"] {
+  color: var(--dorado-escenario);
+  border-color: color-mix(in srgb, currentColor 58%, var(--borde-escenario));
+}
+
+.resultado-oficial:is([data-estado="ganador"], [data-estado="extraido"]) h3 {
+  color: inherit;
+}
+
+.avance-rondas strong,
+.resumen-escenario dd {
+  font-size: clamp(1.2rem, 3.1cqw, 2rem);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.segmentos-ronda {
+  display: flex;
+  gap: 0.18rem;
+}
+
+.segmentos-ronda span[data-alcanzado] {
+  background: var(--avance-escenario);
+}
+
+.resumen-escenario {
+  grid-area: resumen;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.resumen-escenario dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.resumen-escenario dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: start;
+}
+
+.resumen-escenario dt {
+  overflow-wrap: anywhere;
+}
+
+.resumen-escenario p {
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--borde-escenario);
+}
+
+.ventas-escenario {
+  grid-area: ventas;
+  justify-self: center;
+  color: var(--cerradas-escenario);
+  font-size: 0.77rem;
+  font-weight: 650;
+}
+
+.ventas-escenario[data-abiertas="true"] {
+  color: var(--avance-escenario);
+}
+
+@container (min-width: 42rem) {
+  .tablero-sorteo {
+    grid-template-columns: minmax(7.5rem, 1fr) minmax(0, 2.5fr) minmax(
+        8.5rem,
+        1.12fr
+      );
+    grid-template-areas:
+      "identidad premios ventas"
+      "premio premio premio"
+      "resumen juego marcadores";
+    gap: clamp(0.7rem, 1.8cqw, 1.4rem);
+  }
+
+  .tablero-sorteo .juego-oficial {
+    min-height: min(39cqw, 27rem);
+  }
+
+  .avance-premios,
+  .ventas-escenario {
+    justify-self: end;
+  }
+
+  .resumen-escenario dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+}
+
+[data-presentacion] .tablero-sorteo .juego-oficial {
+  --lado-juego: min(90%, max(7rem, calc(100dvh - 20rem)), 58rem);
+  min-height: min(52dvh, 32rem);
+}
+
+@container (width < 42rem) {
+  [data-presentacion] .tablero-sorteo .juego-oficial {
+    --lado-juego: min(75%, max(7rem, calc(100dvh - 26rem)), 31rem);
+    min-height: 0;
+  }
+}
+
+@media (max-width: 540px) {
+  :is(.escenario-oficial, .escenario-lab)[data-presentacion] {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+  }
+
+  .escenario-lab:not([data-presentacion]) .barra-sorteo .principal {
+    flex-basis: 100%;
+  }
+
+  [data-presentacion] .barra-sorteo button:is(
+    [data-control="juego"], [data-control="sonido"], [data-control="silencio"],
+    [data-control="ajustes"], [data-control="salir"]
+  ) {
+    font-size: 0;
+    gap: 0;
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0.4rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  [data-presentacion] .tablero-sorteo {
+    gap: 0.35rem 0.55rem;
+  }
+
+  [data-presentacion] .tablero-sorteo .juego-oficial {
+    --lado-juego: min(90%, max(7rem, calc(100dvh - 13rem)), 22rem);
+  }
+
+  [data-presentacion] .resultado-oficial .numero-escenario {
+    font-size: clamp(2.4rem, 10dvh, 4rem);
+  }
+}

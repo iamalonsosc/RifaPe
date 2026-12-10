@@ -743,14 +743,14 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await page.getByRole("button", { name: "Sorteo", exact: true }).click();
   const ampliar = page.getByRole("button", {name:"Pantalla completa"});
   for (let i = 0; i < 2; i++) {
-    await expect(ampliar).toHaveCSS("background-color", "rgb(33, 63, 59)");
-    await expect(ampliar).toHaveCSS("color", "rgb(242, 246, 238)");
+    await expect(ampliar).toHaveCSS("background-color", "rgb(33, 69, 56)");
+    await expect(ampliar).toHaveCSS("color", "rgb(244, 248, 251)");
     await page.getByRole("button", {name:"Cambiar tema"}).click();
   }
   await page.getByRole("button", { name: "Iniciar sorteo oficial" }).click();
   await page.getByRole("dialog", { name: "¿Iniciar el sorteo oficial?" })
     .getByRole("button", { name: "Confirmar inicio" }).click();
-  const pantalla = page.locator(".transmision");
+  const pantalla = page.locator(".escenario-oficial");
   await expect(pantalla.getByAltText("Premio sorpresa")).toBeVisible();
   await expect(pantalla.getByLabel("62 pelotas en la esfera")).toBeVisible();
   await pantalla
@@ -763,7 +763,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await observadora.getByRole("button",{name:"Sorteo",exact:true}).click();
   await expect(observadora.getByLabel("62 pelotas en la esfera")).toBeVisible();
   await pantalla.getByRole("button", { name: "Sortear", exact: true }).click();
-  await expect(pantalla.getByText("Mezclando los números…")).toBeVisible();
+  await expect(pantalla.getByText("Extracción en curso")).toBeVisible();
   await expect(
     pantalla.getByRole("button", { name: "Pausar", exact: true }),
   ).toBeVisible();
@@ -771,7 +771,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     .locator(".maquina")
     .screenshot({ path: test.info().outputPath("mezcla.png") });
   await expect(pantalla.locator(".salida-oficial")).toHaveText("007");
-  await expect(observadora.locator(".resultado-oficial")).toContainText(/007\s*Alonso/);
+  await expect(observadora.locator(".resultado-oficial")).toContainText(/007\s*Premio obtenido\s*Alonso/);
   for (const vista of [page, observadora]) {
     const halo = vista.locator(".salida-oficial .celebracion-pelota");
     await expect(halo).not.toHaveCSS("box-shadow", "none");
@@ -790,7 +790,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     pantalla.getByRole("button", { name: "Sortear", exact: true }),
   ).toHaveCount(0);
   await expect(
-    pantalla.locator(".resultado-oficial").filter({ hasText: /007\s*Alonso/ }),
+    pantalla.locator(".resultado-oficial").filter({ hasText: /007\s*Premio obtenido\s*Alonso/ }),
   ).toBeVisible();
   await expect(
     pantalla.getByRole("heading", { name: "Ventilador" }),
@@ -803,7 +803,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     pantalla.getByRole("heading", { name: "Cafetera" }),
   ).toBeVisible();
   await expect(
-    pantalla.locator(".resultado-oficial").filter({ hasText: /007\s*Alonso/ }),
+    pantalla.locator(".resultado-oficial").filter({ hasText: /007\s*Premio obtenido\s*Alonso/ }),
   ).toHaveCount(0);
   if (await page.getByRole("button", { name: "Abrir menú" }).isVisible())
     await page.getByRole("button", { name: "Abrir menú" }).click();

@@ -60,6 +60,8 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
     juego = "balls";
   let perderRespuesta = true;
   let universo: number | undefined = 30;
+  let premioExtenso = false;
+  const nombreExtenso = "Cafetera con espumador, molino, jarra térmica y un juego completo de accesorios para preparar café";
   const extracciones: {
     id_extraccion: string;
     id_premio_rifa: string;
@@ -70,6 +72,7 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
     orden_extraccion: number;
     es_ganadora: boolean;
     numeros_elegibles: number[];
+    participantes_elegibles?: number;
   }[] = [];
   const peticiones: string[] = [];
   const consolas: string[] = [];
@@ -104,6 +107,9 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
       if (ruta === "vw_premios_rifa")
         json = premios.map((p) => ({
           ...p,
+          ...(premioExtenso && p.orden_sorteo === 2
+            ? { nombre: nombreExtenso, numero_extraccion_ganadora: 25 }
+            : {}),
           estado: extracciones.some(
             (e) => e.id_premio_rifa === p.id_premio_rifa,
           )
@@ -132,7 +138,7 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
           juego_sorteo: juego,
           ultimo_premio: extracciones.at(-1)?.id_premio_rifa,
           vendidos: lista.length,
-          participantes: muestra.length,
+          participantes: Math.max(0, muestra.length - 2),
           numeros: muestra.length,
           muestra,
           abiertas: false,
@@ -162,6 +168,7 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
             numeros_elegibles: lista.filter(
               (n) => !extracciones.some((e) => e.numero === n),
             ),
+            participantes_elegibles: lista.length - extracciones.length - 2,
           };
           extracciones.push(dato);
         }
@@ -202,6 +209,10 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   await abrir(page);
   const principal = page.locator(".sorteo-oficial");
   await expect(page.locator(".cristal canvas")).toBeVisible();
+  const resumen = principal.getByRole("region", { name: "Resumen del sorteo" });
+  await expect(resumen.getByText("Números vendidos").locator("..").locator("dd")).toHaveText("6");
+  await expect(resumen.getByText("Números en juego").locator("..").locator("dd")).toHaveText("6");
+  await expect(resumen.getByText("Participantes").locator("..").locator("dd")).toHaveText("4");
   await principal.screenshot({
     path: test.info().outputPath("oficial-esfera.png"),
   });
@@ -274,7 +285,9 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
     escenario.getByRole("button", { name: "Continuar con el mismo juego" }),
   ).toBeEnabled({ timeout: 12000 });
   expect(await lienzo!.evaluate((e) => e.isConnected)).toBe(true);
-  await expect(escenario.getByLabel("Número bajo la flecha")).toHaveText("027");
+  await expect(escenario.locator(".numero-escenario")).toHaveText("027");
+  await expect(resumen.getByText("Participantes", { exact: true }).locator("..").locator("dd")).toHaveText("4");
+  await expect(resumen.getByText("Lista de participantes cerrada")).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("oficial-ganador.png"),
   });
@@ -283,7 +296,7 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
     .getByRole("button", { name: "Salir de pantalla completa" })
     .click();
   await page.getByRole("button", { name: "Pantalla completa", exact: true }).click();
-  await expect(escenario.getByLabel("Número bajo la flecha")).toHaveText("027");
+  await expect(escenario.locator(".numero-escenario")).toHaveText("027");
   expect(await lienzo!.evaluate((e) => e.isConnected)).toBe(true);
   await escenario.getByRole("button", { name: "Salir de pantalla completa" }).click();
   await principal.screenshot({
@@ -295,12 +308,12 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
     escenario.getByText(/Tienes un sorteo en progreso/),
   ).toBeVisible();
   await expect(escenario.locator(".cristal canvas")).toHaveCount(0);
-  await expect(escenario.getByLabel("Número bajo la flecha")).toHaveText("027");
+  await expect(escenario.locator(".numero-escenario")).toHaveText("027");
   await escenario.screenshot({
     path: test.info().outputPath("oficial-recuperacion.png"),
   });
   await escenario.getByRole("button", { name: "Continuar sorteo" }).click();
-  await expect(escenario.getByLabel("Número bajo la flecha")).toHaveText("027");
+  await expect(escenario.locator(".numero-escenario")).toHaveText("027");
   await escenario.getByRole("button", { name: "Cambiar juego" }).click();
   modal = escenario.getByRole("dialog", { name: "Cambiar juego" });
   await modal.getByRole("radio", { name: "Esfera de pelotas" }).check();
@@ -335,7 +348,7 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   const esferaMovil = await escenario.locator(".cristal").boundingBox();
   expect(esferaMovil!.x).toBeGreaterThanOrEqual(0);
   expect(esferaMovil!.x + esferaMovil!.width).toBeLessThanOrEqual(390);
-  const resultadoMovil = await escenario.locator(".resultado-oficial-ganador").boundingBox();
+  const resultadoMovil = await escenario.locator(".resultado-oficial[data-estado=ganador]").boundingBox();
   const barraMovil = await escenario.locator(".barra-sorteo").boundingBox();
   expect(resultadoMovil!.y + resultadoMovil!.height).toBeLessThan(barraMovil!.y);
   await escenario.getByRole("button", { name: "Finalizar sorteo" }).click();
@@ -388,6 +401,25 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   await expect(historial.getByText("El número extraído 125 no figura entre los elegibles registrados para esta ronda.")).toBeVisible();
   await expect(historial.locator(".historial-cuadricula [data-numero-estado=excluido]").filter({ hasText: /^125/ })).toHaveText("125 · No elegible");
   await expect(historial.locator(".historial-cuadricula [data-numero-estado=ganador]")).toHaveCount(0);
+  premioExtenso = true;
+  universo = 1000;
+  extracciones[1].orden_extraccion = 25;
+  extracciones[1].numero = 1000;
+  extracciones[1].numeros_elegibles = Array.from({ length: universo }, (_, i) => i + 1);
+  extracciones[1].participantes_elegibles = 820;
+  await page.reload();
+  await page.setViewportSize({ width: 320, height: 760 });
+  await abrir(page);
+  await expect(escenario.getByRole("heading", { name: nombreExtenso })).toBeVisible();
+  await expect(escenario.getByRole("progressbar", { name: "Progreso de rondas" })).toHaveAttribute("max", "25");
+  await expect(escenario.locator(".numero-escenario")).toHaveText("1000");
+  await expect(resumen.getByText("Números en juego").locator("..").locator("dd")).toHaveText("1000");
+  for (const viewport of [{ width: 320, height: 760 }, { width: 700, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    expect(await escenario.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await escenario.screenshot({ path: test.info().outputPath("oficial-movil-premio-extenso.png") });
   expect(peticiones).toHaveLength(3);
   expect(consolas).toEqual([]);
 });

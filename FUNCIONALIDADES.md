@@ -31,7 +31,9 @@ La pestaña **Sorteo** reúne los indicadores del evento, el escenario, los cont
 
 El inicio se confirma en un diálogo de RifaPes, también desde pantalla completa. La barra diferencia por color e icono la acción principal, la pausa, el selector de juego, el sonido y los ajustes. **Ajustes visuales** reúne la calidad gráfica, la duración y el confeti.
 
-La barra de pantalla completa permite operar el evento y se oculta tras tres segundos de inactividad cuando procede. En esa vista la esfera, la ruleta y el número mostrado se amplían según el espacio disponible. En pantallas horizontales amplias, el resultado de la esfera y el nombre de la persona ganadora aparecen a la derecha. Pausar congela el giro o la mezcla y conserva el número oficial. El selector solo prepara el premio siguiente. Al reabrir una rifa, **Continuar sorteo** recupera el estado guardado. Una solicitud incierta se consulta o se reintenta con su mismo identificador. El servidor exige presentar el resultado guardado antes de avanzar, cambiar el juego o cerrar el evento.
+El escenario muestra el nombre y el avance de premios sobre el juego. En pantallas amplias, el resumen va a la izquierda y el número y la ronda a la derecha. En pantallas estrechas, el número y la ronda aparecen debajo del juego, seguidos por el resumen, las ventas y los controles. Los números extraídos sin premio aparecen en azul y la confirmación del ganador, en dorado. La última ronda configurada se identifica como **Ronda ganadora**.
+
+La barra de pantalla completa permite operar el evento y se oculta tras tres segundos de inactividad cuando procede. La esfera, la ruleta y el número se amplían según el espacio disponible. Pausar congela el giro o la mezcla y conserva el número oficial. El selector solo prepara el premio siguiente. Al reabrir una rifa, **Continuar sorteo** recupera el estado guardado. Una solicitud incierta se consulta o se reintenta con su mismo identificador. El servidor exige presentar el resultado guardado antes de avanzar, cambiar el juego o cerrar el evento.
 
 ## Laboratorio de sorteos
 

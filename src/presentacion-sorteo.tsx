@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { Minimize } from "lucide-react";
 import "./presentacion-sorteo.css";
 
 export function usePresentacion(escenario: RefObject<HTMLElement | null>) {
@@ -101,7 +102,8 @@ export function BarraSorteo({
       >
         {children}
         {presentacion.activa && (
-          <button data-control="salir" onClick={presentacion.alternar}>
+          <button data-control="salir" title="Salir de pantalla completa" onClick={presentacion.alternar}>
+            <Minimize size={17} aria-hidden="true" />
             Salir de pantalla completa
           </button>
         )}

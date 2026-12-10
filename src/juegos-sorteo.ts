@@ -36,6 +36,7 @@ export interface EscenaJuego {
   transcurrido?: () => number;
   memoria?: Map<string, number>;
   sonar?: (evento: "inicio" | "paso") => void;
+  mostrarNumero?: (numero: number | undefined) => void;
   alPreparar: () => void;
   alFallar: () => void;
   observacion?: ObservacionJuego;

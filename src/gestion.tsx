@@ -767,7 +767,15 @@ export function PanelRifa({
         <Operaciones r={r} version={version} recargar={recargar} operacionInicial={operacionInicial}
           compartirBoleto={(persona, numero) => { prepararCompartir({ persona, numero }); set("Boletos"); }} />
       ) : tab === "Sorteo" ? (
-        <Sorteo key={r.id_rifa} volver={volverARifas} r={r} premios={premios} version={version} recargar={recargar} />
+        <Sorteo
+          key={r.id_rifa}
+          volver={volverARifas}
+          r={r}
+          premios={premios}
+          vendidosRifa={resumen?.vendidos == null ? undefined : Number(resumen.vendidos)}
+          version={version}
+          recargar={recargar}
+        />
       ) : (
         <Boletos
           inicioCompartir={inicioCompartir}

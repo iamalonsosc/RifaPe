@@ -59,44 +59,9 @@
 .ajustes-lab input[type="number"] {
   width: 100%;
 }
-.escenario-lab {
-  min-width: 0;
-}
-.escenario-lab:fullscreen {
-  overflow: auto;
-  padding: 1rem;
-  background: var(--bg);
-}
-.escenario-lab:fullscreen .maquina {
-  width: min(47vh, 530px, 90%);
-}
-.escenario-lab .transmision {
-  position: relative;
-  overflow: hidden;
-}
-.cabecera-lab,
-.acciones-lab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-.cabecera-lab {
-  justify-content: space-between;
-}
-.cabecera-lab h2,
 .diagnostico-lab h2,
 .ajustes-lab h2 {
   margin: 0;
-}
-.acciones-lab button:not(.principal) {
-  color: var(--ink);
-}
-.resultado-lab {
-  min-height: 3rem;
-  display: grid;
-  align-content: center;
 }
 .diagnostico-lab dl {
   display: grid;
@@ -116,9 +81,6 @@
   .columnas-lab {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-.escenario-lab:fullscreen .diagnostico-lab {
-  display: none;
 }
 .historial-lab summary {
   cursor: pointer;
