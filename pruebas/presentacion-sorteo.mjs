@@ -3,6 +3,97 @@ import { randomUUID } from "node:crypto";
 
 export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
   await t.test(
+    "Simulación oficial de 150 boletos pagados y 25 premios con rondas mixtas",
+    async () => {
+      const rifa = await uno(
+        "select guardar_rifa('Rifa de prueba con rondas mixtas',10,150,now(),'numero')",
+      );
+      const numeros = await q(
+        "select id_numero_rifa,numero from numero_rifa where id_rifa=$1 order by numero",
+        [rifa],
+      );
+      assert.equal(numeros.length, 150);
+      for (const { id_numero_rifa, numero } of numeros) {
+        const persona = await uno(
+          "select guardar_persona('Participante ficticio ' || $1::text)",
+          [numero],
+        );
+        const venta = await uno("select registrar_venta($1,$2,$3)", [
+          rifa,
+          persona,
+          [id_numero_rifa],
+        ]);
+        await q("select confirmar_pago($1,10,'efectivo')", [venta]);
+        await q("select emitir_boletos($1)", [venta]);
+      }
+      assert.equal(
+        await uno("select count(*) from vw_boletos_rifa where id_rifa=$1", [
+          rifa,
+        ]),
+        "150",
+      );
+      const modalidades = [1, 3, 5, 10];
+      for (let orden = 1; orden <= 25; orden++) {
+        const ronda = modalidades[(orden - 1) % modalidades.length];
+        await q("select guardar_premio($1,$2,$3,$4,false)", [
+          rifa,
+          `Premio ficticio ${orden}`,
+          orden,
+          ronda,
+        ]);
+      }
+      await q("select iniciar_sorteo($1)", [rifa]);
+      const premios = await q(
+        "select id_premio_rifa,numero_extraccion_ganadora from premio_rifa where id_rifa=$1 order by orden_sorteo",
+        [rifa],
+      );
+      for (const [indice, premio] of premios.entries()) {
+        const juego = indice % 2 === 0 ? "balls" : "wheel";
+        await q("select configurar_juego_sorteo($1,$2,$3)", [
+          rifa,
+          premio.id_premio_rifa,
+          juego,
+        ]);
+        for (
+          let ronda = 1;
+          ronda <= premio.numero_extraccion_ganadora;
+          ronda++
+        ) {
+          const dato = await uno(
+            "select extraer_presentacion_sorteo($1,$2,$3,$4,$5)",
+            [rifa, premio.id_premio_rifa, ronda, randomUUID(), juego],
+          );
+          assert.equal(
+            dato.es_ganadora,
+            ronda === premio.numero_extraccion_ganadora,
+          );
+          assert.equal(
+            dato.numeros_elegibles.length,
+            150 - indice - (ronda - 1),
+          );
+          await q("select confirmar_presentacion_sorteo($1,$2)", [
+            rifa,
+            dato.id_extraccion,
+          ]);
+        }
+      }
+      await q("select finalizar_sorteo($1)", [rifa]);
+      assert.equal(
+        await uno(
+          "select count(distinct numero) from vw_historial_ganadores where id_rifa=$1",
+          [rifa],
+        ),
+        "25",
+      );
+      assert.equal(
+        await uno("select count(*) from vw_selecciones_rifa where id_rifa=$1", [
+          rifa,
+        ]),
+        "115",
+      );
+    },
+  );
+  await t.test(
     "Presentación oficial con idempotencia, permisos y bloqueo entre rondas",
     async () => {
       const rifa = await uno(

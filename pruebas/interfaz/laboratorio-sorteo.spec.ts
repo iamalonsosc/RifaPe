@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const ruta = "/admin/simulador-sorteo";
-async function ingresar(page: Page, autorizado = true, inicio = ruta) {
+async function ingresar(page: Page, autorizado = true, inicio = ruta, pruebasTecnicas = true) {
   const id = "a16acdee-e0be-4550-9189-94d4563b4bb4";
   const token =
     [
@@ -46,6 +46,8 @@ async function ingresar(page: Page, autorizado = true, inicio = ruta) {
   await page.getByLabel("Correo electrónico").fill("admin@example.invalid");
   await page.getByLabel("Contraseña").fill("solo-prueba");
   await page.getByRole("button", { name: "Ingresar" }).click();
+  if (autorizado && inicio === ruta && pruebasTecnicas)
+    await page.getByRole("button", { name: "Herramientas de diagnóstico" }).click();
   return inesperadas;
 }
 const lectura = (page: Page, nombre: string) =>
@@ -85,6 +87,277 @@ test("La ruta directa exige el perfil de administradora", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Laboratorio de sorteos" }),
   ).toHaveCount(0);
+  expect(red).toEqual([]);
+});
+
+test("El ensayo usa la pestaña Sorteo con datos ficticios y sin operaciones remotas", async ({ page }) => {
+  await page.setViewportSize({ width: 2520, height: 1410 });
+  const red = await ingresar(page, true, ruta, false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const sorteo = page.locator(".sorteo-oficial");
+  await expect(sorteo.getByRole("heading", { name: "Sorteo de ensayo" })).toBeVisible();
+  await expect(sorteo.getByText("0 de 25", { exact: true })).toBeVisible();
+  await page.getByText("Preparar un nuevo ensayo", { exact: true }).click();
+  await page.getByLabel("Números ficticios").fill("10");
+  await page.getByLabel("Premios ficticios").fill("2");
+  await page.getByLabel("Regla de extracción").selectOption("3");
+  await page.getByRole("button", { name: "Reiniciar con estos datos" }).click();
+  await expect(sorteo.getByText("0 de 2", { exact: true })).toBeVisible();
+  await sorteo.getByRole("button", { name: "Pantalla completa" }).click();
+  const escenario = sorteo.locator(".escenario-oficial");
+  await expect(escenario.getByText("RifaPes · Ensayo con datos ficticios")).toBeVisible();
+  const esfera = await escenario.locator(".cristal").boundingBox();
+  expect(esfera?.width).toBeGreaterThan(850);
+  const iniciarEnsayo = escenario.getByRole("button", { name: "Iniciar sorteo de ensayo" });
+  await iniciarEnsayo.click();
+  const confirmacion = escenario.getByRole("dialog", { name: "¿Iniciar el ensayo?" });
+  await expect(confirmacion).toBeVisible();
+  await confirmacion.screenshot({ path: test.info().outputPath("confirmacion-sorteo.png") });
+  await page.keyboard.press("Escape");
+  await expect(confirmacion).toHaveCount(0);
+  await expect(iniciarEnsayo).toBeFocused();
+  const cambiarJuego = escenario.getByRole("button", { name: "Cambiar juego" });
+  await expect(cambiarJuego).not.toHaveCSS("background-color", await iniciarEnsayo.evaluate((e) => getComputedStyle(e).backgroundColor));
+  const sonido = escenario.getByRole("button", { name: /Sonido:/ });
+  const colorActivo = await sonido.evaluate((e) => getComputedStyle(e).backgroundColor);
+  await sonido.click();
+  await expect(sonido).toHaveAttribute("aria-pressed", "false");
+  await expect(sonido).not.toHaveCSS("background-color", colorActivo);
+  const ajustes = escenario.getByRole("button", { name: "Ajustes visuales" });
+  await ajustes.click();
+  const visuales = escenario.getByRole("dialog", { name: "Ajustes visuales" });
+  await visuales.screenshot({ path: test.info().outputPath("ajustes-sorteo.png") });
+  await visuales.getByLabel("Calidad gráfica").selectOption("media");
+  await visuales.getByLabel("Duración en segundos").fill("3");
+  await visuales.getByLabel("Confeti").uncheck();
+  await visuales.getByRole("button", { name: "Listo" }).click();
+  await ajustes.click();
+  await expect(visuales.getByLabel("Calidad gráfica")).toHaveValue("media");
+  await expect(visuales.getByLabel("Duración en segundos")).toHaveValue("3");
+  await expect(visuales.getByLabel("Confeti")).not.toBeChecked();
+  await visuales.getByRole("button", { name: "Listo" }).click();
+  await iniciarEnsayo.click();
+  await confirmacion.getByRole("button", { name: "Confirmar inicio" }).click();
+
+  for (const juego of ["Esfera de pelotas", "Ruleta de la suerte"]) {
+    await escenario.getByRole("button", { name: "Iniciar extracción" }).click();
+    await expect(escenario.getByText("Número no ganador", { exact: true })).toBeVisible();
+    const continuar = escenario.getByRole("button", { name: "Sacar siguiente número" });
+    await continuar.click();
+    await expect(escenario.getByText("Esta ronda elige al ganador.")).toBeVisible();
+    await continuar.click();
+    await expect(escenario.getByText("Número ganador", { exact: true }).first()).toBeVisible();
+    if (juego === "Esfera de pelotas") {
+      const resultado = escenario.locator(".resultado-oficial-ganador");
+      await expect(resultado).toContainText("Participante ficticio");
+      const tarjeta = await resultado.boundingBox();
+      const cristal = await escenario.locator(".cristal").boundingBox();
+      const controles = await escenario.locator(".barra-sorteo").boundingBox();
+      expect(tarjeta!.x).toBeGreaterThan(cristal!.x + cristal!.width);
+      expect(tarjeta!.y + tarjeta!.height).toBeLessThan(controles!.y);
+      expect(await escenario.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+      await elegirJuego(page, "Ruleta de la suerte");
+      await expect(escenario.getByRole("heading", { name: "Premio ficticio 2" })).toBeVisible();
+    }
+  }
+  const rueda = await escenario.locator(".ruleta-disco").boundingBox();
+  const barra = await escenario.locator(".barra-sorteo").boundingBox();
+  expect(rueda?.width).toBeGreaterThan(850);
+  expect(rueda!.y + rueda!.height).toBeLessThan(barra!.y);
+  const letra = await escenario.getByLabel("Número bajo la flecha").evaluate((n) =>
+    Number.parseFloat(getComputedStyle(n).fontSize),
+  );
+  expect(letra).toBeGreaterThan(50);
+  await escenario.getByRole("button", { name: "Finalizar sorteo" }).click();
+  await escenario.getByRole("button", { name: "Salir de pantalla completa" }).click();
+  await expect(sorteo.getByText("Sorteo terminado", { exact: true })).toBeVisible();
+  await sorteo.getByRole("link", { name: "Ver historial completo" }).click();
+  const registros = sorteo.locator(".historial-premio");
+  await expect(registros).toHaveCount(2);
+  await expect(registros.nth(0)).toContainText("Ruleta de la suerte");
+  await expect(registros.nth(1)).toContainText("Esfera de pelotas");
+  await registros.nth(0).getByRole("button", { name: /Ver detalle/ }).click();
+  await expect(registros.nth(0).getByText("A las tres es la vencida")).toBeVisible();
+  await expect(registros.nth(0).getByRole("group", { name: "Rondas realizadas" }).getByRole("button")).toHaveCount(3);
+  await expect(sorteo.locator(".historial-cuadricula")).toHaveCount(0);
+  await registros.nth(0).getByText("Historial de números elegibles", { exact: true }).click();
+  await expect(registros.nth(0).getByText("9 números considerados de 10")).toBeVisible();
+  await expect(sorteo.locator(".historial-cuadricula li")).toHaveCount(10);
+  await expect(sorteo.locator(".historial-cuadricula [data-numero-estado=excluido]")).toHaveCount(1);
+  await expect(sorteo.locator(".historial-cuadricula [data-numero-estado=extraido]")).toHaveCount(1);
+  await expect(sorteo.locator(".historial-cuadricula [data-numero-estado=ganador]")).toHaveCount(0);
+  await registros.nth(1).getByRole("button", { name: /Ver detalle/ }).click();
+  await expect(sorteo.locator(".historial-detalle")).toHaveCount(1);
+  await expect(sorteo.locator(".historial-cuadricula")).toHaveCount(0);
+  await sorteo.getByRole("button", { name: "Extracciones", exact: true }).click();
+  await expect(sorteo.getByText("Ronda ganadora", { exact: true })).toHaveCount(2);
+  await sorteo.getByRole("link", { name: "Ver historial completo" }).click();
+  await expect(sorteo.getByRole("button", { name: "Ganadores", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(red).toEqual([]);
+});
+
+test("El historial muestra 138, 042 y 053 en sus propias rondas y abre la página del extraído", async ({ page }) => {
+  const red = await ingresar(page, true, ruta, false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const sorteo = page.locator(".sorteo-oficial");
+  const historial = sorteo.locator(".historial-sorteo");
+  await page.getByText("Preparar un nuevo ensayo", { exact: true }).click();
+  await page.getByLabel("Números ficticios").fill("150");
+  await page.getByLabel("Premios ficticios").fill("1");
+  await page.getByLabel("Regla de extracción").selectOption("3");
+  await page.getByRole("button", { name: "Reiniciar con estos datos" }).click();
+  await sorteo.getByRole("button", { name: "Iniciar sorteo de ensayo" }).click();
+  await sorteo.getByRole("button", { name: "Confirmar inicio" }).click();
+
+  await page.evaluate(() => { Math.random = () => 137.5 / 150; });
+  await sorteo.getByRole("button", { name: "Iniciar extracción" }).click();
+  await expect(sorteo.getByRole("button", { name: "Sacar siguiente número" })).toBeEnabled();
+  await historial.locator("summary").first().click();
+  await historial.getByRole("button", { name: "Extracciones", exact: true }).click();
+  const tarjetas = historial.getByRole("group", { name: "Rondas realizadas" });
+  await tarjetas.getByRole("button", { name: /Ronda 1.*138/ }).click();
+  await expect(historial.getByText("Esta extracción no otorga el premio.")).toBeVisible();
+  await expect(historial.getByRole("group", { name: "Seleccionar ronda" })).toHaveCount(0);
+  await expect(historial.getByText("Ronda ganadora", { exact: true })).toHaveCount(0);
+
+  await page.evaluate(() => { Math.random = () => 41.5 / 149; });
+  await sorteo.getByRole("button", { name: "Sacar siguiente número" }).click();
+  await expect(tarjetas.getByRole("button", { name: /Ronda 2.*042/ })).toBeVisible();
+  await page.evaluate(() => { Math.random = () => 51.5 / 148; });
+  await sorteo.getByRole("button", { name: "Sacar siguiente número" }).click();
+  await expect(tarjetas.getByRole("button", { name: /Ronda ganadora.*053/ })).toBeVisible();
+  const selector = historial.getByRole("group", { name: "Seleccionar ronda" });
+  const cuadricula = historial.locator(".historial-cuadricula");
+  const numero = (n: string) => cuadricula.locator("li").filter({ hasText: new RegExp("^" + n) });
+  await expect(historial.locator(".historial-elegibles")).toHaveCount(1);
+
+  await expect(selector.getByRole("button", { name: "Ronda 1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(historial.getByText("150 números considerados de 150")).toBeVisible();
+  await expect(historial.getByText("Mostrando 101–150 de 150 números")).toBeVisible();
+  await expect(numero("138")).toHaveAttribute("data-numero-estado", "extraido");
+  await expect(numero("138")).toHaveCSS("background-color", "rgb(219, 234, 253)");
+  await historial.getByRole("button", { name: "Anterior", exact: true }).click();
+  await expect(numero("053")).toHaveAttribute("data-numero-estado", "elegible");
+  await expect(cuadricula.locator("[data-numero-estado=ganador]")).toHaveCount(0);
+
+  await selector.getByRole("button", { name: "Ronda 2", exact: true }).click();
+  await expect(tarjetas.getByRole("button", { name: /Ronda 2.*042/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(historial.getByText("149 números considerados de 150")).toBeVisible();
+  await expect(numero("042")).toHaveAttribute("data-numero-estado", "extraido");
+  await expect(numero("053")).toHaveAttribute("data-numero-estado", "elegible");
+  await expect(cuadricula.locator("[data-numero-estado=ganador]")).toHaveCount(0);
+  await historial.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(numero("138")).toHaveAttribute("data-numero-estado", "excluido");
+
+  await tarjetas.getByRole("button", { name: /Ronda ganadora.*053/ }).click();
+  await expect(selector.getByRole("button", { name: "Ronda ganadora" })).toHaveAttribute("aria-pressed", "true");
+  await expect(historial.getByText("148 números considerados de 150")).toBeVisible();
+  await expect(numero("042")).toHaveAttribute("data-numero-estado", "excluido");
+  await expect(numero("053")).toHaveAttribute("data-numero-estado", "ganador");
+  await expect(historial.getByText("Esta extracción determina al ganador definitivo del premio.")).toBeVisible();
+  await page.getByRole("button", { name: "Cambiar tema" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-tema", "oscuro");
+  await historial.locator(".historial-detalle").screenshot({ path: test.info().outputPath("historial-ronda-ganadora.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tarjetas.getByRole("button", { name: /Ronda 1.*138/ }).click();
+  await expect(numero("138")).toHaveCSS("background-color", "rgb(38, 85, 135)");
+  await expect.poll(() => historial.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(cuadricula).toHaveCount(1);
+  await historial.locator(".historial-detalle").screenshot({ path: test.info().outputPath("historial-ronda-sin-premio-movil.png") });
+  expect(red).toEqual([]);
+});
+
+test("El ensayo oficial completa 25 premios sin repetir ganadores", async ({ page }) => {
+  test.setTimeout(70_000);
+  const red = await ingresar(page, true, ruta, false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const sorteo = page.locator(".sorteo-oficial");
+  const historial = sorteo.locator(".historial-sorteo");
+  await expect(historial).not.toHaveAttribute("open", "");
+  await historial.locator("summary").click();
+  await expect(historial.getByText("Todavía no se han sorteado premios.")).toBeVisible();
+  await historial.locator("summary").click();
+  await sorteo.getByRole("button", { name: "Iniciar sorteo de ensayo" }).click();
+  await sorteo.getByRole("dialog", { name: "¿Iniciar el ensayo?" })
+    .getByRole("button", { name: "Confirmar inicio" }).click();
+  for (let i = 1; i <= 25; i++) {
+    await sorteo.getByRole("button", { name: "Iniciar extracción" }).click();
+    if (i === 7) {
+      const lienzo = await sorteo.locator(".cristal canvas").elementHandle();
+      await expect(historial.getByText("Historial del sorteo (7)")).toBeVisible();
+      await sorteo.getByRole("link", { name: "Ver historial completo" }).click();
+      await expect(historial.locator(".historial-premio")).toHaveCount(7);
+      expect(await lienzo!.evaluate((canvas) => canvas.isConnected)).toBe(true);
+    }
+    if (i === 8) {
+      await expect(historial.locator(".historial-premio")).toHaveCount(8);
+      await expect(historial.locator(".historial-detalle")).toHaveCount(0);
+      await historial.locator("summary").first().click();
+    }
+    if (i < 25) await sorteo.getByRole("button", { name: "Continuar con el mismo juego" }).click();
+  }
+  await sorteo.getByRole("button", { name: "Finalizar sorteo" }).click();
+  await expect(sorteo.getByText("Sorteo terminado", { exact: true })).toBeVisible();
+  await sorteo.getByRole("link", { name: "Ver historial completo" }).click();
+  const ganadores: string[] = [];
+  for (const total of [10, 10, 5]) {
+    const filas = historial.locator(".historial-numero");
+    await expect(filas).toHaveCount(total);
+    ganadores.push(...await filas.allTextContents());
+    if (total === 10) await historial.getByRole("button", { name: "Siguiente", exact: true }).click();
+  }
+  expect(ganadores).toHaveLength(25);
+  expect(new Set(ganadores).size).toBe(25);
+  await sorteo.getByRole("link", { name: "Ver historial completo" }).click();
+  await expect(historial.locator(".historial-premio").first()).toContainText("Premio ficticio 25");
+  const detalle = historial.getByRole("button", { name: "Ver detalle de Premio ficticio 25" });
+  await detalle.click();
+  await historial.getByText("Historial de números elegibles", { exact: true }).click();
+  await expect(historial.locator(".historial-cuadricula li")).toHaveCount(100);
+  const colorNumero = (estado: string) => historial.locator(`.historial-cuadricula [data-numero-estado="${estado}"]`).first();
+  await expect(colorNumero("elegible")).toHaveCSS("background-color", "rgb(217, 239, 225)");
+  await expect(colorNumero("excluido")).toHaveCSS("background-color", "rgb(248, 216, 219)");
+  await expect(colorNumero("ganador")).toHaveCSS("background-color", "rgb(246, 206, 84)");
+  await historial.locator(".historial-cuadricula").screenshot({ path: test.info().outputPath("historial-cuadricula-claro.png") });
+  await page.getByRole("button", { name: "Cambiar tema" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-tema", "oscuro");
+  await expect(colorNumero("elegible")).toHaveCSS("background-color", "rgb(40, 87, 66)");
+  await expect(colorNumero("excluido")).toHaveCSS("background-color", "rgb(102, 48, 60)");
+  await expect(colorNumero("ganador")).toHaveCSS("background-color", "rgb(246, 206, 84)");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => historial.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+  await historial.locator(".historial-cuadricula").screenshot({ path: test.info().outputPath("historial-cuadricula-oscuro-movil.png") });
+  expect(red).toEqual([]);
+});
+
+test("La rifa mixta privada completa 150 números y 25 premios ficticios", async ({ page }) => {
+  test.setTimeout(75_000);
+  const red = await ingresar(page, true, ruta, false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Preparar rifa de prueba mixta" }).click();
+  expect(await page.getByText(/150 números asignados a participantes ficticios/).isVisible()).toBe(true);
+  const rondas: number[] = await page.evaluate(() => JSON.parse(localStorage.getItem(
+    "ensayo-mixto-rifapes:a16acdee-e0be-4550-9189-94d4563b4bb4",
+  )!));
+  expect(rondas).toHaveLength(25);
+  expect([...new Set(rondas)].sort((a, b) => a - b)).toEqual([1, 3, 5, 10]);
+  await page.reload();
+  const sorteo = page.locator(".sorteo-oficial");
+  await expect(page.getByText(/150 números asignados a participantes ficticios/)).toBeVisible();
+  await sorteo.getByRole("button", { name: "Iniciar sorteo de ensayo" }).click();
+  await sorteo.getByRole("button", { name: "Confirmar inicio" }).click();
+  for (const [i, cantidad] of rondas.entries()) {
+    await sorteo.getByRole("button", { name: "Iniciar extracción" }).click();
+    for (let ronda = 1; ronda < cantidad; ronda++) {
+      await sorteo.getByRole("button", { name: "Sacar siguiente número" }).click();
+    }
+    if (i < 24) await sorteo.getByRole("button", { name: "Continuar con el mismo juego" }).click();
+  }
+  await sorteo.getByRole("button", { name: "Finalizar sorteo" }).click();
+  await sorteo.getByRole("link", { name: "Ver historial completo" }).click();
+  const historial = sorteo.locator(".historial-sorteo");
+  await expect(historial.getByText("Historial del sorteo (25)")).toBeVisible();
+  await expect(historial.locator(".historial-cifras").getByText("115", { exact: true })).toBeVisible();
   expect(red).toEqual([]);
 });
 
@@ -586,8 +859,8 @@ test("Controlador recupera la escena ante errores, cancelación y desmontaje", a
 });
 
 test("Controlador cancela el relevo si cambia el permiso", async ({ page }) => {
-  const estado = await abrirControlador(page);
   await page.clock.install();
+  const estado = await abrirControlador(page);
   await page.getByRole("button", { name: "Doble cambio" }).click();
   await expect(page.locator(".entrante.visible")).toHaveCount(1);
   await page.getByRole("button", { name: "Retirar permiso" }).click();
@@ -988,6 +1261,7 @@ test("Cambios repetidos sin extraer y recuperación si falla la carga de la rule
   await expect(page.getByLabel("100 pelotas en la esfera")).toBeVisible();
   await page.unroute(importar);
   await page.reload();
+  await page.getByRole("button", { name: "Herramientas de diagnóstico" }).click();
   for (let i = 0; i < 6; i++) {
     await elegirJuego(page, "Ruleta de la suerte");
     await expect(page.locator(".visor-juegos canvas")).toHaveCount(1);
@@ -1189,7 +1463,8 @@ test("La flecha y el indicador coinciden en fotogramas reales con candidatos no 
     );
     const vistos = new Set<number>();
     let diferencias = 0;
-    for (let i = 0; i < 30; i++) {
+    const inicio = performance.now();
+    for (let i = 0; i < 30 || performance.now() - inicio < 1000; i++) {
       await new Promise(requestAnimationFrame);
       const matriz = new DOMMatrix(getComputedStyle(canvas).transform);
       const punto = matriz.inverse().transformPoint(new DOMPoint(0, -1));

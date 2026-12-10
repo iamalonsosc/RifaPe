@@ -747,8 +747,9 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     await expect(ampliar).toHaveCSS("color", "rgb(242, 246, 238)");
     await page.getByRole("button", {name:"Cambiar tema"}).click();
   }
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Iniciar sorteo oficial" }).click();
+  await page.getByRole("dialog", { name: "¿Iniciar el sorteo oficial?" })
+    .getByRole("button", { name: "Confirmar inicio" }).click();
   const pantalla = page.locator(".transmision");
   await expect(pantalla.getByAltText("Premio sorpresa")).toBeVisible();
   await expect(pantalla.getByLabel("62 pelotas en la esfera")).toBeVisible();

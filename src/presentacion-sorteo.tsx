@@ -101,7 +101,7 @@ export function BarraSorteo({
       >
         {children}
         {presentacion.activa && (
-          <button onClick={presentacion.alternar}>
+          <button data-control="salir" onClick={presentacion.alternar}>
             Salir de pantalla completa
           </button>
         )}

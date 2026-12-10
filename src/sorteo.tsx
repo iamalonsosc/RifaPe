@@ -1,8 +1,11 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Accion, Campo } from "./controles";
-import { filas, rpc, numero, type Premio, type Rifa, type Fila } from "./datos";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { Maximize, Pause, Play, Shuffle, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
+import { Accion, Campo, Formulario } from "./controles";
+import { numero, type Premio, type Rifa } from "./datos";
+import { datosSorteoOficial, type DatosSorteo, type Ganador, type Seleccion, type Resumen } from "./datos-sorteo";
 import { juegoInicial, juegos } from "./catalogo-juegos";
 import { SelectorJuegos } from "./selector-juegos";
+import { HistorialSorteo, type AbrirHistorial } from "./historial-sorteo";
 import { useControladorJuegos, VisorJuegos } from "./controlador-juegos";
 import { BarraSorteo, usePresentacion } from "./presentacion-sorteo";
 import { relojVisible } from "./reloj-sorteo";
@@ -11,33 +14,7 @@ import { fraccionGiro } from "./ruleta-geometria";
 import type { Calidad, FotogramaJuego, Juego } from "./juegos-sorteo";
 import "./sorteo-oficial.css";
 
-type Seleccion = {
-  id_extraccion: string;
-  id_premio_rifa: string;
-  id_numero_rifa: string;
-  orden_extraccion: number;
-  es_ganadora: boolean;
-  numero?: number;
-  numeros_elegibles?: number[];
-  participantes_elegibles?: number;
-  juego_sorteo?: string | null;
-  presentada_en?: string | null;
-};
 type Intento = { id: string; premio: string; orden: number; juego: string };
-type Resumen = {
-  estado_rifa: string;
-  extracciones: number;
-  ultimo_premio?: string;
-  vendidos: number;
-  abiertas: boolean;
-  puede_vender?: boolean;
-  motivo_venta?: string | null;
-  participantes_bloqueados?: boolean;
-  numeros: number;
-  participantes: number;
-  muestra: number[] | null;
-  juego_sorteo?: string;
-};
 
 const tituloJuego = (id: unknown) => juegos.find((j) => j.id === id)?.nombre;
 const leerIntento = (clave: string): Intento | undefined => {
@@ -58,26 +35,30 @@ export function Sorteo({
   version,
   recargar,
   volver,
+  datos = datosSorteoOficial,
+  ficticio = false,
 }: {
-  r: Rifa;
+  r: Pick<Rifa, "id_rifa" | "nombre" | "estado" | "juego_sorteo" | "permitir_ventas_sorteo" | "incluir_numeros_sin_pagar" | "cantidad_numeros">;
   premios: Premio[];
   version: number;
   recargar: () => void;
   volver?: () => void;
+  datos?: DatosSorteo;
+  ficticio?: boolean;
 }) {
   const integrada = r.juego_sorteo !== undefined;
   const clave = "premio-en-pantalla:" + r.id_rifa;
   const claveIntento = "extraccion-por-verificar:" + r.id_rifa;
-  const [intento, guardarIntento] = useState(() => leerIntento(claveIntento));
+  const [intento, guardarIntento] = useState(() => ficticio ? undefined : leerIntento(claveIntento));
   const [reabrir, pedirContinuacion] = useState(
     () => integrada && r.estado === "en_sorteo",
   );
   const [visible, seleccionar] = useState(
-    () => sessionStorage.getItem(clave) || "",
+    () => ficticio ? "" : sessionStorage.getItem(clave) || "",
   );
   const [historial, registrarHistorial] = useState<{
     e: Seleccion[];
-    g: Fila[];
+    g: Ganador[];
     version: number;
   }>();
   const [lectura, registrarLectura] = useState<{
@@ -92,10 +73,13 @@ export function Sorteo({
   const [confirmando, confirmar] = useState(false);
   const confirmacion = useRef(false);
   const [errorLectura, avisarLectura] = useState("");
-  const [enLinea, conectar] = useState(() => navigator.onLine);
+  const [enLinea, conectar] = useState(() => ficticio || navigator.onLine);
   const [solicitando, solicitar] = useState(false);
   const [selector, abrirSelector] = useState(false);
-  const [configuracion, configurar] = useState(false);
+  const [modal, abrirModal] = useState<"inicio" | "ajustes">();
+  const [iniciando, marcarInicio] = useState(false);
+  const tituloModal = useId();
+  const descripcionModal = useId();
   const [sonido, cambiarSonido] = useState(true);
   const [confeti, cambiarConfeti] = useState(true);
   const [calidad, cambiarCalidad] = useState<Calidad>("automatica");
@@ -113,8 +97,9 @@ export function Sorteo({
   const visto = useRef<Set<number> | undefined>(undefined);
   const operacion = useRef<AbortController | null>(null);
   const escenario = useRef<HTMLDivElement>(null);
-  const historialCompleto = useRef<HTMLDetailsElement>(null);
+  const historialCompleto = useRef<AbrirHistorial>(null);
   const dialogo = useRef<HTMLDialogElement>(null);
+  const botonModal = useRef<HTMLButtonElement>(null);
   const presentacion = usePresentacion(escenario);
   const refrescar = useEffectEvent(() => recargar());
 
@@ -169,8 +154,9 @@ export function Sorteo({
   const ordenOculto = premios.find(
     (p) => p.id_premio_rifa === rondaOculta?.id_premio_rifa,
   )?.orden_sorteo;
-  const ganadoresVisibles = ganadores.filter(
-    (g) => Number(g.orden_sorteo) !== ordenOculto,
+  const ganadoresVisibles = useMemo(
+    () => historial?.g.filter((g) => Number(g.orden_sorteo) !== ordenOculto) ?? [],
+    [historial?.g, ordenOculto],
   );
   const ganadorReal = ganadores.find(
     (g) => Number(g.orden_sorteo) === premio?.orden_sorteo,
@@ -212,10 +198,11 @@ export function Sorteo({
 
   function mostrar(id: string) {
     seleccionar(id);
-    sessionStorage.setItem(clave, id);
+    if (!ficticio) sessionStorage.setItem(clave, id);
   }
   function persistir(siguiente?: Intento) {
     guardarIntento(siguiente);
+    if (ficticio) return;
     try {
       if (siguiente)
         localStorage.setItem(claveIntento, JSON.stringify(siguiente));
@@ -226,6 +213,7 @@ export function Sorteo({
   }
   useEffect(() => () => operacion.current?.abort(), []);
   useEffect(() => {
+    if (ficticio) return;
     const actualizar = () => conectar(navigator.onLine);
     window.addEventListener("online", actualizar);
     window.addEventListener("offline", actualizar);
@@ -233,21 +221,17 @@ export function Sorteo({
       window.removeEventListener("online", actualizar);
       window.removeEventListener("offline", actualizar);
     };
-  }, []);
+  }, [ficticio]);
   useEffect(() => {
-    if (!configuracion) return;
+    if (!modal) return;
     const elemento = dialogo.current!;
     elemento.showModal();
     return () => elemento.close();
-  }, [configuracion]);
+  }, [modal]);
 
   useEffect(() => {
     let viva = true;
-    const filtro: [string, string] = ["id_rifa", r.id_rifa];
-    void Promise.all([
-      filas<Seleccion>("vw_selecciones_rifa", filtro, "fecha_extraccion"),
-      filas<Fila>("vw_historial_ganadores", filtro, "orden_sorteo"),
-    ])
+    void datos.historial(r.id_rifa)
       .then(([e, g]) => {
         if (!viva) return;
         const nuevo =
@@ -278,7 +262,7 @@ export function Sorteo({
     return () => {
       viva = false;
     };
-  }, [r.id_rifa, version, premios]);
+  }, [datos, r.id_rifa, version, premios]);
 
   useEffect(() => {
     if (
@@ -295,12 +279,8 @@ export function Sorteo({
     const control = new AbortController();
     async function consultar() {
       try {
-        const estado = await rpc<Resumen | null>(
-          integrada ? "resumen_presentacion_sorteo" : "resumen_candidatos",
-          {
-            p_rifa: r.id_rifa,
-            p_premio: premioId ?? null,
-          },
+        const estado = await datos.resumen(
+          r.id_rifa, premioId ?? null, integrada,
           AbortSignal.any([control.signal, AbortSignal.timeout(10000)]),
         );
         if (!viva || operacion.current) return;
@@ -315,7 +295,7 @@ export function Sorteo({
             !resultado
           ) {
             seleccionar(estado.ultimo_premio);
-            sessionStorage.setItem(clave, estado.ultimo_premio);
+            if (!ficticio) sessionStorage.setItem(clave, estado.ultimo_premio);
           }
           refrescar();
         } else {
@@ -358,6 +338,8 @@ export function Sorteo({
     extracciones.length,
     resultado,
     clave,
+    datos,
+    ficticio,
   ]);
 
   const { prepararAudio, sonar } = useSonidoSorteo(
@@ -372,9 +354,8 @@ export function Sorteo({
     confirmacion.current = true;
     confirmar(true);
     try {
-      await rpc(
-        "confirmar_presentacion_sorteo",
-        { p_rifa: r.id_rifa, p_extraccion: id },
+      await datos.confirmar(
+        r.id_rifa, id,
         AbortSignal.timeout(9000),
       );
       marcarPresentada(id);
@@ -393,7 +374,7 @@ export function Sorteo({
   const concluir = useEffectEvent((dato: Seleccion) => {
     avanzarEtapa("resultado");
     celebrar(dato.id_extraccion);
-    if (dato.juego_sorteo && !dato.presentada_en && navigator.onLine)
+    if (dato.juego_sorteo && !dato.presentada_en && (ficticio || navigator.onLine))
       void confirmarResultado(dato.id_extraccion);
     else recargar();
   });
@@ -443,61 +424,20 @@ export function Sorteo({
       p_orden: solicitud.orden,
     };
     try {
-      let dato: Seleccion | null;
-      if (consulta) {
-        dato = integrada
-          ? await rpc<Seleccion | null>(
-              "consultar_extraccion_presentacion",
-              args,
-              signal,
-            )
-          : ((
-              await filas<Seleccion>(
-                "vw_selecciones_rifa",
-                ["id_rifa", r.id_rifa],
-                "fecha_extraccion",
-              )
-            ).find(
-              (x) =>
-                x.id_premio_rifa === solicitud.premio &&
-                Number(x.orden_extraccion) === solicitud.orden,
-            ) ?? null);
-        if (!dato) {
+      const dato = consulta
+        ? await datos.consultar(args, integrada, signal)
+        : await datos.extraer(args, solicitud.id, solicitud.juego, integrada, signal);
+      if (consulta && !dato) {
           error(
             "Todavía no hay un resultado confirmado. Puedes reintentar la misma operación.",
           );
           return;
-        }
-      } else if (integrada) {
-        dato = await rpc<Seleccion>(
-          "extraer_presentacion_sorteo",
-          {
-            ...args,
-            p_solicitud: solicitud.id,
-            p_juego: solicitud.juego,
-          },
-          signal,
-        );
-      } else {
-        dato = await rpc<Seleccion>(
-          "extraer_numero_sorteo",
-          { ...args, p_solicitud: solicitud.id, p_elegibles: null },
-          signal,
-        );
       }
       if (!dato || dato.id_premio_rifa !== solicitud.premio ||
         dato.orden_extraccion !== solicitud.orden)
         throw new Error("Resultado sin confirmar");
-      if (dato.numero == null) {
-        const [n] = await filas<Fila>("numero_rifa", [
-          "id_numero_rifa",
-          String(dato.id_numero_rifa),
-        ]);
-        if (n?.numero == null)
-          throw new Error("Falta el número de la extracción");
-        dato = { ...dato, numero: Number(n.numero) };
-      }
-      if (!control.signal.aborted) presentar(dato, !consulta);
+      const numero = dato.numero ?? await datos.numero(dato.id_numero_rifa);
+      if (!control.signal.aborted) presentar({ ...dato, numero }, !consulta);
     } catch {
       if (!control.signal.aborted)
         error(
@@ -552,6 +492,7 @@ export function Sorteo({
   const cantidad =
     (animando || ganador ? muestra.length : resumenPremio?.numeros) ??
     muestra.length;
+  const etiquetaElegibles = animando || ganador ? "Números de la extracción" : "Números elegibles";
   const sorteados = Math.min(
     premios.length,
     ganadoresVisibles.length + Number(!!ganador && !ganadorReal),
@@ -573,13 +514,8 @@ export function Sorteo({
       return;
     }
     const validar = () =>
-      rpc<void>(
-        "configurar_juego_sorteo",
-        {
-          p_rifa: r.id_rifa,
-          p_premio: pendiente.id_premio_rifa,
-          p_juego: juego.id,
-        },
+      datos.configurarJuego(
+        r.id_rifa, pendiente.id_premio_rifa, juego.id,
         AbortSignal.timeout(8000),
       );
     try {
@@ -600,10 +536,25 @@ export function Sorteo({
     }
   }
 
+  const resultadoJuntoALaEsfera = presentacion.activa && visual.activo.juego.id === "balls";
+  const resultadoVisible = !animando && recuperado && (
+    <div role="status" className={ganador ? "resultado-oficial resultado-oficial-ganador" : "resultado-oficial"}>
+      <p>{ganador ? "Número ganador" : "Número no ganador"}</p>
+      <strong className="pelota-seleccionada">{numero(numeroConfirmado)}</strong>
+      {ganador && ganadorReal?.participante && <p>{ganadorReal.participante}</p>}
+    </div>
+  );
+
+  function cerrarModal() {
+    dialogo.current?.close();
+    abrirModal(undefined);
+    botonModal.current?.focus();
+  }
+
   return (
     <div className="sorteo-oficial">
       <div className="sorteo-oficial-titulo">
-        <h2>Sorteo oficial</h2>
+        <h2>{ficticio ? "Sorteo de ensayo" : "Sorteo oficial"}</h2>
         <span>
           {r.estado === "en_sorteo"
             ? "En progreso"
@@ -614,12 +565,14 @@ export function Sorteo({
                 : "Sorteo terminado"}
         </span>
         {!presentacion.activa && (
-          <button onClick={presentacion.alternar}>Pantalla completa</button>
+          <button type="button" onClick={presentacion.alternar}>
+            <Maximize size={17} aria-hidden="true" /> Pantalla completa
+          </button>
         )}
       </div>
       <dl className="sorteo-indicadores">
         <div>
-          <dt>Números elegibles</dt>
+          <dt>{etiquetaElegibles}</dt>
           <dd>{cantidad}</dd>
         </div>
         <div>
@@ -646,7 +599,7 @@ export function Sorteo({
           {...presentacion.interaccion}
         >
           {presentacion.activa && (
-            <p className="ceja">RifaPes · Sorteo oficial</p>
+            <p className="ceja">RifaPes · {ficticio ? "Ensayo con datos ficticios" : "Sorteo oficial"}</p>
           )}
           {presentacion.activa && <h2>{r.nombre}</h2>}
           {premio && (
@@ -668,11 +621,11 @@ export function Sorteo({
               alt={titulo ?? ""}
             />
           )}
-          <div className="juego-oficial">
+          <div className="juego-oficial" data-resultado-esfera={resultadoJuntoALaEsfera || undefined}>
             {presentacion.activa && (
               <p className="elegibles-presentacion">
                 <strong>{cantidad}</strong>
-                <span>Números elegibles</span>
+                <span>{etiquetaElegibles}</span>
               </p>
             )}
             {!!premio && (
@@ -693,6 +646,7 @@ export function Sorteo({
                 }}
               />
             )}
+            {resultadoJuntoALaEsfera && resultadoVisible}
           </div>
           {r.estado === "activa" && (
             <p>
@@ -741,24 +695,7 @@ export function Sorteo({
               {pausada ? "Extracción pausada" : "Mezclando los números…"}
             </p>
           )}
-          {!animando && recuperado && (
-            <div
-              role="status"
-              className={
-                ganador
-                  ? "resultado-oficial resultado-oficial-ganador"
-                  : "resultado-oficial"
-              }
-            >
-              <p>{ganador ? "Número ganador" : "Número no ganador"}</p>
-              <strong className="pelota-seleccionada">
-                {numero(numeroConfirmado)}
-              </strong>
-              {ganador && ganadorReal?.participante && (
-                <p>{ganadorReal.participante}</p>
-              )}
-            </div>
-          )}
+          {!resultadoJuntoALaEsfera && resultadoVisible}
           {reabrir && (
             <div className="reapertura-sorteo">
               <p>Tienes un sorteo en progreso · {r.nombre}</p>
@@ -798,7 +735,7 @@ export function Sorteo({
               !!(
                 ganador ||
                 selector ||
-                configuracion ||
+                modal ||
                 intento ||
                 (porConfirmar && !animando) ||
                 pausada ||
@@ -860,20 +797,18 @@ export function Sorteo({
               <button onClick={recargar}>Reintentar historial</button>
             )}
             {r.estado === "activa" && !intento && listo && (
-              <Accion
-                texto="Iniciar sorteo oficial"
-                deshabilitado={!guardia || (integrada && !resumenPremio)}
-                ejecutar={async () => {
-                  if (
-                    !confirm(
-                      "¿Iniciar el sorteo oficial con la configuración actual?",
-                    )
-                  )
-                    return;
-                  await rpc("iniciar_sorteo", { p_rifa: r.id_rifa });
-                  recargar();
+              <button
+                type="button"
+                className="principal"
+                disabled={!guardia || (integrada && !resumenPremio)}
+                onClick={(e) => {
+                  botonModal.current = e.currentTarget;
+                  abrirModal("inicio");
                 }}
-              />
+              >
+                <Play size={17} aria-hidden="true" />
+                {ficticio ? "Iniciar sorteo de ensayo" : "Iniciar sorteo oficial"}
+              </button>
             )}
             {r.estado === "en_sorteo" &&
               !intento &&
@@ -882,11 +817,13 @@ export function Sorteo({
               (animando ? (
                 <button
                   className="principal"
+                  data-control={pausada ? undefined : "pausa"}
                   onClick={() => {
                     reproduccion?.reloj.pausar(!pausada);
                     pausar(!pausada);
                   }}
                 >
+                  {pausada ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}
                   {pausada ? "Reanudar" : "Pausar"}
                 </button>
               ) : ganador ? (
@@ -905,7 +842,7 @@ export function Sorteo({
                     texto="Finalizar sorteo"
                     deshabilitado={!guardia || !listo || !ganadorReal}
                     ejecutar={async () => {
-                      await rpc("finalizar_sorteo", { p_rifa: r.id_rifa });
+                      await datos.finalizar(r.id_rifa);
                       recargar();
                     }}
                   />
@@ -941,20 +878,29 @@ export function Sorteo({
                 </button>
               ))}
             {puedeCambiar && (
-              <button disabled={!guardia} onClick={() => abrirSelector(true)}>
+              <button data-control="juego" disabled={!guardia} onClick={() => abrirSelector(true)}>
+                <Shuffle size={17} aria-hidden="true" />
                 Cambiar juego
               </button>
             )}
             <button
+              data-control={sonido ? "sonido" : "silencio"}
+              aria-pressed={sonido}
               onClick={() => {
                 if (!sonido) prepararAudio();
                 cambiarSonido(!sonido);
               }}
             >
+              {sonido ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}
               Sonido: {sonido ? "Sí" : "No"}
             </button>
             {!animando && !intento && !terminado && (
-              <button onClick={() => configurar(true)}>Ajustes visuales</button>
+              <button data-control="ajustes" onClick={(e) => {
+                botonModal.current = e.currentTarget;
+                abrirModal("ajustes");
+              }}>
+                <SlidersHorizontal size={17} aria-hidden="true" /> Ajustes visuales
+              </button>
             )}
           </BarraSorteo>
           {selector && (
@@ -965,52 +911,82 @@ export function Sorteo({
               alConfirmar={cambiarJuego}
             />
           )}
-          {configuracion && (
+          {modal && (
             <dialog
               ref={dialogo}
-              className="selector-juegos"
-              onCancel={() => configurar(false)}
-              aria-label="Ajustes visuales"
+              className="selector-juegos modal-sorteo"
+              aria-labelledby={tituloModal}
+              aria-describedby={descripcionModal}
+              onCancel={(e) => {
+                e.preventDefault();
+                if (!iniciando) cerrarModal();
+              }}
             >
-              <h3>Ajustes visuales</h3>
-              <Campo titulo="Calidad gráfica">
-                <select
-                  value={calidad}
-                  onChange={(e) => cambiarCalidad(e.target.value as Calidad)}
-                >
-                  <option value="automatica">Automática</option>
-                  <option value="baja">Baja</option>
-                  <option value="media">Media</option>
-                  <option value="alta">Alta</option>
-                </select>
-              </Campo>
-              <Campo titulo="Duración en segundos">
-                <input
-                  type="number"
-                  min="1"
-                  max="30"
-                  step=".5"
-                  defaultValue={duracionMs / 1000}
-                  onBlur={(e) =>
-                    duracion(
-                      1000 *
-                        Math.max(
-                          1,
-                          Math.min(30, Number(e.target.value) || 6.5),
-                        ),
-                    )
-                  }
-                />
-              </Campo>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={confeti}
-                  onChange={(e) => cambiarConfeti(e.target.checked)}
-                />{" "}
-                Confeti
-              </label>
-              <button onClick={() => configurar(false)}>Cerrar</button>
+              {modal === "inicio" ? (
+                <>
+                  <h2 id={tituloModal}>{ficticio ? "¿Iniciar el ensayo?" : "¿Iniciar el sorteo oficial?"}</h2>
+                  <p id={descripcionModal}>
+                    {ficticio
+                      ? "El ensayo comenzará con los números y premios ficticios preparados."
+                      : `El sorteo de ${r.nombre} comenzará con la configuración actual.`}
+                  </p>
+                  <Formulario
+                    clase="confirmacion-inicio-sorteo"
+                    accion="Confirmar inicio"
+                    cancelar={cerrarModal}
+                    deshabilitado={!guardia || (integrada && !resumenPremio)}
+                    alProcesar={marcarInicio}
+                    guardar={() => datos.iniciar(r.id_rifa)}
+                    alCompletar={() => {
+                      cerrarModal();
+                      recargar();
+                    }}
+                  >
+                    {null}
+                  </Formulario>
+                </>
+              ) : (
+                <>
+                  <h2 id={tituloModal}>Ajustes visuales</h2>
+                  <p id={descripcionModal}>Personaliza cómo se muestra y se celebra cada extracción.</p>
+                  <div className="campos-ajustes-sorteo">
+                    <Campo titulo="Calidad gráfica">
+                      <select
+                        value={calidad}
+                        onChange={(e) => cambiarCalidad(e.target.value as Calidad)}
+                      >
+                        <option value="automatica">Automática</option>
+                        <option value="baja">Baja</option>
+                        <option value="media">Media</option>
+                        <option value="alta">Alta</option>
+                      </select>
+                    </Campo>
+                    <Campo titulo="Duración en segundos">
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        step=".5"
+                        defaultValue={duracionMs / 1000}
+                        onBlur={(e) =>
+                          duracion(1000 * Math.max(1, Math.min(30, Number(e.target.value) || 6.5)))
+                        }
+                      />
+                    </Campo>
+                  </div>
+                  <label className="confeti-ajustes-sorteo">
+                    <span>Confeti</span>
+                    <input
+                      type="checkbox"
+                      checked={confeti}
+                      onChange={(e) => cambiarConfeti(e.target.checked)}
+                    />
+                  </label>
+                  <footer className="acciones-modal-sorteo">
+                    <button type="button" className="principal" onClick={cerrarModal}>Listo</button>
+                  </footer>
+                </>
+              )}
             </dialog>
           )}
         </div>
@@ -1036,9 +1012,9 @@ export function Sorteo({
           {ganadoresVisibles.length > 0 && (
             <a
               href="#historial-sorteo-oficial"
-              onClick={() => {
-                if (historialCompleto.current)
-                  historialCompleto.current.open = true;
+              onClick={(e) => {
+                e.preventDefault();
+                historialCompleto.current?.abrirGanadores();
               }}
             >
               Ver historial completo
@@ -1058,54 +1034,19 @@ export function Sorteo({
             ejecutar={async () => {
               if (!confirm("¿Cambiar el estado de " + operacionApertura + "?"))
                 return;
-              await rpc("cambiar_apertura_ventas", {
-                p_rifa: r.id_rifa,
-                p_abrir: !resumen.abiertas,
-              });
+              await datos.cambiarApertura(r.id_rifa, !resumen.abiertas);
               recargar();
             }}
           />
         )}
-      <details id="historial-sorteo-oficial" ref={historialCompleto}>
-        <summary>Historial completo de ganadores</summary>
-        <ol>
-          {ganadoresVisibles.map((g) => (
-            <li key={String(g.orden_sorteo)}>
-              {numero(Number(g.numero))} · {g.premio} · {g.participante}
-              {tituloJuego(g.juego_sorteo) && (
-                <> · {tituloJuego(g.juego_sorteo)}</>
-              )}
-            </li>
-          ))}
-        </ol>
-      </details>
-      <section aria-label="Historial de números seleccionados">
-        <h3>Historial de números seleccionados</h3>
-        {extracciones
-          .filter(
-            (e) =>
-              !(
-                e.id_premio_rifa === rondaOculta?.id_premio_rifa &&
-                e.orden_extraccion === rondaOculta.orden_extraccion
-              ),
-          )
-          .reverse()
-          .map((e) => (
-            <div key={String(e.id_extraccion)}>
-              <p>
-                Ronda {e.orden_extraccion} · {numero(Number(e.numero))} ·{" "}
-                {e.es_ganadora ? "Ganador" : "No ganador"}
-              </p>
-              {Number(e.orden_extraccion) === 1 &&
-                Array.isArray(e.numeros_elegibles) && (
-                  <details>
-                    <summary>Números elegibles al iniciar el premio</summary>
-                    <p>{e.numeros_elegibles.map(numero).join(", ")}</p>
-                  </details>
-                )}
-            </div>
-          ))}
-      </section>
+      <HistorialSorteo
+        ref={historialCompleto}
+        premios={premios}
+        ganadores={ganadoresVisibles}
+        extracciones={extracciones}
+        ocultar={rondaOculta}
+        universo={r.estado !== "activa" && Number.isSafeInteger(r.cantidad_numeros) && r.cantidad_numeros > 0 ? r.cantidad_numeros : undefined}
+      />
     </div>
   );
 }

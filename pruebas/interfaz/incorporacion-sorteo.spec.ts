@@ -288,8 +288,9 @@ for (const inmediata of [true, false]) {
       inmediata ? "inmediata" : "siguiente_premio",
     );
     await page.getByRole("button", { name: "Sorteo", exact: true }).click();
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Iniciar sorteo oficial" }).click();
+    await page.getByRole("dialog", { name: "¿Iniciar el sorteo oficial?" })
+      .getByRole("button", { name: "Confirmar inicio" }).click();
     await expect(
       page.getByText("Participantes abiertos", { exact: true }),
     ).toBeVisible();
@@ -349,19 +350,22 @@ for (const inmediata of [true, false]) {
       page.getByText("Participantes bloqueados", { exact: true }),
     ).toBeVisible();
     await cuenta(inmediata ? 60 : 59);
+    const historialPremios = page.locator("#historial-sorteo-oficial");
+    await historialPremios.getByText("Historial del sorteo (0)").click();
+    await historialPremios.getByRole("button", { name: "Extracciones", exact: true }).click();
+    await historialPremios.getByRole("button", { name: "Ver detalle de Canasta" }).click();
     const candidatosHistoricos = page.getByText(
-      "Números elegibles al iniciar el premio",
+      "Historial de números elegibles",
       { exact: true },
     );
     await candidatosHistoricos.click();
     const listaHistorica = page
-      .locator("details")
+      .locator(".historial-elegibles")
       .filter({ has: candidatosHistoricos })
-      .locator("p");
-    await expect(listaHistorica).toContainText(
-      inmediata ? "059, 060, 061" : "059, 060",
-    );
-    await expect(listaHistorica).not.toContainText("062");
+      .locator(".historial-cuadricula");
+    await expect(listaHistorica.getByText("059 · Elegible", { exact: true })).toBeVisible();
+    await expect(listaHistorica.getByText(`061 · ${inmediata ? "Elegible" : "No elegible"}`, { exact: true })).toBeVisible();
+    await expect(listaHistorica.getByText("062 · No elegible", { exact: true })).toBeVisible();
 
     const contexto = page.context();
     await page.close();

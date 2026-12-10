@@ -59,6 +59,7 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   let estado = "activa",
     juego = "balls";
   let perderRespuesta = true;
+  let universo: number | undefined = 30;
   const extracciones: {
     id_extraccion: string;
     id_premio_rifa: string;
@@ -95,7 +96,7 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
             estado,
             juego_sorteo: juego,
             precio_numero: 10,
-            cantidad_numeros: 30,
+            cantidad_numeros: universo,
             fecha_sorteo: "2027-01-01T15:00:00Z",
             regla_ganador: "numero",
           },
@@ -180,7 +181,9 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
         expect(dato).toBeDefined();
         dato!.presentada_en = "2026-12-10T13:00:00Z";
       }
-      if (ruta === "vw_selecciones_rifa") json = extracciones;
+      if (ruta === "vw_selecciones_rifa") json = extracciones.map((e, i) =>
+        estado === "terminada" && i === 0 ? { ...e, numeros_elegibles: null } : e,
+      );
       if (ruta === "vw_historial_ganadores")
         json = extracciones.map((e, i) => ({
           premio: premios[i].nombre,
@@ -234,10 +237,12 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   await modal.getByRole("button", { name: "Confirmar juego" }).click();
   await expect(escenario.locator(".ruleta canvas")).toBeVisible();
   expect(extracciones).toHaveLength(0);
-  page.once("dialog", (d) => d.accept());
   await escenario
     .getByRole("button", { name: "Iniciar sorteo oficial" })
     .click();
+  const confirmarInicio = escenario.getByRole("dialog", { name: "¿Iniciar el sorteo oficial?" });
+  await expect(confirmarInicio).toBeVisible();
+  await confirmarInicio.getByRole("button", { name: "Confirmar inicio" }).click();
   const iniciar = escenario.getByRole("button", { name: "Iniciar extracción" });
   await expect(iniciar).toBeEnabled();
   await page.screenshot({
@@ -327,6 +332,12 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
     .getByRole("button", { name: "Pantalla completa", exact: true })
     .click();
   await expect(escenario).toHaveAttribute("data-ampliada", "true");
+  const esferaMovil = await escenario.locator(".cristal").boundingBox();
+  expect(esferaMovil!.x).toBeGreaterThanOrEqual(0);
+  expect(esferaMovil!.x + esferaMovil!.width).toBeLessThanOrEqual(390);
+  const resultadoMovil = await escenario.locator(".resultado-oficial-ganador").boundingBox();
+  const barraMovil = await escenario.locator(".barra-sorteo").boundingBox();
+  expect(resultadoMovil!.y + resultadoMovil!.height).toBeLessThan(barraMovil!.y);
   await escenario.getByRole("button", { name: "Finalizar sorteo" }).click();
   await escenario
     .getByRole("button", { name: "Salir de pantalla completa" })
@@ -335,5 +346,48 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
     principal.getByText("Sorteo terminado", { exact: true }),
   ).toBeVisible();
   expect(extracciones.map((e) => e.juego_sorteo)).toEqual(["wheel", "balls"]);
+  const historial = principal.locator(".historial-sorteo");
+  await expect(historial.locator(".historial-cuerpo")).toHaveCount(0);
+  await principal.getByRole("link", { name: "Ver historial completo" }).click();
+  const registros = historial.locator(".historial-premio");
+  await expect(registros).toHaveCount(2);
+  await expect(registros.first()).toContainText("Cafetera");
+  await registros.first().getByRole("button", { name: /Ver detalle/ }).click();
+  await historial.getByText("Historial de números elegibles", { exact: true }).click();
+  await expect(historial.getByRole("group", { name: "Seleccionar ronda" })).toHaveCount(0);
+  await expect(historial.locator(".historial-cuadricula li")).toHaveCount(30);
+  await expect(historial.locator(".historial-cuadricula [data-numero-estado=ganador]")).toHaveText("018 · Ganador");
+  await page.getByRole("button", { name: "Cambiar tema" }).click();
+  await page.setViewportSize({ width: 768, height: 960 });
+  expect(await historial.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await registros.nth(1).getByRole("button", { name: /Ver detalle/ }).click();
+  await historial.getByText("Historial de números elegibles", { exact: true }).click();
+  await expect(historial.getByText("No se dispone del registro histórico de números elegibles para esta ronda.")).toBeVisible();
+  await expect(historial.locator(".historial-cuadricula-contenido .historial-cifras")).toContainText("027");
+  await expect(historial.locator(".historial-cuadricula")).toHaveCount(0);
+
+  const abrirCuadriculaCafetera = async () => {
+    await page.reload();
+    await abrir(page);
+    await principal.getByRole("link", { name: "Ver historial completo" }).click();
+    await historial.getByRole("button", { name: "Ver detalle de Cafetera" }).click();
+    await historial.getByText("Historial de números elegibles", { exact: true }).click();
+  };
+  // Las rifas de prueba se alteran solo en la respuesta simulada del historial.
+  universo = undefined;
+  extracciones[1].numero = 1209;
+  extracciones[1].numeros_elegibles = Array.from({ length: 106 }, (_, i) => 1001 + i * 2);
+  await abrirCuadriculaCafetera();
+  await expect(historial.getByText("Mostrando 101–106 de 106 números")).toBeVisible();
+  await expect(historial.locator(".historial-cuadricula [data-numero-estado=ganador]")).toHaveText("1209 · Ganador");
+  await expect(historial.locator(".historial-cuadricula [data-numero-estado=excluido]")).toHaveCount(0);
+  universo = 130;
+  extracciones[1].numero = 125;
+  extracciones[1].numeros_elegibles = Array.from({ length: 100 }, (_, i) => i + 1);
+  await abrirCuadriculaCafetera();
+  await expect(historial.getByText("El número extraído 125 no figura entre los elegibles registrados para esta ronda.")).toBeVisible();
+  await expect(historial.locator(".historial-cuadricula [data-numero-estado=excluido]").filter({ hasText: /^125/ })).toHaveText("125 · No elegible");
+  await expect(historial.locator(".historial-cuadricula [data-numero-estado=ganador]")).toHaveCount(0);
+  expect(peticiones).toHaveLength(3);
   expect(consolas).toEqual([]);
 });

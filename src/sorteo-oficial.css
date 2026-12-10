@@ -23,6 +23,9 @@
   margin-inline-start: auto;
   background: #213f3b;
   color: #f2f6ee;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 .sorteo-indicadores {
   display: grid;
@@ -116,13 +119,46 @@
 .resultado-oficial-ganador strong {
   color: #ffe292;
 }
-.escenario-oficial[data-presentacion] {
+.transmision.escenario-oficial[data-presentacion] {
+  --lado-juego: min(82vw, 52dvh, 64rem);
   margin: 0;
   border-radius: 0;
+  padding: clamp(0.65rem, 2dvh, 1.7rem) 3vw 7rem;
 }
-.escenario-oficial[data-presentacion] .ruleta,
-.escenario-oficial[data-presentacion] .maquina {
-  width: min(50dvh, 530px, 90%);
+.escenario-oficial[data-presentacion] .visor-juegos {
+  min-block-size: 0;
+}
+.escenario-oficial[data-presentacion] h2 {
+  font-size: clamp(1.2rem, 2.65vmin, 2.6rem);
+}
+.escenario-oficial[data-presentacion] .ruleta {
+  width: var(--lado-juego);
+  grid-template-columns: minmax(0, 1fr);
+}
+.escenario-oficial[data-presentacion] .ruleta-disco {
+  width: 100%;
+}
+.transmision.escenario-oficial[data-presentacion] .maquina {
+  width: var(--lado-juego);
+  margin-block: 1rem 0.75rem;
+}
+.escenario-oficial[data-presentacion] .ruleta-centro strong {
+  font-size: clamp(0.85rem, 5.7cqw, 3.6rem);
+}
+.escenario-oficial[data-presentacion] .ruleta-centro span {
+  font-size: clamp(0.56rem, 2.7cqw, 1.65rem);
+}
+.escenario-oficial[data-presentacion] .ruleta-indicador {
+  width: min(100%, clamp(10rem, 22dvh, 22rem));
+  padding: clamp(0.35rem, 1dvh, 0.85rem) 1rem;
+}
+.escenario-oficial[data-presentacion] .ruleta-indicador output,
+.escenario-oficial[data-presentacion] .resultado-oficial strong {
+  font-size: clamp(1.5rem, 5vmin, 4.75rem);
+}
+.escenario-oficial[data-presentacion] .ruleta-indicador > span:first-child,
+.escenario-oficial[data-presentacion] .resultado-oficial p {
+  font-size: clamp(0.85rem, 1.8vmin, 1.5rem);
 }
 .escenario-oficial[data-presentacion] .foto-sorteo {
   display: none;
@@ -141,12 +177,6 @@
     container-type: inline-size;
     width: 100%;
   }
-  .escenario-oficial[data-presentacion] .ruleta {
-    width: min(90vw, 49rem);
-  }
-  .escenario-oficial[data-presentacion] .ruleta-disco {
-    width: min(47dvh, 100%, 490px);
-  }
 }
 @media (max-width: 760px) {
   .sorteo-indicadores {
@@ -160,14 +190,48 @@
   }
 }
 
-.escenario-oficial .barra-sorteo button:not(.principal),
+.escenario-oficial .barra-sorteo button,
 .escenario-oficial .mostrar-controles-sorteo {
-  background: #214538;
-  border-color: #47765f;
-  color: #eef7ed;
+  background: var(--fondo-control, #214538);
+  border-color: var(--borde-control, #47765f);
+  color: var(--texto-control, #f4f8fb);
 }
-.escenario-oficial .barra-sorteo button:not(.principal):hover {
-  background: #315d49;
+.escenario-oficial .barra-sorteo button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.escenario-oficial .barra-sorteo button svg {
+  flex: none;
+}
+.escenario-oficial .barra-sorteo button.principal {
+  --fondo-control: #087455;
+  --borde-control: #4cc498;
+}
+.escenario-oficial .barra-sorteo button[data-control="pausa"] {
+  --fondo-control: #f5cc77;
+  --borde-control: #ffe3a5;
+  --texto-control: #392805;
+}
+.escenario-oficial .barra-sorteo button[data-control="juego"] {
+  --fondo-control: #244e80;
+  --borde-control: #7ca9e7;
+}
+.escenario-oficial .barra-sorteo button[data-control="sonido"] {
+  --fondo-control: #1a6560;
+  --borde-control: #69c5b5;
+}
+.escenario-oficial .barra-sorteo button:is([data-control="silencio"], [data-control="salir"]) {
+  --fondo-control: #334155;
+  --borde-control: #8496ad;
+}
+.escenario-oficial .barra-sorteo button[data-control="ajustes"] {
+  --fondo-control: #503c6f;
+  --borde-control: #ae97d5;
+}
+.escenario-oficial .barra-sorteo button:hover:not(:disabled) {
+  filter: brightness(1.12);
 }
 .escenario-oficial .barra-sorteo button:disabled {
   opacity: 0.55;
@@ -175,6 +239,57 @@
 .escenario-oficial[data-presentacion] .barra-sorteo {
   background: #10291f;
   border-color: #426d58;
+}
+.escenario-oficial .modal-sorteo {
+  width: min(calc(100% - 1.5rem), 32rem);
+  padding: clamp(1rem, 4vw, 1.75rem);
+  text-align: start;
+  box-shadow: 0 1.3rem 4rem #06120e80;
+}
+.modal-sorteo > p {
+  margin: 0.5rem 0 1.2rem;
+  color: var(--muted);
+}
+.campos-ajustes-sorteo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.85rem;
+}
+.campos-ajustes-sorteo :is(input, select) {
+  min-width: 0;
+  min-height: 2.5rem;
+}
+.modal-sorteo .confeti-ajustes-sorteo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 0.9rem;
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--soft);
+  color: var(--ink);
+}
+.modal-sorteo .confeti-ajustes-sorteo input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: #087455;
+}
+.acciones-modal-sorteo,
+.confirmacion-inicio-sorteo .accion-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+.acciones-modal-sorteo {
+  margin-top: 1.2rem;
+}
+.confirmacion-inicio-sorteo > span:not(:empty) {
+  display: block;
+  margin-top: 0.6rem;
 }
 .escenario-oficial .reapertura-sorteo p,
 .escenario-oficial > p,
@@ -210,10 +325,39 @@
 .escenario-oficial[data-presentacion] .estado-participantes-oficial {
   display: none;
 }
-@media (min-width: 900px) {
+.juego-oficial[data-resultado-esfera] .resultado-oficial {
+  gap: 0.4rem;
+}
+.juego-oficial[data-resultado-esfera] .resultado-oficial strong {
+  color: #344035;
+}
+@media (max-width: 760px), (orientation: portrait) {
+  .transmision.escenario-oficial[data-presentacion] .juego-oficial[data-resultado-esfera] .maquina {
+    width: min(var(--lado-juego), 68vw, max(7rem, calc(100dvh - 25rem)));
+  }
+  .juego-oficial[data-resultado-esfera] .resultado-oficial {
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    column-gap: 0.7rem;
+    margin-block: 0.35rem;
+  }
+  .juego-oficial[data-resultado-esfera] .resultado-oficial p:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 761px) and (orientation: landscape) {
+  .transmision.escenario-oficial[data-presentacion] {
+    --lado-juego: min(50vw, 68dvh, max(8rem, calc(100dvh - 16rem)), 64rem);
+    --ancho-juego: min(100%, calc(var(--lado-juego) + clamp(18rem, 40vw, 50rem)));
+  }
+  .escenario-oficial[data-presentacion] .juego-oficial {
+    width: var(--ancho-juego);
+    margin-inline: auto;
+  }
   .escenario-oficial[data-presentacion] .ruleta {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
-    width: min(95vw, 62rem);
+    grid-template-columns: minmax(0, 1fr) var(--lado-juego) minmax(0, 1fr);
+    width: 100%;
   }
   .escenario-oficial[data-presentacion] .ruleta-disco {
     grid-column: 2;
@@ -221,13 +365,38 @@
   .escenario-oficial[data-presentacion] .ruleta-indicador {
     grid-column: 3;
     min-width: 0;
-    width: min(100%, 13rem);
-    justify-self: center;
   }
   .elegibles-presentacion {
     position: absolute;
-    inset-inline-start: max(4%, calc(50% - 28rem));
-    top: 46%;
+    inset-inline-start: 0;
+    width: calc((100% - var(--lado-juego)) / 2);
+    top: 50%;
+    translate: 0 -50%;
     z-index: 1;
+  }
+  .elegibles-presentacion strong {
+    font-size: clamp(2rem, 5vmin, 4.75rem);
+  }
+  .escenario-oficial[data-presentacion] .juego-oficial[data-resultado-esfera] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--lado-juego) minmax(0, 1fr);
+    align-items: center;
+  }
+  .juego-oficial[data-resultado-esfera] .elegibles-presentacion {
+    position: static;
+    width: auto;
+    translate: none;
+  }
+  .juego-oficial[data-resultado-esfera] .visor-juegos {
+    grid-column: 2;
+    min-inline-size: 0;
+  }
+  .juego-oficial[data-resultado-esfera] .maquina {
+    max-width: 100%;
+  }
+  .juego-oficial[data-resultado-esfera] .resultado-oficial {
+    grid-column: 3;
+    min-width: 0;
+    padding-inline: 0.5rem;
   }
 }
