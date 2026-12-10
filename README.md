@@ -93,6 +93,8 @@ En **Herramientas del laboratorio → Herramientas de diagnóstico** están las 
 
 **Preparar rifa de prueba mixta** abre un ensayo con 150 números asignados a participantes ficticios y 25 premios. Mezcla las rondas ganadoras 1, 3, 5 y 10. La configuración queda guardada en ese navegador para la cuenta que preparó el ensayo. Al recargar, el ensayo empieza desde el primer premio. Los números asignados y las extracciones del ensayo se simulan localmente.
 
+Para revisar el escenario, alterna entre esfera y ruleta al completar un premio. Cambia el tema y comprueba la distribución en escritorio, en móvil y en pantalla completa. Revisa el panel del número durante la mezcla, al extraer sin premio y al finalizar una ronda ganadora.
+
 También puedes hacer una revisión interactiva sin cuenta ni proyecto de Supabase. Instala las dependencias con `npm ci` y usa este comando desde PowerShell con Microsoft Edge instalado. Playwright iniciará sesión con un perfil simulado y pausará el navegador en el laboratorio. Reanuda el inspector al terminar para cerrar la prueba.
 
 ```powershell

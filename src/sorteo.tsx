@@ -8,6 +8,7 @@ import { SelectorJuegos } from "./selector-juegos";
 import { HistorialSorteo, type AbrirHistorial } from "./historial-sorteo";
 import { useControladorJuegos, VisorJuegos } from "./controlador-juegos";
 import { BarraSorteo, usePresentacion } from "./presentacion-sorteo";
+import { TableroSorteo, useIndicadorSorteo } from "./tablero-sorteo";
 import { relojVisible } from "./reloj-sorteo";
 import { useSonidoSorteo } from "./sonido-sorteo";
 import { fraccionGiro } from "./ruleta-geometria";
@@ -32,14 +33,16 @@ const leerIntento = (clave: string): Intento | undefined => {
 export function Sorteo({
   r,
   premios,
+  vendidosRifa,
   version,
   recargar,
   volver,
   datos = datosSorteoOficial,
   ficticio = false,
 }: {
-  r: Pick<Rifa, "id_rifa" | "nombre" | "estado" | "juego_sorteo" | "permitir_ventas_sorteo" | "incluir_numeros_sin_pagar" | "cantidad_numeros">;
+  r: Pick<Rifa, "id_rifa" | "nombre" | "estado" | "juego_sorteo" | "permitir_ventas_sorteo" | "incluir_numeros_sin_pagar" | "cantidad_numeros" | "ventas_abiertas">;
   premios: Premio[];
+  vendidosRifa?: number;
   version: number;
   recargar: () => void;
   volver?: () => void;
@@ -88,6 +91,7 @@ export function Sorteo({
     dato: Seleccion;
     reloj: ReturnType<typeof relojVisible>;
     ms: number;
+    resumen?: Resumen;
   }>();
   const [etapa, avanzarEtapa] = useState<"mezcla" | "salida" | "resultado">(
     "resultado",
@@ -97,6 +101,7 @@ export function Sorteo({
   const visto = useRef<Set<number> | undefined>(undefined);
   const operacion = useRef<AbortController | null>(null);
   const escenario = useRef<HTMLDivElement>(null);
+  const { conectar: indicador, mostrarNumero } = useIndicadorSorteo();
   const historialCompleto = useRef<AbrirHistorial>(null);
   const dialogo = useRef<HTMLDialogElement>(null);
   const botonModal = useRef<HTMLButtonElement>(null);
@@ -403,6 +408,7 @@ export function Sorteo({
     avanzarEtapa("mezcla");
     reproducir({
       dato,
+      resumen: resumenPremio,
       reloj: relojVisible(),
       ms: reducida || !animar ? 0 : integrada ? duracionMs : 3050,
     });
@@ -451,6 +457,7 @@ export function Sorteo({
 
   const numeroConfirmado =
     ultimo?.numero == null ? undefined : Number(ultimo.numero);
+  const resumenVisual = resumenPremio ?? (jugada ? reproduccion?.resumen : undefined);
   const muestra =
     ((animando || ganador) && ultimo?.numeros_elegibles) ||
     resumenPremio?.muestra ||
@@ -492,7 +499,7 @@ export function Sorteo({
   const cantidad =
     (animando || ganador ? muestra.length : resumenPremio?.numeros) ??
     muestra.length;
-  const etiquetaElegibles = animando || ganador ? "Números de la extracción" : "Números elegibles";
+
   const sorteados = Math.min(
     premios.length,
     ganadoresVisibles.length + Number(!!ganador && !ganadorReal),
@@ -536,14 +543,17 @@ export function Sorteo({
     }
   }
 
-  const resultadoJuntoALaEsfera = presentacion.activa && visual.activo.juego.id === "balls";
-  const resultadoVisible = !animando && recuperado && (
-    <div role="status" className={ganador ? "resultado-oficial resultado-oficial-ganador" : "resultado-oficial"}>
-      <p>{ganador ? "Número ganador" : "Número no ganador"}</p>
-      <strong className="pelota-seleccionada">{numero(numeroConfirmado)}</strong>
-      {ganador && ganadorReal?.participante && <p>{ganadorReal.participante}</p>}
-    </div>
-  );
+  const numeroVisible = animando
+    ? etapa === "salida" ? numeroConfirmado : undefined
+    : numeroConfirmado ?? (ganadorReal ? Number(ganadorReal.numero) : undefined);
+  const estadoNumero = animando
+    ? "extraccion"
+    : numeroVisible === undefined ? "espera" : ganador ? "ganador" : "extraido";
+  const esMuestraHistorica = !!((animando || ganador) && ultimo?.numeros_elegibles);
+  const rondaActual = intento?.orden ??
+    (animando || ganador ? ultimo?.orden_extraccion ?? orden : orden);
+  const ventasAbiertas = terminado ? false : resumenVisual?.abiertas ?? resumen?.abiertas ??
+    (r.estado === "activa" ? true : r.ventas_abiertas);
 
   function cerrarModal() {
     dialogo.current?.close();
@@ -553,104 +563,66 @@ export function Sorteo({
 
   return (
     <div className="sorteo-oficial">
-      <div className="sorteo-oficial-titulo">
-        <h2>{ficticio ? "Sorteo de ensayo" : "Sorteo oficial"}</h2>
-        <span>
-          {r.estado === "en_sorteo"
-            ? "En progreso"
-            : r.estado === "activa"
-              ? "Por iniciar"
-              : r.estado === "anulada"
-                ? "Rifa anulada"
-                : "Sorteo terminado"}
-        </span>
-        {!presentacion.activa && (
-          <button type="button" onClick={presentacion.alternar}>
-            <Maximize size={17} aria-hidden="true" /> Pantalla completa
-          </button>
-        )}
-      </div>
-      <dl className="sorteo-indicadores">
-        <div>
-          <dt>{etiquetaElegibles}</dt>
-          <dd>{cantidad}</dd>
-        </div>
-        <div>
-          <dt>Premios sorteados</dt>
-          <dd>
-            {sorteados} de {premios.length}
-          </dd>
-        </div>
-        <div>
-          <dt>Juego actual</dt>
-          <dd>{visual.activo.juego.nombre}</dd>
-        </div>
-        <div>
-          <dt>Premio actual</dt>
-          <dd>{titulo ?? "—"}</dd>
-        </div>
-      </dl>
-      <div className="sorteo-distribucion">
-        <div
-          className="transmision escenario-oficial"
-          ref={escenario}
-          data-presentacion={presentacion.activa || undefined}
-          data-ampliada={presentacion.ampliada || undefined}
-          {...presentacion.interaccion}
+      <div
+        className="escenario-oficial"
+        ref={escenario}
+        data-presentacion={presentacion.activa || undefined}
+        data-ampliada={presentacion.ampliada || undefined}
+        {...presentacion.interaccion}
+      >
+        <TableroSorteo
+          evento={r.nombre}
+          contexto={terminado ? (r.estado === "anulada" ? "Rifa anulada" : "Sorteo terminado") : r.estado === "activa" ? (ficticio ? "Sorteo de ensayo" : "Sorteo oficial") : "Estamos sorteando"}
+          premio={premio && {
+            nombre: titulo ?? "",
+            orden: premio.orden_sorteo,
+            total: premios.length,
+            imagen: premio.es_sorpresa && (!ganador || !premio.imagen_url)
+              ? "/regalo-sorpresa.svg" : premio.imagen_url ?? undefined,
+          }}
+          ventas={ventasAbiertas}
+          detalleVentas={resumen?.motivo_venta}
+          resumen={{
+            vendidos: resumenVisual?.vendidos ?? resumen?.vendidos ?? vendidosRifa,
+            enJuego: esMuestraHistorica ? muestra.length : resumenVisual?.numeros ?? ultimo?.numeros_elegibles?.length,
+            personas: esMuestraHistorica ? ultimo?.participantes_elegibles : resumenVisual?.participantes,
+            cerrado: r.estado === "en_sorteo"
+              ? !!ultimo || resumenVisual?.participantes_bloqueados
+              : undefined,
+          }}
+          ronda={premio && { actual: Number(rondaActual), total: Number(premio.numero_extraccion_ganadora) }}
+          resultado={{
+            estado: estadoNumero,
+            valor: numeroVisible,
+            participante: ganador ? ganadorReal?.participante : undefined,
+            pausada,
+            indicador: etapa === "mezcla" ? indicador : undefined,
+          }}
+          juego={visual.activo.juego.nombre}
         >
-          {presentacion.activa && (
-            <p className="ceja">RifaPes · {ficticio ? "Ensayo con datos ficticios" : "Sorteo oficial"}</p>
-          )}
-          {presentacion.activa && <h2>{r.nombre}</h2>}
-          {premio && (
-            <>
-              <p>
-                Premio {premio.orden_sorteo} de {premios.length}
-              </p>
-              <h2>{titulo}</h2>
-            </>
-          )}
-          {premio && (premio.imagen_url || premio.es_sorpresa) && (
-            <img
-              className="foto-sorteo"
-              src={
-                (premio.es_sorpresa && !ganador) || !premio.imagen_url
-                  ? "/regalo-sorpresa.svg"
-                  : premio.imagen_url
-              }
-              alt={titulo ?? ""}
+          {!!premio && (
+            <VisorJuegos
+              control={visual}
+              elegiblesPendientes={resumenPremio?.muestra ?? muestra}
+              escena={{
+                elegibles: muestra,
+                calidad,
+                pausada,
+                duracionMs: reproduccion?.ms ?? duracionMs,
+                fotograma,
+                transcurrido: reproduccion?.reloj.leer,
+                memoria,
+                sonar,
+                mostrarNumero,
+                confeti:
+                  confeti && !!ultimo && celebracion === ultimo.id_extraccion,
+              }}
             />
           )}
-          <div className="juego-oficial" data-resultado-esfera={resultadoJuntoALaEsfera || undefined}>
-            {presentacion.activa && (
-              <p className="elegibles-presentacion">
-                <strong>{cantidad}</strong>
-                <span>{etiquetaElegibles}</span>
-              </p>
-            )}
-            {!!premio && (
-              <VisorJuegos
-                control={visual}
-                elegiblesPendientes={resumenPremio?.muestra ?? muestra}
-                escena={{
-                  elegibles: muestra,
-                  calidad,
-                  pausada,
-                  duracionMs: reproduccion?.ms ?? duracionMs,
-                  fotograma,
-                  transcurrido: reproduccion?.reloj.leer,
-                  memoria,
-                  sonar,
-                  confeti:
-                    confeti && !!ultimo && celebracion === ultimo.id_extraccion,
-                }}
-              />
-            )}
-            {resultadoJuntoALaEsfera && resultadoVisible}
-          </div>
-          {r.estado === "activa" && (
-            <p>
-              {r.permitir_ventas_sorteo
+        </TableroSorteo>
+        {r.estado === "activa" && (
+          <p>
+            {r.permitir_ventas_sorteo
                 ? "Las ventas seguirán abiertas."
                 : "Al iniciar se cierran las ventas."}{" "}
               {r.incluir_numeros_sin_pagar
@@ -658,44 +630,6 @@ export function Sorteo({
                 : "Participan solo los números pagados al 100 %."}
             </p>
           )}
-          {r.estado === "en_sorteo" &&
-            !ganador &&
-            (animando || resumenPremio) && (
-              <>
-                <p className="estado-participantes-oficial">
-                  {resumenPremio?.vendidos ?? 0} vendidos vigentes ·{" "}
-                  {muestra.length} pelotas en el sorteo · {muestra.length}{" "}
-                  números habilitados
-                  {resumenPremio?.participantes !== undefined && (
-                    <> · {resumenPremio.participantes} participantes</>
-                  )}
-                </p>
-                <p role="status" className="estado-participantes-oficial">
-                  {animando || resumenPremio?.participantes_bloqueados
-                    ? "Participantes bloqueados"
-                    : "Participantes abiertos"}
-                </p>
-              </>
-            )}
-          {!ganador &&
-            !animando &&
-            premio &&
-            premio.numero_extraccion_ganadora > 1 && (
-              <p>
-                {orden === premio.numero_extraccion_ganadora
-                  ? "Esta ronda elige al ganador."
-                  : "Ronda " +
-                    orden +
-                    " de " +
-                    premio.numero_extraccion_ganadora}
-              </p>
-            )}
-          {animando && (
-            <p role="status">
-              {pausada ? "Extracción pausada" : "Mezclando los números…"}
-            </p>
-          )}
-          {!resultadoJuntoALaEsfera && resultadoVisible}
           {reabrir && (
             <div className="reapertura-sorteo">
               <p>Tienes un sorteo en progreso · {r.nombre}</p>
@@ -722,12 +656,7 @@ export function Sorteo({
           {(err || errorLectura || visual.error) && (
             <p role="alert">{err || errorLectura || visual.error}</p>
           )}
-          {resumen && !presentacion.activa && (
-            <p>
-              {resumen.motivo_venta ||
-                (resumen.abiertas ? "Ventas abiertas" : "Ventas cerradas")}
-            </p>
-          )}
+          {resumen?.motivo_venta && !presentacion.activa && <p>{resumen.motivo_venta}</p>}
 
           <BarraSorteo
             presentacion={presentacion}
@@ -851,7 +780,7 @@ export function Sorteo({
                 <button
                   className="principal"
                   disabled={!guardia || !consistente || !premio || solicitando}
-                  onClick={() => {
+                onClick={() => {
                     if (
                       !guardia ||
                       !consistente ||
@@ -878,7 +807,7 @@ export function Sorteo({
                 </button>
               ))}
             {puedeCambiar && (
-              <button data-control="juego" disabled={!guardia} onClick={() => abrirSelector(true)}>
+            <button data-control="juego" title="Cambiar juego" disabled={!guardia} onClick={() => abrirSelector(true)}>
                 <Shuffle size={17} aria-hidden="true" />
                 Cambiar juego
               </button>
@@ -886,6 +815,7 @@ export function Sorteo({
             <button
               data-control={sonido ? "sonido" : "silencio"}
               aria-pressed={sonido}
+            title={sonido ? "Desactivar sonido" : "Activar sonido"}
               onClick={() => {
                 if (!sonido) prepararAudio();
                 cambiarSonido(!sonido);
@@ -895,11 +825,16 @@ export function Sorteo({
               Sonido: {sonido ? "Sí" : "No"}
             </button>
             {!animando && !intento && !terminado && (
-              <button data-control="ajustes" onClick={(e) => {
+            <button data-control="ajustes" title="Ajustes visuales" onClick={(e) => {
                 botonModal.current = e.currentTarget;
                 abrirModal("ajustes");
               }}>
                 <SlidersHorizontal size={17} aria-hidden="true" /> Ajustes visuales
+              </button>
+            )}
+            {!presentacion.activa && (
+              <button type="button" data-control="ampliar" title="Pantalla completa" aria-label="Pantalla completa" onClick={presentacion.alternar}>
+                <Maximize size={17} aria-hidden="true" />
               </button>
             )}
           </BarraSorteo>
@@ -1021,7 +956,6 @@ export function Sorteo({
             </a>
           )}
         </details>
-      </div>
       {r.permitir_ventas_sorteo &&
         r.estado === "en_sorteo" &&
         pendiente &&

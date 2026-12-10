@@ -105,6 +105,7 @@ export function crearEnsayoOficial(
         es_ganadora: resultado.ganadora,
         juego_sorteo: juego,
         numeros_elegibles: [...siguiente.muestra],
+        participantes_elegibles: siguiente.muestra.length,
         presentada_en: null,
         fecha_extraccion: fecha,
       };

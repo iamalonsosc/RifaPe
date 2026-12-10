@@ -95,17 +95,17 @@ test("El ensayo usa la pestaña Sorteo con datos ficticios y sin operaciones rem
   const red = await ingresar(page, true, ruta, false);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const sorteo = page.locator(".sorteo-oficial");
-  await expect(sorteo.getByRole("heading", { name: "Sorteo de ensayo" })).toBeVisible();
-  await expect(sorteo.getByText("0 de 25", { exact: true })).toBeVisible();
+  await expect(sorteo.getByText("Sorteo de ensayo", { exact: true })).toBeVisible();
+  await expect(sorteo.getByText("Premio 1 de 25", { exact: true })).toBeVisible();
   await page.getByText("Preparar un nuevo ensayo", { exact: true }).click();
   await page.getByLabel("Números ficticios").fill("10");
   await page.getByLabel("Premios ficticios").fill("2");
   await page.getByLabel("Regla de extracción").selectOption("3");
   await page.getByRole("button", { name: "Reiniciar con estos datos" }).click();
-  await expect(sorteo.getByText("0 de 2", { exact: true })).toBeVisible();
+  await expect(sorteo.getByText("Premio 1 de 2", { exact: true })).toBeVisible();
   await sorteo.getByRole("button", { name: "Pantalla completa" }).click();
   const escenario = sorteo.locator(".escenario-oficial");
-  await expect(escenario.getByText("RifaPes · Ensayo con datos ficticios")).toBeVisible();
+  await expect(escenario.getByText("RifaPes")).toBeVisible();
   const esfera = await escenario.locator(".cristal").boundingBox();
   expect(esfera?.width).toBeGreaterThan(850);
   const iniciarEnsayo = escenario.getByRole("button", { name: "Iniciar sorteo de ensayo" });
@@ -141,14 +141,14 @@ test("El ensayo usa la pestaña Sorteo con datos ficticios y sin operaciones rem
 
   for (const juego of ["Esfera de pelotas", "Ruleta de la suerte"]) {
     await escenario.getByRole("button", { name: "Iniciar extracción" }).click();
-    await expect(escenario.getByText("Número no ganador", { exact: true })).toBeVisible();
+    await expect(escenario.getByText("Extraído sin premio", { exact: true })).toBeVisible();
     const continuar = escenario.getByRole("button", { name: "Sacar siguiente número" });
     await continuar.click();
-    await expect(escenario.getByText("Esta ronda elige al ganador.")).toBeVisible();
+    await expect(escenario.getByText("Ronda ganadora")).toBeVisible();
     await continuar.click();
-    await expect(escenario.getByText("Número ganador", { exact: true }).first()).toBeVisible();
+    await expect(escenario.getByText("¡Ganador!", { exact: true }).first()).toBeVisible();
     if (juego === "Esfera de pelotas") {
-      const resultado = escenario.locator(".resultado-oficial-ganador");
+      const resultado = escenario.locator(".resultado-oficial[data-estado=ganador]");
       await expect(resultado).toContainText("Participante ficticio");
       const tarjeta = await resultado.boundingBox();
       const cristal = await escenario.locator(".cristal").boundingBox();
@@ -164,7 +164,7 @@ test("El ensayo usa la pestaña Sorteo con datos ficticios y sin operaciones rem
   const barra = await escenario.locator(".barra-sorteo").boundingBox();
   expect(rueda?.width).toBeGreaterThan(850);
   expect(rueda!.y + rueda!.height).toBeLessThan(barra!.y);
-  const letra = await escenario.getByLabel("Número bajo la flecha").evaluate((n) =>
+  const letra = await escenario.locator(".numero-escenario").evaluate((n) =>
     Number.parseFloat(getComputedStyle(n).fontSize),
   );
   expect(letra).toBeGreaterThan(50);
@@ -190,7 +190,7 @@ test("El ensayo usa la pestaña Sorteo con datos ficticios y sin operaciones rem
   await expect(sorteo.locator(".historial-detalle")).toHaveCount(1);
   await expect(sorteo.locator(".historial-cuadricula")).toHaveCount(0);
   await sorteo.getByRole("button", { name: "Extracciones", exact: true }).click();
-  await expect(sorteo.getByText("Ronda ganadora", { exact: true })).toHaveCount(2);
+  await expect(sorteo.locator(".historial-sorteo").getByText("Ronda ganadora", { exact: true })).toHaveCount(2);
   await sorteo.getByRole("link", { name: "Ver historial completo" }).click();
   await expect(sorteo.getByRole("button", { name: "Ganadores", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(red).toEqual([]);
@@ -346,7 +346,22 @@ test("La rifa mixta privada completa 150 números y 25 premios ficticios", async
   await expect(page.getByText(/150 números asignados a participantes ficticios/)).toBeVisible();
   await sorteo.getByRole("button", { name: "Iniciar sorteo de ensayo" }).click();
   await sorteo.getByRole("button", { name: "Confirmar inicio" }).click();
+  const escenario = sorteo.locator(".escenario-oficial");
+  const resumen = escenario.getByRole("region", { name: "Resumen del sorteo" });
+  await expect(resumen.getByText("Números vendidos").locator("..").locator("dd")).toHaveText("150");
+  await expect(resumen.getByText("Números en juego").locator("..").locator("dd")).toHaveText("150");
+  await expect(resumen.getByText("Participantes", { exact: true }).locator("..").locator("dd")).toHaveText("150");
   for (const [i, cantidad] of rondas.entries()) {
+    if (i === 3) {
+      await expect(escenario.getByText("Premio 4 de 25")).toBeVisible();
+      await expect(escenario.getByRole("progressbar", { name: "Progreso de rondas" })).toHaveAttribute("aria-valuemax", String(cantidad));
+      if ((await page.locator("html").getAttribute("data-tema")) !== "oscuro")
+        await page.getByRole("button", { name: "Cambiar tema" }).click();
+      await escenario.getByRole("button", { name: "Pantalla completa", exact: true }).click();
+      await expect(escenario).toHaveAttribute("data-presentacion", "true");
+      await page.screenshot({ path: test.info().outputPath("laboratorio-25-premios.png") });
+      await escenario.getByRole("button", { name: "Salir de pantalla completa" }).click();
+    }
     await sorteo.getByRole("button", { name: "Iniciar extracción" }).click();
     for (let ronda = 1; ronda < cantidad; ronda++) {
       await sorteo.getByRole("button", { name: "Sacar siguiente número" }).click();
@@ -468,7 +483,7 @@ test("El confeti brota de la ganadora y el halo respeta el movimiento reducido",
     await expect(halo).toHaveCount(0);
   }
   await extraer.click();
-  await expect(page.getByText(/^Número ganador ·/)).toBeVisible();
+  await expect(page.locator(".resultado-oficial[data-estado=ganador] .numero-escenario")).toBeVisible();
   await expect(halo.locator("i")).toHaveCount(26);
   const trayectorias = await halo.evaluate((el) => {
     const piezas = [...el.querySelectorAll("i")];
@@ -495,7 +510,7 @@ test("El confeti brota de la ganadora y el halo respeta el movimiento reducido",
   );
   expect(trayectorias.brote.some(({ x, y }) => x < -30 && y < -35)).toBe(true);
   expect(trayectorias.brote.some(({ x, y }) => x > 30 && y < -35)).toBe(true);
-  await page.locator(".transmision").screenshot({
+  await page.locator(".escenario-lab").screenshot({
     path: test.info().outputPath("confeti-desde-la-pelota.png"),
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -559,7 +574,7 @@ test("150 pelotas, redimensión, pantalla completa, visibilidad y calidad", asyn
     Reflect.deleteProperty(document, "hidden");
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect(page.getByText(/^Número ganador ·/)).toBeVisible({
+  await expect(page.locator(".resultado-oficial[data-estado=ganador] .numero-escenario")).toBeVisible({
     timeout: 10000,
   });
   expect(await lienzo!.evaluate((c) => c.isConnected)).toBe(true);
@@ -677,21 +692,21 @@ test("Selector entre premios, teclado e inicio manual", async ({ page }) => {
   await expect(historia).toHaveCount(1);
   await expect(historia.first()).toHaveAttribute("data-juego", "balls");
   await expect(continuar).toBeEnabled();
-  const ganador = await page.getByText(/^Número ganador ·/).textContent();
+  const ganador = await page.locator(".resultado-oficial[data-estado=ganador] .numero-escenario").textContent();
 
   await cambiar.click();
   await dialogo.getByRole("button", { name: "Cancelar" }).click();
-  await expect(page.getByText(/^Número ganador ·/)).toHaveText(ganador!);
+  await expect(page.locator(".resultado-oficial[data-estado=ganador] .numero-escenario")).toHaveText(ganador!);
   await expect(
-    page.getByRole("heading", { name: "Premio 1 de 25" }),
+    page.getByText("Premio 1 de 25", { exact: true }),
   ).toBeVisible();
   await continuar.dblclick({ force: true });
   await expect(
-    page.getByRole("heading", { name: "Premio 2 de 25" }),
+    page.getByText("Premio 2 de 25", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Esfera de pelotas · 99 elegibles"),
-  ).toBeVisible();
+    page.getByText("Números en juego").locator("..").locator("dd"),
+  ).toHaveText("99");
   await expect(extraer).toBeEnabled();
   await expect(historia).toHaveCount(1);
 
@@ -700,11 +715,11 @@ test("Selector entre premios, teclado e inicio manual", async ({ page }) => {
   await cambiar.click();
   await dialogo.getByRole("button", { name: "Confirmar juego" }).click();
   await expect(
-    page.getByRole("heading", { name: "Premio 3 de 25" }),
+    page.getByText("Premio 3 de 25", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Esfera de pelotas · 98 elegibles"),
-  ).toBeVisible();
+    page.getByText("Números en juego").locator("..").locator("dd"),
+  ).toHaveText("98");
   await expect(extraer).toBeEnabled();
   await expect(historia).toHaveCount(2);
   expect(await canvas!.evaluate((elemento) => elemento.isConnected)).toBe(true);
@@ -735,7 +750,7 @@ test("Bloqueo durante tres rondas y recuperación del resultado sin Canvas", asy
     await expect(historia).toHaveCount(ronda);
     if (ronda < 3) await expect(cambiar).toBeDisabled();
   }
-  await expect(page.getByText(/^Número ganador ·/)).toBeVisible();
+  await expect(page.locator(".resultado-oficial[data-estado=ganador] .numero-escenario")).toBeVisible();
   await expect(
     page.getByText("El resultado se conserva en el ensayo."),
   ).toBeVisible();
@@ -906,12 +921,12 @@ test("La esfera conserva un lienzo pintado durante la mezcla y la revelación", 
   await page.getByRole("button", { name: "Extraer pelota" }).click();
   const muestras = await lienzo!.evaluate(async (canvas) => {
     const ctx = canvas.getContext("2d")!;
-    const estado = document.querySelector(".resultado-lab")!;
+    const estado = document.querySelector(".resultado-oficial")!;
     const fin = performance.now() + 4000;
     const fases = { mezcla: 0, salida: 0, resultado: 0, vacias: 0 };
     while (performance.now() < fin && fases.resultado < 3) {
       await new Promise((resolver) => setTimeout(resolver, 45));
-      if (estado.textContent?.includes("Número ganador")) fases.resultado++;
+      if (estado.getAttribute("data-estado") === "ganador") fases.resultado++;
       else if (document.querySelector(".salida-oficial")) fases.salida++;
       else fases.mezcla++;
       const lado = Math.floor(canvas.width / 4);
@@ -943,7 +958,7 @@ async function elegirJuego(
 }
 
 const disco = (page: Page) => page.locator(".ruleta canvas");
-const numeroRuleta = (page: Page) => page.getByLabel("Número bajo la flecha");
+const numeroRuleta = (page: Page) => page.locator(".numero-escenario");
 const leerAngulo = (page: Page) =>
   disco(page).evaluate((canvas) =>
     Number((canvas as HTMLCanvasElement).style.transform.slice(7, -4)),
@@ -990,7 +1005,7 @@ test("Ruleta alinea el indicador y conserva el ángulo con 10 a 150 números", a
         .getByRole("button", { name: "Pantalla completa", exact: true })
         .click();
       await page
-        .locator(".transmision")
+        .locator(".escenario-lab")
         .screenshot({ path: test.info().outputPath("ruleta-50-numeros.png") });
       await page
         .getByRole("button", { name: "Salir de pantalla completa" })
@@ -1031,7 +1046,7 @@ test("Relevo visible esfera a ruleta y vuelta conserva premio, exclusiones e his
   });
   await selector.getByRole("button", { name: "Cancelar" }).click();
   await expect(
-    page.getByRole("heading", { name: "Premio 1 de 25" }),
+    page.getByText("Premio 1 de 25", { exact: true }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Cambiar juego" }).click();
@@ -1062,7 +1077,7 @@ test("Relevo visible esfera a ruleta y vuelta conserva premio, exclusiones e his
   expect(capas.muestras).toBeGreaterThan(3);
   expect(capas.vacias + capas.dobles).toBe(0);
   await expect(
-    page.getByRole("heading", { name: "Premio 2 de 25" }),
+    page.getByText("Premio 2 de 25", { exact: true }),
   ).toBeVisible();
   await expect(disco(page)).toHaveAttribute(
     "aria-label",
@@ -1121,7 +1136,7 @@ test("Ruleta de tres rondas comparte celebración y sonidos y conserva el escena
     await expect(page.locator(".historial-lab li")).toHaveCount(ronda);
     if (ronda < 3) {
       await expect(
-        page.getByText("Extracción no válida", { exact: true }),
+        page.getByText("Extraído sin premio", { exact: true }),
       ).toBeVisible();
       await expect(cambiar).toBeDisabled();
       await expect(page.locator(".ruleta .celebracion-pelota")).toHaveCount(0);
@@ -1129,7 +1144,7 @@ test("Ruleta de tres rondas comparte celebración y sonidos y conserva el escena
   }
   await expect(cambiar).toBeEnabled();
   await expect(page.locator(".ruleta .celebracion-pelota i")).toHaveCount(26);
-  await page.locator(".transmision").screenshot({
+  await page.locator(".escenario-lab").screenshot({
     path: test.info().outputPath("ruleta-celebracion-movil.png"),
   });
   expect(
@@ -1154,7 +1169,7 @@ test("Ruleta de tres rondas comparte celebración y sonidos y conserva el escena
     .getByRole("dialog", { name: "Cambiar juego" });
   await expect(selectorCompleto).toBeVisible();
   await selectorCompleto.getByRole("button", { name: "Cancelar" }).click();
-  await expect(page.getByText(/^Número ganador ·/)).toBeVisible();
+  await expect(page.locator(".resultado-oficial[data-estado=ganador] .numero-escenario")).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("ruleta-pantalla-completa.png"),
   });
@@ -1164,11 +1179,14 @@ test("Ruleta de tres rondas comparte celebración y sonidos y conserva el escena
   await page.getByRole("button", { name: "Cambiar tema" }).click();
   expect(await canvas!.evaluate((c) => c.isConnected)).toBe(true);
   expect(await leerAngulo(page)).toBe(angulo);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  const desbordamiento = await page.evaluate(() => ({
+    exceso: document.documentElement.scrollWidth - innerWidth,
+    elementos: [...document.querySelectorAll("main *")]
+      .filter((elemento) => elemento.getBoundingClientRect().right > innerWidth + 1)
+      .map((elemento) => elemento.getAttribute("class") || elemento.tagName)
+      .slice(0, 10),
+  }));
+  expect(desbordamiento.exceso, desbordamiento.elementos.join(", ")).toBeLessThanOrEqual(1);
   expect(red).toEqual([]);
 });
 
@@ -1314,7 +1332,7 @@ test("Ruleta pausa el reloj al ocultarse y conserva el resultado ante un fallo g
     page.getByText("El resultado se conserva en el ensayo."),
   ).toBeVisible();
   await expect(
-    page.getByText("Número ganador · 031", { exact: true }),
+    page.locator(".resultado-oficial[data-estado=ganador] .numero-escenario").filter({ hasText: /^031$/ }),
   ).toBeVisible({ timeout: 7500 });
   await expect(page.locator(".historial-lab li")).toHaveCount(1);
   await elegirJuego(page, "Esfera de pelotas");
@@ -1457,7 +1475,7 @@ test("La flecha y el indicador coinciden en fotogramas reales con candidatos no 
   await girar.click();
   const datos = await disco(page).evaluate(async (elemento) => {
     const canvas = elemento as HTMLCanvasElement;
-    const salida = canvas.closest(".ruleta")!.querySelector("output")!;
+    const salida = canvas.closest(".tablero-sorteo")!.querySelector(".numero-escenario")!;
     const elegibles = Array.from({ length: 50 }, (_, i) => i + 1).filter(
       (n) => n !== 26,
     );
@@ -1475,7 +1493,7 @@ test("La flecha y el indicador coinciden en fotogramas reales con candidatos no 
         elegibles.length;
       const esperado = elegibles[indice];
       vistos.add(esperado);
-      if (Number(salida.value) !== esperado) diferencias++;
+      if (Number(salida.textContent) !== esperado) diferencias++;
     }
     return { distintos: vistos.size, diferencias };
   });

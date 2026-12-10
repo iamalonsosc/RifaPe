@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 10 de diciembre de 2026 · Escenario del sorteo | La esfera y la ruleta comparten encabezado, juego central, resumen, número de extracción y avance de rondas. La vista se adapta a móvil y pantalla completa en el sorteo oficial y el laboratorio. |
 | 10 de diciembre de 2026 · Rifa de prueba mixta | El laboratorio permite ensayar 25 premios con 150 números ficticios y rondas ganadoras 1, 3, 5 y 10 en orden mezclado. La configuración se recuerda en el navegador por cuenta. |
 | 10 de diciembre de 2026 · Historial de elegibles por ronda | Una sola cuadrícula por premio, con tarjetas y selector de rondas. Cada extracción sin premio se distingue en azul. El ganador se resalta en amarillo en su propia ronda. La página inicial localiza el número extraído. |
 | 10 de diciembre de 2026 · Historial del sorteo unificado | Ganadores y extracciones comparten un historial plegable con paginación por premio. El detalle reúne rondas y listas históricas de elegibles. Las herramientas del laboratorio tienen su propio panel. |

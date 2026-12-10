@@ -49,29 +49,36 @@ export default function Ruleta(escena: EscenaJuego) {
   const etiqueta = resultado
     ? ganador
       ? "Número ganador"
-      : "Extracción no válida"
+      : "Extraído sin premio"
     : "Número actual";
   return (
     <div className="ruleta" data-juego-visual="wheel">
       <div className="ruleta-disco">
-        <canvas
-          ref={canvas}
-          aria-label={escena.elegibles.length + " segmentos elegibles"}
-        />
+        <div className="ruleta-lienzo">
+          <canvas
+            ref={canvas}
+            aria-label={escena.elegibles.length + " segmentos elegibles"}
+          />
+        </div>
         <div className="ruleta-centro" aria-hidden="true">
           <strong>RifaPes</strong>
           <span>¡Mucha suerte!</span>
         </div>
         <span className="ruleta-flecha" aria-hidden="true" />
       </div>
-      <div className="ruleta-indicador" data-ganador={ganador || undefined}>
-        <span>
-          {escena.elegibles.length ? etiqueta : "Sin números elegibles"}
-        </span>
+      <div
+        className="ruleta-indicador"
+        data-ganador={ganador || undefined}
+        data-indicador-compartido={!!escena.mostrarNumero || undefined}
+      >
+        {!escena.mostrarNumero && (
+          <span>{escena.elegibles.length ? etiqueta : "Sin números elegibles"}</span>
+        )}
         <output
           ref={indicador}
           aria-live="off"
           aria-label="Número bajo la flecha"
+          hidden={!!escena.mostrarNumero}
         />
         {ganador && <CelebracionSorteo confeti={escena.confeti} />}
       </div>

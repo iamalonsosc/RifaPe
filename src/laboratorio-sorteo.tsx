@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Shuffle, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
 import { Campo } from "./controles";
 import { numero } from "./datos";
 import { juegoInicial, juegos } from "./catalogo-juegos";
@@ -19,7 +20,7 @@ import {
 import { relojVisible, despuesDe } from "./reloj-sorteo";
 import { BarraSorteo, usePresentacion } from "./presentacion-sorteo";
 import { SelectorJuegos } from "./selector-juegos";
-import { ResultadoJuego } from "./resultado-juego";
+import { TableroSorteo, useIndicadorSorteo } from "./tablero-sorteo";
 import type { Calidad, FotogramaJuego, Juego, Metricas } from "./juegos-sorteo";
 import { fraccionGiro } from "./ruleta-geometria";
 import { useSonidoSorteo } from "./sonido-sorteo";
@@ -90,6 +91,8 @@ export default function Laboratorio() {
   const [observacion] = useState(() => ({ montajes: 0, informar }));
   const [fallos, registrar] = useState({ total: 0, ultimo: "" });
   const escenario = useRef<HTMLDivElement>(null);
+  const { conectar: indicador, mostrarNumero } = useIndicadorSorteo();
+  const ajustesVisuales = useRef<HTMLDialogElement>(null);
   const bolas = useMemo(
     () => Array.from({ length: cantidad }, (_, i) => i + 1),
     [cantidad],
@@ -135,6 +138,7 @@ export default function Laboratorio() {
   );
   const elegiblesEscena =
     actual?.juego === juego.id ? (s.muestra ?? participantes) : participantes;
+  const enJuego = mezclando || confirmado ? elegiblesEscena.length : participantes.length;
   const valido =
     Number(duracion) >= 0.5 &&
     Number(duracion) <= 60 &&
@@ -255,6 +259,29 @@ export default function Laboratorio() {
     );
   }, [auto, selector, control.ocupado, fase, alternar]);
 
+  const camposVisuales = (
+    <>
+      <Campo titulo="Calidad gráfica">
+        <select
+          value={calidad}
+          onChange={(e) => calidadGrafica(e.target.value as Calidad)}
+        >
+          <option value="automatica">Automática</option>
+          <option value="baja">Baja</option>
+          <option value="media">Media</option>
+          <option value="alta">Alta</option>
+        </select>
+      </Campo>
+      <label>
+        <input
+          type="checkbox"
+          checked={confeti}
+          onChange={(e) => activarConfeti(e.target.checked)}
+        />{" "}
+        Confeti
+      </label>
+    </>
+  );
   return (
     <div className="laboratorio">
       <h1>Laboratorio de sorteos</h1>
@@ -325,17 +352,7 @@ export default function Laboratorio() {
               0,5 y 60 segundos.
             </p>
           )}
-          <Campo titulo="Calidad gráfica">
-            <select
-              value={calidad}
-              onChange={(e) => calidadGrafica(e.target.value as Calidad)}
-            >
-              <option value="automatica">Automática</option>
-              <option value="baja">Baja</option>
-              <option value="media">Media</option>
-              <option value="alta">Alta</option>
-            </select>
-          </Campo>
+          {!presentacion.activa && camposVisuales}
           <label>
             <input
               type="checkbox"
@@ -347,14 +364,6 @@ export default function Laboratorio() {
             />{" "}
             Sonido
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={confeti}
-              onChange={(e) => activarConfeti(e.target.checked)}
-            />{" "}
-            Confeti
-          </label>
         </section>
         <div
           className="escenario-lab"
@@ -363,27 +372,26 @@ export default function Laboratorio() {
           data-ampliada={presentacion.ampliada || undefined}
           {...presentacion.interaccion}
         >
-          <section className="transmision">
-            <p className="ceja">Rifa de ensayo</p>
-            <div className="cabecera-lab">
-              <h2>
-                Premio {actual?.premio ?? siguientePremio(s)} de{" "}
-                {premios || "…"}
-              </h2>
-              {!presentacion.activa && (
-                <button
-                  className="pantalla-completa"
-                  onClick={presentacion.alternar}
-                >
-                  Pantalla completa
-                </button>
-              )}
-            </div>
-            <p className="juego-activo-lab">
-              {juego.nombre} ·{" "}
-              {(juego.id === "wheel" ? elegiblesEscena : participantes).length}{" "}
-              elegibles
-            </p>
+          <TableroSorteo
+            evento="Rifa de ensayo"
+            contexto={terminada ? "Ensayo terminado" : configurando ? "Laboratorio de sorteos" : "Estamos sorteando"}
+            premio={{
+              orden: actual?.premio ?? siguientePremio(s),
+              total: Math.max(1, premios || 1),
+              nombre: "Premio ficticio " + (actual?.premio ?? siguientePremio(s)),
+            }}
+            ventas={false}
+            resumen={{ vendidos: cantidad, enJuego, personas: enJuego }}
+            ronda={{ actual: actual ? actual.ronda + Number(fase === "descartada") : 1, total: regla }}
+            resultado={{
+              estado: confirmado ? "ganador" : resultado ? "extraido" : mezclando ? "extraccion" : "espera",
+              valor: fase === "mezcla" ? undefined : actual?.n,
+              participante: confirmado && actual ? "Participante " + numero(actual.n) : undefined,
+              pausada,
+              indicador: fase === "mezcla" ? indicador : undefined,
+            }}
+            juego={juego.nombre}
+          >
             <VisorJuegos
               key={reinicios}
               control={control}
@@ -397,6 +405,7 @@ export default function Laboratorio() {
                 transcurrido: reloj?.leer,
                 pausada,
                 sonar,
+                mostrarNumero,
                 memoria,
                 fotograma,
                 duracionMs,
@@ -405,131 +414,146 @@ export default function Laboratorio() {
                 observacion,
               }}
             />
-            <ResultadoJuego
-              resultado={resultado ? actual : undefined}
-              terminado={terminada}
-              siguiente={fase === "ganador" ? siguientePremio(s) : undefined}
-              estado={
-                mezclando
-                  ? "Extracción " + actual?.ronda + " de " + regla
-                  : configurando
-                    ? "Listo para iniciar"
-                    : participantes.length === 0
-                      ? "No quedan números elegibles"
-                      : "Listo para extraer"
-              }
-            />
-            {control.ocupado && <p role="status">Preparando juego…</p>}
-            <BarraSorteo
-              presentacion={presentacion}
-              fija={
-                selector ||
-                resultado ||
-                control.ocupado ||
-                !!control.error ||
-                !!fallos.ultimo
-              }
-              className="acciones-lab"
-            >
-              {control.ocupado && (
-                <button onClick={control.cancelar}>Cancelar cambio</button>
-              )}
-              {mezclando && presentacion.activa ? (
-                <button className="principal" onClick={cambiarPausa}>
-                  {pausada ? "Reanudar" : "Pausar"}
-                </button>
-              ) : configurando ? (
-                <button
-                  className="principal"
-                  disabled={!valido || control.ocupado}
-                  onClick={() => {
-                    if (bloqueado() || !valido) return;
-                    if (sonido) prepararAudio();
-                    enviar({ tipo: "iniciar" });
-                  }}
-                >
-                  Iniciar
-                </button>
-              ) : fase === "ganador" ? (
-                <button
-                  className="principal"
-                  disabled={control.ocupado}
-                  onClick={continuar}
-                >
-                  Continuar con el mismo juego
-                </button>
-              ) : (
-                <button
-                  className="principal"
-                  disabled={
-                    mezclando ||
-                    terminada ||
-                    auto ||
-                    control.ocupado ||
-                    participantes.length === 0
-                  }
-                  onClick={extraer}
-                >
-                  {juego.id === "wheel" ? "Girar ruleta" : "Extraer pelota"}
-                </button>
-              )}
-              {mezclando && !presentacion.activa && (
-                <button onClick={cambiarPausa}>
-                  {pausada ? "Reanudar" : "Pausar"}
-                </button>
-              )}
-              {(!presentacion.activa || permiteCambiar) && (
-                <button
-                  disabled={!permiteCambiar || control.ocupado}
-                  onClick={abrirSelector}
-                >
-                  Cambiar juego
-                </button>
-              )}
-              {!presentacion.activa && (
-                <button
-                  disabled={configurando || terminada || control.ocupado}
-                  aria-pressed={auto && !terminada}
-                  onClick={() => {
-                    if (!bloqueado() && !configurando && !terminada)
-                      configurarAuto(!autoActivo.current);
-                  }}
-                >
-                  {auto && !terminada
-                    ? "Pausar automáticas"
-                    : "Extracciones automáticas"}
-                </button>
-              )}
-              {!presentacion.activa && (
-                <button
-                  disabled={configurando || control.ocupado}
-                  onClick={() => {
-                    if (bloqueado() || configurando) return;
-                    configurarAuto(false);
-                    enviar({ tipo: "reiniciar" });
-                    memoria.clear();
-                    pausar(false);
-                    reiniciarMotor((n) => n + 1);
-                    informar(undefined);
-                  }}
-                >
-                  Reiniciar
-                </button>
-              )}
-              {presentacion.activa && (
-                <button
-                  onClick={() => {
-                    activarSonido(!sonido);
-                    if (!sonido) prepararAudio();
-                  }}
-                >
-                  Sonido: {sonido ? "Sí" : "No"}
-                </button>
-              )}
-            </BarraSorteo>
-            {control.error && <p role="alert">{control.error}</p>}
-            {fallos.ultimo && <p role="alert">{fallos.ultimo}</p>}
-          </section>
+          </TableroSorteo>
+          {participantes.length === 0 && !resultado && <p role="status">No quedan números elegibles</p>}
+          {control.ocupado && <p role="status">Preparando juego…</p>}
+          <BarraSorteo
+            presentacion={presentacion}
+            fija={
+              selector ||
+              resultado ||
+              control.ocupado ||
+              !!control.error ||
+              !!fallos.ultimo
+            }
+          >
+            {control.ocupado && (
+              <button onClick={control.cancelar}>Cancelar cambio</button>
+            )}
+            {mezclando && presentacion.activa ? (
+              <button className="principal" data-control={pausada ? undefined : "pausa"} onClick={cambiarPausa}>
+                {pausada ? "Reanudar" : "Pausar"}
+              </button>
+            ) : configurando ? (
+              <button
+                className="principal"
+                disabled={!valido || control.ocupado}
+                onClick={() => {
+                  if (bloqueado() || !valido) return;
+                  if (sonido) prepararAudio();
+                  enviar({ tipo: "iniciar" });
+                }}
+              >
+                Iniciar
+              </button>
+            ) : fase === "ganador" ? (
+              <button
+                className="principal"
+                disabled={control.ocupado}
+                onClick={continuar}
+              >
+                Continuar con el mismo juego
+              </button>
+            ) : (
+              <button
+                className="principal"
+                disabled={
+                  mezclando ||
+                  terminada ||
+                  auto ||
+                  control.ocupado ||
+                  participantes.length === 0
+                }
+                onClick={(e) => {
+                  if (e.detail < 2) extraer();
+                }}
+              >
+                {juego.id === "wheel" ? "Girar ruleta" : "Extraer pelota"}
+              </button>
+            )}
+            {mezclando && !presentacion.activa && (
+              <button data-control={pausada ? undefined : "pausa"} onClick={cambiarPausa}>
+                {pausada ? "Reanudar" : "Pausar"}
+              </button>
+            )}
+            {(!presentacion.activa || permiteCambiar) && (
+              <button
+                data-control="juego"
+                title="Cambiar juego"
+                disabled={!permiteCambiar || control.ocupado}
+                onClick={abrirSelector}
+              >
+                <Shuffle size={17} aria-hidden="true" />
+                Cambiar juego
+              </button>
+            )}
+            {!presentacion.activa && (
+              <button
+                disabled={configurando || terminada || control.ocupado}
+                aria-pressed={auto && !terminada}
+                onClick={() => {
+                  if (!bloqueado() && !configurando && !terminada)
+                    configurarAuto(!autoActivo.current);
+                }}
+              >
+                {auto && !terminada
+                  ? "Pausar automáticas"
+                  : "Extracciones automáticas"}
+              </button>
+            )}
+            {!presentacion.activa && (
+              <button
+                disabled={configurando || control.ocupado}
+                onClick={() => {
+                  if (bloqueado() || configurando) return;
+                  configurarAuto(false);
+                  enviar({ tipo: "reiniciar" });
+                  memoria.clear();
+                  pausar(false);
+                  reiniciarMotor((n) => n + 1);
+                  informar(undefined);
+                }}
+              >
+                Reiniciar
+              </button>
+            )}
+            {presentacion.activa && (
+              <button
+                data-control={sonido ? "sonido" : "silencio"}
+                aria-pressed={sonido}
+                title={sonido ? "Desactivar sonido" : "Activar sonido"}
+                onClick={() => {
+                  activarSonido(!sonido);
+                  if (!sonido) prepararAudio();
+                }}
+              >
+                {sonido ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}
+                Sonido: {sonido ? "Sí" : "No"}
+              </button>
+            )}
+            {presentacion.activa && !mezclando && (
+              <button data-control="ajustes" title="Ajustes visuales" onClick={() => ajustesVisuales.current?.showModal()}>
+                <SlidersHorizontal size={17} aria-hidden="true" />
+                Ajustes visuales
+              </button>
+            )}
+            {!presentacion.activa && (
+              <button type="button" data-control="ampliar" onClick={presentacion.alternar}>
+                Pantalla completa
+              </button>
+            )}
+          </BarraSorteo>
+          {presentacion.activa && (
+            <dialog ref={ajustesVisuales} className="selector-juegos" aria-label="Ajustes visuales">
+              <h2>Ajustes visuales</h2>
+              <div className="campos-ajustes-sorteo">{camposVisuales}</div>
+              <form method="dialog" className="acciones-modal-sorteo">
+                <button className="principal">Listo</button>
+              </form>
+            </dialog>
+          )}
+          {control.error && <p role="alert">{control.error}</p>}
+          {fallos.ultimo && <p role="alert">{fallos.ultimo}</p>}
           {selector && (
             <SelectorJuegos
               catalogo={juegos}

@@ -124,6 +124,8 @@ export class MotorRuleta {
     }
     if (recomponer || !this.preparado) this.componer();
     this.mostrarAngulo();
+    if (escena.activo && fotograma.fase === "mezcla" && anterior !== "mezcla")
+      escena.mostrarNumero?.(this.vigente);
     this.sincronizar();
   }
 
@@ -215,6 +217,8 @@ export class MotorRuleta {
     if (sonar && this.vigente !== undefined) this.escena?.sonar?.("paso");
     this.vigente = n;
     this.indicador.value = n === undefined ? "" : String(n).padStart(3, "0");
+    if (this.escena?.activo && this.escena.fotograma.fase === "mezcla")
+      this.escena.mostrarNumero?.(n);
   }
 
   private parar() {

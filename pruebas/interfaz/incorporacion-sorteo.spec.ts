@@ -248,9 +248,9 @@ for (const inmediata of [true, false]) {
     const cuenta = (total: number, p = page) =>
       expect(
         p
-          .locator(".transmision")
-          .getByText(new RegExp(`· ${total} números habilitados`)),
-      ).toBeVisible();
+          .getByText("Números en juego", { exact: true })
+          .locator("..").locator("dd"),
+      ).toHaveText(String(total));
     await page.goto("/");
     await page.getByLabel("Correo electrónico").fill("admin@example.invalid");
     await page.getByLabel("Contraseña").fill("solo-prueba");
@@ -292,7 +292,7 @@ for (const inmediata of [true, false]) {
     await page.getByRole("dialog", { name: "¿Iniciar el sorteo oficial?" })
       .getByRole("button", { name: "Confirmar inicio" }).click();
     await expect(
-      page.getByText("Participantes abiertos", { exact: true }),
+      page.getByText("Lista de participantes abierta", { exact: true }),
     ).toBeVisible();
     await cuenta(60);
 
@@ -313,7 +313,7 @@ for (const inmediata of [true, false]) {
     await page.reload();
     await abrir(page, "Sorteo");
     await expect(
-      page.getByText("Participantes abiertos", { exact: true }),
+      page.getByText("Lista de participantes abierta", { exact: true }),
     ).toBeVisible();
     await cuenta(inmediata ? 61 : 60);
 
@@ -321,10 +321,10 @@ for (const inmediata of [true, false]) {
     await expect(sortear).toBeEnabled();
     await sortear.click({ clickCount: 2 });
     await expect(
-      page.getByText("Mezclando los números…", { exact: true }),
+      page.getByText("Extracción en curso", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("Participantes bloqueados", { exact: true }),
+      page.getByText("Lista de participantes cerrada", { exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Pausar", exact: true }).click();
     try {
@@ -347,7 +347,7 @@ for (const inmediata of [true, false]) {
     await page.reload();
     await abrir(page, "Sorteo");
     await expect(
-      page.getByText("Participantes bloqueados", { exact: true }),
+      page.getByText("Lista de participantes cerrada", { exact: true }),
     ).toBeVisible();
     await cuenta(inmediata ? 60 : 59);
     const historialPremios = page.locator("#historial-sorteo-oficial");
@@ -374,11 +374,11 @@ for (const inmediata of [true, false]) {
     await nueva.goto("/");
     await abrir(nueva, "Sorteo");
     await expect(
-      nueva.getByText("Participantes bloqueados", { exact: true }),
+      nueva.getByText("Lista de participantes cerrada", { exact: true }),
     ).toBeVisible();
     await cuenta(inmediata ? 60 : 59, nueva);
     await nueva.getByRole("button", { name: "Sacar siguiente número" }).click();
-    await expect(nueva.getByText("Esta ronda elige al ganador.")).toBeVisible();
+    await expect(nueva.getByText("Ronda ganadora")).toBeVisible();
     await vender(operaciones, 63);
     await expect(
       operaciones.getByText(
@@ -415,7 +415,7 @@ for (const inmediata of [true, false]) {
       historial.resolve();
     }
     await expect(
-      nueva.getByText("Número ganador", { exact: true }),
+      nueva.getByText("¡Ganador!", { exact: true }),
     ).toBeVisible();
     expect(await esferaPintada()).toBe(true);
     await vender(operaciones, 64);
@@ -430,7 +430,7 @@ for (const inmediata of [true, false]) {
       nueva.getByRole("heading", { name: "Cafetera" }),
     ).toBeVisible();
     await expect(
-      nueva.getByText("Participantes abiertos", { exact: true }),
+      nueva.getByText("Lista de participantes abierta", { exact: true }),
     ).toBeVisible();
     await cuenta(63, nueva);
     if (!inmediata) {

@@ -26,6 +26,12 @@
   height: 100%;
   border-radius: 50%;
 }
+.ruleta-lienzo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: clip;
+}
 .ruleta-centro {
   position: absolute;
   inset: 34%;
@@ -95,11 +101,18 @@
   box-shadow: none;
 }
 
-/* El indicador de la rueda lleva el número visible y el resumen lo anuncia. */
-.escenario-lab:has(.capa-juego:not(.entrante) .ruleta) .resultado-lab > strong {
+.ruleta:has([data-indicador-compartido]) {
+  position: relative;
+}
+
+.ruleta-indicador[data-indicador-compartido] {
   position: absolute;
+  inset: 50% auto auto 50%;
   width: 1px;
+  min-width: 0;
   height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
 }
