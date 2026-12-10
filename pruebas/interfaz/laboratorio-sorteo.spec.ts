@@ -450,9 +450,7 @@ test("Bloqueo durante tres rondas y recuperación del resultado sin Canvas", asy
   expect(red).toEqual([]);
 });
 
-test("Controlador conserva escena, bloquea duplicados y libera al activar", async ({
-  page,
-}) => {
+async function abrirControlador(page: Page) {
   await page.route("**/controlador-prueba", (route) =>
     route.fulfill({
       contentType: "text/html",
@@ -465,6 +463,13 @@ test("Controlador conserva escena, bloquea duplicados y libera al activar", asyn
     const { montarControlador } = await import(ruta);
     return montarControlador();
   });
+  return estado;
+}
+
+test("Controlador conserva escena, bloquea duplicados y libera al activar", async ({
+  page,
+}) => {
+  const estado = await abrirControlador(page);
   await expect(page.getByTestId("escena-inicial")).toHaveText("reposo");
   await page.getByRole("button", { name: "Alternar mezcla" }).click();
   await page.getByRole("button", { name: "Doble cambio" }).click();
@@ -482,9 +487,17 @@ test("Controlador conserva escena, bloquea duplicados y libera al activar", asyn
   ).toBe(true);
   await expect(page.getByTestId("escena-inicial")).toHaveText("reposo");
   await expect(page.getByTestId("escena-nueva")).toHaveText("reposo");
+  await expect(page.locator('[data-motor-activo="true"]')).toHaveAttribute(
+    "data-testid",
+    "escena-inicial",
+  );
   await page.getByRole("button", { name: "Alternar mezcla" }).click();
   await page.clock.runFor(350);
   await expect(page.getByTestId("activo")).toHaveText("nueva");
+  await expect(page.getByTestId("escena-nueva")).toHaveAttribute(
+    "data-elegibles",
+    "7,8",
+  );
   await expect(page.getByTestId("escena-inicial")).toHaveCount(0);
   await expect(page.getByTestId("escena-nueva")).toHaveText("reposo");
   expect(await estado.evaluate((x) => x.eventos)).toEqual([
@@ -493,23 +506,25 @@ test("Controlador conserva escena, bloquea duplicados y libera al activar", asyn
     "montar nueva",
     "liberar inicial",
   ]);
+  await expect(page.locator('[data-motor-activo="true"]')).toHaveAttribute(
+    "data-testid",
+    "escena-nueva",
+  );
+  await page.getByRole("button", { name: "Volver al inicial" }).click();
+  await expect(page.locator(".entrante.visible")).toHaveCount(1);
+  await page.clock.runFor(350);
+  await expect(page.getByTestId("activo")).toHaveText("inicial");
+  await expect(page.getByTestId("escena-nueva")).toHaveCount(0);
+  await expect(page.locator('[data-motor-activo="true"]')).toHaveAttribute(
+    "data-testid",
+    "escena-inicial",
+  );
 });
 
 test("Controlador recupera la escena ante errores, cancelación y desmontaje", async ({
   page,
 }) => {
-  await page.route("**/controlador-prueba", (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: "<!doctype html><body></body>",
-    }),
-  );
-  await page.goto("/controlador-prueba");
-  const estado = await page.evaluateHandle(async () => {
-    const ruta = "/pruebas/interfaz/fixture-controlador-juegos.tsx";
-    const { montarControlador } = await import(ruta);
-    return montarControlador();
-  });
+  const estado = await abrirControlador(page);
   for (const nombre of ["Fallo de carga", "Fallo gráfico"]) {
     await page.getByRole("button", { name: nombre }).click();
     await expect(page.getByRole("alert")).toContainText(
@@ -546,4 +561,74 @@ test("Controlador recupera la escena ante errores, cancelación y desmontaje", a
     "abortar lenta",
     "liberar inicial",
   ]);
+});
+
+test("Controlador cancela el relevo si cambia el permiso", async ({ page }) => {
+  const estado = await abrirControlador(page);
+  await page.clock.install();
+  await page.getByRole("button", { name: "Doble cambio" }).click();
+  await expect(page.locator(".entrante.visible")).toHaveCount(1);
+  await page.getByRole("button", { name: "Retirar permiso" }).click();
+  await page.clock.runFor(400);
+  await expect(page.getByTestId("activo")).toHaveText("inicial");
+  await expect(page.getByTestId("escena-nueva")).toHaveCount(0);
+  await expect(page.locator(".visor-juegos")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  expect(await estado.evaluate((x) => x.eventos)).toEqual([
+    "montar inicial",
+    "cargar nueva",
+    "montar nueva",
+    "abortar nueva",
+    "liberar nueva",
+  ]);
+});
+
+test("Controlador muestra el respaldo si el motor falla en el efecto de activación", async ({
+  page,
+}) => {
+  await abrirControlador(page);
+  await page.getByRole("button", { name: "Fallo al activar" }).click();
+  await expect(page.getByTestId("activo")).toHaveText("activacion");
+  await expect(
+    page.getByText("El resultado se conserva en el ensayo."),
+  ).toBeVisible();
+  await expect(page.getByTestId("escena-activacion")).toHaveCount(0);
+});
+
+test("La esfera conserva un lienzo pintado durante la mezcla y la revelación", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await page
+    .getByRole("combobox", { name: "Números", exact: true })
+    .selectOption("150");
+  await page.getByLabel("Duración de extracción (s)").fill("1.5");
+  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  const lienzo = await page.locator("canvas").elementHandle();
+  await page.getByRole("button", { name: "Extraer pelota" }).click();
+  const muestras = await lienzo!.evaluate(async (canvas) => {
+    const ctx = canvas.getContext("2d")!;
+    const estado = document.querySelector(".resultado-lab")!;
+    const fin = performance.now() + 4000;
+    const fases = { mezcla: 0, salida: 0, resultado: 0, vacias: 0 };
+    while (performance.now() < fin && fases.resultado < 3) {
+      await new Promise((resolver) => setTimeout(resolver, 45));
+      if (estado.textContent?.includes("Número ganador")) fases.resultado++;
+      else if (document.querySelector(".salida-oficial")) fases.salida++;
+      else fases.mezcla++;
+      const lado = Math.floor(canvas.width / 4);
+      const pixels = ctx.getImageData(lado, lado, lado * 2, lado * 2).data;
+      if (!canvas.isConnected || !pixels.some((v, i) => i % 4 === 3 && v > 0))
+        fases.vacias++;
+    }
+    return fases;
+  });
+  expect(muestras.mezcla).toBeGreaterThan(3);
+  expect(muestras.salida).toBeGreaterThan(3);
+  expect(muestras.resultado).toBe(3);
+  expect(muestras.vacias).toBe(0);
+  expect(red).toEqual([]);
 });

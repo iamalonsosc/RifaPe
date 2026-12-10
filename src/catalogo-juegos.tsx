@@ -3,6 +3,7 @@ import { Tombola } from "./tombola";
 import type { EscenaJuego, Juego, JuegoDisponible } from "./juegos-sorteo";
 
 function Esfera({
+  activo,
   elegibles,
   calidad,
   fotograma,
@@ -15,7 +16,9 @@ function Esfera({
   return (
     <Tombola
       muestra={elegibles}
-      mezcla={fotograma.fase === "mezcla" || fotograma.fase === "salida"}
+      mezcla={
+        activo && (fotograma.fase === "mezcla" || fotograma.fase === "salida")
+      }
       salida={"numero" in fotograma ? fotograma.numero : undefined}
       ganadora={fotograma.fase === "resultado" && fotograma.ganador}
       confeti={confeti}

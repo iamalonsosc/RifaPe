@@ -24,6 +24,8 @@ export type FotogramaJuego =
   | { fase: "salida" | "resultado"; numero: number; ganador: boolean };
 
 export interface EscenaJuego {
+  /** La escena entrante puede preparar y pintar un fotograma estático antes de activarse. */
+  activo: boolean;
   elegibles: readonly number[];
   calidad: Calidad;
   duracionMs: number;

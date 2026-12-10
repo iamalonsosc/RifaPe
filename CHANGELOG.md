@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 10 de diciembre de 2026 · Auditoría del Bloque A local | El controlador cancela un relevo si se retira el permiso durante la transición y muestra el respaldo ante fallos al activar el juego. El contrato identifica la escena autorizada para animar. Playwright cubre ambos casos y comprueba la continuidad del lienzo al revelar el ganador. |
 | 9 de diciembre de 2026 · Juegos intercambiables, Bloque A local | El laboratorio permite elegir la esfera desde un catálogo, conserva el progreso entre premios y registra el juego por extracción. El controlador prepara el relevo y recupera la escena previa si falla la carga. La ruleta aparece deshabilitada. [Arquitectura y pruebas](ARQUITECTURA.md#juegos-intercambiables-bloque-a). |
 | 9 de diciembre de 2026 · Celebración del sorteo oficial | La pelota ganadora del sorteo real y la del laboratorio comparten el confeti y el halo dorado. Las pantallas que siguen el sorteo animan los resultados nuevos y muestran los resultados históricos con su halo. |
 | 9 de diciembre de 2026 · Etapa 1 de sorteos local | Tómbola persistente durante la transición al ganador, repintado adaptativo y laboratorio administrativo con datos ficticios. El confeti del laboratorio brota de la pelota ganadora, que conserva un halo cálido. [Diagnóstico y verificación](docs/SORTEO_ETAPA_1.md). |

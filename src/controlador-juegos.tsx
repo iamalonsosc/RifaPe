@@ -39,6 +39,10 @@ export function useControladorJuegos(
 
   useLayoutEffect(() => () => operacion.current?.abortar.abort(), []);
 
+  useLayoutEffect(() => {
+    if (!permiteCambiar) operacion.current?.terminar("cancelado");
+  }, [permiteCambiar]);
+
   useEffect(() => {
     if (!pendiente?.listo) return;
     const ms = matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -149,7 +153,7 @@ export function VisorJuegos({
   control: ReturnType<typeof useControladorJuegos>;
   elegiblesPendientes?: readonly number[];
   alFallar?: () => void;
-  escena: Omit<EscenaJuego, "alPreparar" | "alFallar">;
+  escena: Omit<EscenaJuego, "activo" | "alPreparar" | "alFallar">;
 }) {
   return (
     <div className="visor-juegos" aria-busy={control.ocupado}>
@@ -185,29 +189,42 @@ function CapaJuego({
   alFallar,
 }: {
   montaje: Montaje;
-  escena: Omit<EscenaJuego, "alPreparar" | "alFallar">;
+  escena: Omit<EscenaJuego, "activo" | "alPreparar" | "alFallar">;
   pendiente?: Pendiente;
   alPreparar?: (cambio: Cambio) => void;
   alFallar?: () => void;
 }) {
   const [fallo, registrar] = useState(false);
   const { cambio } = pendiente ?? {};
-  const eventos = useRef({ cambio, alPreparar, alFallar });
+  const eventos = useRef<{
+    cambio?: Cambio;
+    alPreparar?: typeof alPreparar;
+    alFallar?: typeof alFallar;
+  } | null>(null);
   useLayoutEffect(() => {
     eventos.current = { cambio, alPreparar, alFallar };
+    return () => {
+      eventos.current = null;
+    };
   }, [cambio, alPreparar, alFallar]);
+  // Los efectos de los hijos pueden avisar antes de que se confirme el papel de la capa.
   const [avisar] = useState(() => ({
     listo: () => {
-      // El módulo puede avisar en su efecto de montaje o tras cargar recursos propios.
-      if (eventos.current.cambio)
-        eventos.current.alPreparar?.(eventos.current.cambio);
+      queueMicrotask(() => {
+        const e = eventos.current;
+        if (e?.cambio) e.alPreparar?.(e.cambio);
+      });
     },
     error: () => {
-      if (eventos.current.cambio) eventos.current.cambio.terminar("fallo");
-      else {
-        registrar(true);
-        eventos.current.alFallar?.();
-      }
+      queueMicrotask(() => {
+        const e = eventos.current;
+        if (!e) return;
+        if (e.cambio) e.cambio.terminar("fallo");
+        else {
+          registrar(true);
+          e.alFallar?.();
+        }
+      });
     },
   }));
   const respaldo = (
@@ -232,6 +249,7 @@ function CapaJuego({
         ) : (
           <montaje.Escena
             {...escena}
+            activo={!pendiente}
             alPreparar={avisar.listo}
             alFallar={avisar.error}
           />
