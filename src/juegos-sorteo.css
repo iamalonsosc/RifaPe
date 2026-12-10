@@ -1,0 +1,117 @@
+.visor-juegos {
+  display: grid;
+  isolation: isolate;
+  position: relative;
+}
+.capa-juego {
+  min-width: 0;
+  grid-area: 1 / 1;
+}
+.capa-juego.entrante {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  background: #172d32;
+  overflow: clip;
+  transition: opacity 300ms ease;
+}
+.capa-juego.entrante.visible {
+  opacity: 1;
+}
+@starting-style {
+  .capa-juego.entrante.visible {
+    opacity: 0;
+  }
+}
+.juego-estatico {
+  min-height: min(50vh, 25rem);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .capa-juego.entrante {
+    transition: none;
+  }
+}
+.selector-juegos {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: clamp(0.85rem, 4vw, 1.5rem);
+  width: min(calc(100% - 1.5rem), 37rem);
+  max-height: 90dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--panel);
+  color: var(--ink);
+}
+.selector-juegos::backdrop {
+  background: rgb(9 24 17 / 70%);
+}
+.selector-juegos h2 {
+  margin: 0 0 1rem;
+}
+.tarjetas-juegos {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.tarjeta-juego {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.55rem;
+  border: 2px solid var(--line);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+.tarjeta-juego:has(:checked) {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.tarjeta-juego:has(:disabled) {
+  cursor: default;
+}
+.tarjeta-juego:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tarjeta-juego img {
+  width: 100%;
+  height: auto;
+  border-radius: 0.4rem;
+}
+.ficha-juego {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  justify-items: start;
+  gap: 0.3rem;
+}
+.ficha-juego small {
+  grid-column: 2;
+  color: var(--muted);
+}
+.acciones-selector-juegos {
+  display: flex;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+@media (max-width: 440px) {
+  .tarjetas-juegos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tarjeta-juego {
+    grid-template-columns: minmax(0, 5rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}

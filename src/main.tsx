@@ -18,7 +18,7 @@ import "./biblioteca-rifas.css";
 import "./administracion-rifa.css";
 
 const Reportes = lazy(() => import("./reportes"));
-const Laboratorio = lazy(() => import("./laboratorio-sorteo"));
+const Laboratorio = lazy(() => import("./laboratorio-oficial"));
 const rutaLaboratorio = "/admin/simulador-sorteo";
 const esRutaLaboratorio = () => location.pathname.replace(/\/$/, "") === rutaLaboratorio;
 
@@ -254,7 +254,7 @@ function Inicio() {
         </Activity>
       )}
       {enLaboratorio ? (
-        <Suspense fallback={<p role="status">Abriendo laboratorio…</p>}><Laboratorio key={sesion} /></Suspense>
+        <Suspense fallback={<p role="status">Abriendo laboratorio…</p>}><Laboratorio key={sesion} cuenta={sesion!} /></Suspense>
       ) : elegida ? (
         <PanelRifa
           key={elegida.id_rifa}

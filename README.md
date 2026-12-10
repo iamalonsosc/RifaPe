@@ -36,8 +36,10 @@ En **SQL Editor → New query**, pega y ejecuta **un archivo completo a la vez**
 | 24 | 20261130000100_gestion_financiera.sql | Historial privado de costos y gastos, acuerdos y desembolsos de devolución |
 | 25 | 20261130000200_fuentes_reportes.sql | Consulta administrativa de reportes y totales de devolución en las fichas existentes |
 | 26 | 20261130000300_rendimiento_comercial.sql | Cotizaciones históricas e inventario para el rendimiento y la proyección comercial |
+| 27 | 20261203000100_recordatorios_pago.sql | Registro privado de recordatorios de pago |
+| 28 | 20261210000100_presentacion_sorteo.sql | Juego por rifa y extracción, confirmación de presentación y recuperación |
 
-Aplica las migraciones pendientes en orden hasta la 26. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
+Aplica las migraciones pendientes en orden hasta la 28. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
 
 Para WhatsApp abre un boleto, personaliza el mensaje y prepara la imagen. El selector del dispositivo permite elegir WhatsApp si admite archivos. También puedes descargar el PNG y adjuntarlo al mensaje preparado.
 
@@ -85,7 +87,11 @@ Abre la dirección que indica Vite. Entra con tu cuenta, crea una rifa y agrega 
 
 ### Probar el laboratorio de sorteos
 
-Ejecuta `npm run dev` con las variables de un Supabase local o de pruebas. Ingresa con un perfil de administradora autorizado y abre **Laboratorio de sorteos** en el menú o visita `/admin/simulador-sorteo` en el puerto que indique Vite. Pulsa **Iniciar** y escoge una extracción manual o automática. El simulador genera sus números, premios e historial en memoria.
+Ejecuta `npm run dev` con las variables de un Supabase local o de pruebas. Ingresa con un perfil de administradora autorizado y abre **Laboratorio de sorteos** en el menú o visita `/admin/simulador-sorteo` en el puerto que indique Vite. La página abre con la misma interfaz de la pestaña **Sorteo** y un ensayo de 100 números y 25 premios ficticios. **Preparar un nuevo ensayo** permite ajustar el número de participantes, los premios y la regla. Usa **Iniciar sorteo de ensayo** y después **Iniciar extracción**. Puedes alternar juegos entre premios y operar todo el flujo en pantalla completa. El ensayo vive en memoria y se reinicia al recargar la página.
+
+En **Herramientas del laboratorio → Herramientas de diagnóstico** están las extracciones automáticas. Para completar 25 premios alternados, elige 150 números, marca **Alternar juegos entre premios en modo automático**, pulsa **Iniciar** y activa **Extracciones automáticas**.
+
+**Preparar rifa de prueba mixta** abre un ensayo con 150 números asignados a participantes ficticios y 25 premios. Mezcla las rondas ganadoras 1, 3, 5 y 10. La configuración queda guardada en ese navegador para la cuenta que preparó el ensayo. Al recargar, el ensayo empieza desde el primer premio. Los números asignados y las extracciones del ensayo se simulan localmente.
 
 También puedes hacer una revisión interactiva sin cuenta ni proyecto de Supabase. Instala las dependencias con `npm ci` y usa este comando desde PowerShell con Microsoft Edge instalado. Playwright iniciará sesión con un perfil simulado y pausará el navegador en el laboratorio. Reanuda el inspector al terminar para cerrar la prueba.
 
@@ -96,7 +102,29 @@ npm run test:interfaz -- laboratorio-sorteo --grep 'desde el menú' --headed
 Remove-Item Env:RIFAPES_REVISAR_LAB
 ```
 
-El informe de esta etapa incluye la comparación de rendimiento, los resultados de verificación y el procedimiento de reversión. [Diagnóstico de sorteos](docs/SORTEO_ETAPA_1.md).
+Para repetir las pruebas del selector, el controlador y la regresión oficial, cierra primero el modo interactivo y ejecuta lo siguiente.
+
+```powershell
+$env:CANAL_NAVEGADOR = 'msedge'
+npm run test:interfaz -- laboratorio-sorteo incorporacion-sorteo
+```
+
+Consulta las responsabilidades de cada módulo, el cálculo de la ruleta y los pasos de medición en [Arquitectura de juegos](ARQUITECTURA.md#ruleta-de-la-suerte-bloque-b). [Diagnóstico de la etapa 1](docs/SORTEO_ETAPA_1.md).
+
+### Probar el sorteo oficial con juegos intercambiables
+
+Usa un Supabase dedicado de pruebas, aplica los archivos de la tabla en orden y configura sus credenciales públicas en `.env.local`. Crea una rifa ficticia con premios y ventas pagadas. Abre **Sorteo**, elige un juego e inicia el sorteo oficial. Entra en pantalla completa y usa **Iniciar extracción**, **Pausar** y **Reanudar**. Tras revelar el número, continúa o abre el selector para el siguiente premio. Para comprobar una reapertura, recarga durante el giro y recupera el número guardado. Ante un resultado incierto, **Consultar estado** comprueba la ronda y **Reintentar la misma operación** conserva el identificador.
+
+Para probar en Windows sin cuenta de Supabase, instala las dependencias y ejecuta las verificaciones con PostgreSQL temporal y Auth simulado.
+
+```powershell
+npm ci
+npm test
+$env:CANAL_NAVEGADOR = 'msedge'
+npm run test:interfaz -- presentacion-oficial incorporacion-sorteo laboratorio-sorteo --headed
+```
+
+La integración y el orden de publicación y reversión se describen en [Arquitectura](ARQUITECTURA.md#presentación-oficial-y-recuperación-bloque-c).
 
 ## 5. Desplegar en Cloudflare Pages
 

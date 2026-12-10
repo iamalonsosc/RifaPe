@@ -47,10 +47,6 @@ for (const inmediata of [true, false]) {
     let abiertas = false;
     let segundoAbierto = false;
     let congelados: number[] = [];
-    let continuarAnimacion: () => void = () => {};
-    const animacionPrimera = new Promise<void>((resolver) => {
-      continuarAnimacion = resolver;
-    });
     const ventas: number[] = [];
     const extracciones: Array<{
       id_extraccion: string;
@@ -193,7 +189,6 @@ for (const inmediata of [true, false]) {
           data = [{ id_persona: "elena", nombres: "Elena" }];
         if (ruta === "numero_rifa") {
           const filtro = url.searchParams.get("id_numero_rifa");
-          if (filtro && extracciones.length === 1) await animacionPrimera;
           const lista = filtro
             ? [Number(filtro.split(".").at(-1))]
             : Array.from({ length: 65 }, (_, i) => i + 1);
@@ -230,10 +225,16 @@ for (const inmediata of [true, false]) {
     const abrir = async (p: Page, tab: string) => {
       if ((p.viewportSize()?.width ?? 1280) <= 960)
         await p.getByRole("button", { name: "Abrir menú" }).click();
-      await p.getByRole("navigation", { name: "Módulos" })
-        .getByRole("button", { name: "Rifas", exact: true }).click();
-      await p.getByRole("article", { name: nombre })
-        .getByRole("button", { name: /^(Gestionar rifa|Continuar sorteo|Ver detalles)$/ }).click();
+      await p
+        .getByRole("navigation", { name: "Módulos" })
+        .getByRole("button", { name: "Rifas", exact: true })
+        .click();
+      await p
+        .getByRole("article", { name: nombre })
+        .getByRole("button", {
+          name: /^(Gestionar rifa|Continuar sorteo|Ver detalles)$/,
+        })
+        .click();
       await p.getByRole("button", { name: tab, exact: true }).click();
     };
     const vender = async (p: Page, n: number) => {
@@ -287,8 +288,9 @@ for (const inmediata of [true, false]) {
       inmediata ? "inmediata" : "siguiente_premio",
     );
     await page.getByRole("button", { name: "Sorteo", exact: true }).click();
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Iniciar sorteo oficial" }).click();
+    await page.getByRole("dialog", { name: "¿Iniciar el sorteo oficial?" })
+      .getByRole("button", { name: "Confirmar inicio" }).click();
     await expect(
       page.getByText("Participantes abiertos", { exact: true }),
     ).toBeVisible();
@@ -297,7 +299,9 @@ for (const inmediata of [true, false]) {
     const operaciones = await page.context().newPage();
     await operaciones.goto("/");
     await abrir(operaciones, "Números y ventas");
-    await expect(operaciones.getByRole("button", { name: "Gestionar ventas" })).toBeVisible();
+    await expect(
+      operaciones.getByRole("button", { name: "Gestionar ventas" }),
+    ).toBeVisible();
     await vender(operaciones, 61);
     await expect(
       operaciones.getByText(
@@ -322,6 +326,7 @@ for (const inmediata of [true, false]) {
     await expect(
       page.getByText("Participantes bloqueados", { exact: true }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "Pausar", exact: true }).click();
     try {
       await vender(operaciones, 62);
       await expect(
@@ -332,7 +337,7 @@ for (const inmediata of [true, false]) {
       ).toBeVisible();
       await cuenta(inmediata ? 61 : 60);
     } finally {
-      continuarAnimacion();
+      await page.getByRole("button", { name: "Reanudar", exact: true }).click();
     }
     await expect(
       page.getByRole("button", { name: "Sacar siguiente número" }),
@@ -345,19 +350,22 @@ for (const inmediata of [true, false]) {
       page.getByText("Participantes bloqueados", { exact: true }),
     ).toBeVisible();
     await cuenta(inmediata ? 60 : 59);
+    const historialPremios = page.locator("#historial-sorteo-oficial");
+    await historialPremios.getByText("Historial del sorteo (0)").click();
+    await historialPremios.getByRole("button", { name: "Extracciones", exact: true }).click();
+    await historialPremios.getByRole("button", { name: "Ver detalle de Canasta" }).click();
     const candidatosHistoricos = page.getByText(
-      "Números elegibles al iniciar el premio",
+      "Historial de números elegibles",
       { exact: true },
     );
     await candidatosHistoricos.click();
     const listaHistorica = page
-      .locator("details")
+      .locator(".historial-elegibles")
       .filter({ has: candidatosHistoricos })
-      .locator("p");
-    await expect(listaHistorica).toContainText(
-      inmediata ? "059, 060, 061" : "059, 060",
-    );
-    await expect(listaHistorica).not.toContainText("062");
+      .locator(".historial-cuadricula");
+    await expect(listaHistorica.getByText("059 · Elegible", { exact: true })).toBeVisible();
+    await expect(listaHistorica.getByText(`061 · ${inmediata ? "Elegible" : "No elegible"}`, { exact: true })).toBeVisible();
+    await expect(listaHistorica.getByText("062 · No elegible", { exact: true })).toBeVisible();
 
     const contexto = page.context();
     await page.close();
@@ -379,23 +387,36 @@ for (const inmediata of [true, false]) {
       ),
     ).toBeVisible();
     const lienzo = await nueva.locator("canvas").elementHandle();
-    const esferaPintada = () => lienzo!.evaluate((c) => c.isConnected &&
-      c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((a, i) => i % 4 === 3 && a > 0));
+    const esferaPintada = () =>
+      lienzo!.evaluate(
+        (c) =>
+          c.isConnected &&
+          c
+            .getContext("2d")!
+            .getImageData(0, 0, c.width, c.height)
+            .data.some((a, i) => i % 4 === 3 && a > 0),
+      );
     const historial = Promise.withResolvers<void>();
     await nueva.route("**/rest/v1/vw_historial_ganadores?**", async (ruta) => {
       await historial.promise;
       await ruta.fallback();
     });
-    const consultando = nueva.waitForRequest("**/rest/v1/vw_historial_ganadores?**");
+    const consultando = nueva.waitForRequest(
+      "**/rest/v1/vw_historial_ganadores?**",
+    );
     await nueva.getByRole("button", { name: "Sacar siguiente número" }).click();
     await consultando;
     try {
-      await expect(nueva.locator(".cristal canvas")).toBeVisible({ timeout: 1000 });
+      await expect(nueva.locator(".cristal canvas")).toBeVisible({
+        timeout: 1000,
+      });
       expect(await esferaPintada()).toBe(true);
     } finally {
       historial.resolve();
     }
-    await expect(nueva.getByText("Número ganador", { exact: true })).toBeVisible();
+    await expect(
+      nueva.getByText("Número ganador", { exact: true }),
+    ).toBeVisible();
     expect(await esferaPintada()).toBe(true);
     await vender(operaciones, 64);
     await expect(

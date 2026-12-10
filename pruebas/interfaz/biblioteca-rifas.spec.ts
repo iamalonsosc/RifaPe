@@ -293,7 +293,7 @@ test("Biblioteca usa los accesos por estado y se adapta en ambos temas", async (
     .getByRole("button", { name: "Consultar resultados" })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Ganadores", exact: true }),
+    page.locator(".ganadores-oficial summary"),
   ).toBeVisible();
   await expect(page.getByRole("region", { name: terminada.nombre }).getByText("Terminada", { exact: true })).toBeVisible();
   await expect(ventas).toHaveCount(0);
