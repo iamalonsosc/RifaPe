@@ -30,6 +30,7 @@ export function useSonidoSorteo(
   resultado: boolean,
   ganadora: boolean,
   alFallar: (mensaje: string) => void,
+  pausada = false,
 ) {
   const audio = useRef<AudioContext | null>(null);
   const ultimoPaso = useRef(-Infinity);
@@ -46,7 +47,7 @@ export function useSonidoSorteo(
   const sonar = useCallback(
     (evento: "inicio" | "paso") => {
       const ctx = audio.current;
-      if (!sonido || ctx?.state !== "running") return;
+      if (pausada || !sonido || ctx?.state !== "running") return;
       if (evento === "paso" && ctx.currentTime - ultimoPaso.current < 0.055)
         return;
       ultimoPaso.current = ctx.currentTime;
@@ -57,7 +58,7 @@ export function useSonidoSorteo(
         // El audio es decorativo y nunca interrumpe la extracción.
       }
     },
-    [sonido],
+    [sonido, pausada],
   );
 
   useEffect(
@@ -67,6 +68,13 @@ export function useSonidoSorteo(
     },
     [],
   );
+  useEffect(() => {
+    const ctx = audio.current;
+    if (!ctx) return;
+    if (pausada && ctx.state === "running") void ctx.suspend().catch(() => {});
+    else if (!pausada && sonido && ctx.state === "suspended")
+      void ctx.resume().catch(() => {});
+  }, [pausada, sonido]);
   useEffect(() => {
     const ctx = audio.current;
     if (!resultado || !sonido || ctx?.state !== "running") return;

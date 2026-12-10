@@ -4,7 +4,7 @@ Corte de revisión: 30 de noviembre de 2026. Este registro distingue tareas abie
 
 | Estado | Módulo | Siguiente comprobación o criterio de cierre |
 |---|---|---|
-| Pendiente de revisión en destino | Juegos intercambiables · Bloque B | Confirmar estabilidad prolongada, audio y transiciones en el equipo de proyección y en dispositivos físicos. El Bloque C abordará la integración oficial, la recuperación y la persistencia en Supabase. [Arquitectura](ARQUITECTURA.md#ruleta-de-la-suerte-bloque-b). |
+| Pendiente de validación alojada y revisión en destino | Juegos intercambiables · Bloque C | Verificar el protocolo con Auth y PostgREST alojados en un proyecto de pruebas, la proyección y el audio en equipos físicos. Aplicar el procedimiento de publicación solo tras aprobar la revisión. [Arquitectura](ARQUITECTURA.md#presentación-oficial-y-recuperación-bloque-c). |
 | Pendiente de revisión visual en destino | Sorteo · Etapa 1 | Revisar la proyección a pantalla completa y la estabilidad en el equipo del evento con una rifa de pruebas. La comparación local midió las tareas del renderer y el heap JS. Queda pendiente el perfil de GPU en el equipo de proyección. [Diagnóstico](docs/SORTEO_ETAPA_1.md). |
 | Pendiente de lectura autorizada | Rentabilidad | Conciliar los importes históricos de Gran Rifa Navideña con la misma rifa y fecha final en Supabase y Excel. El rediseño se valida localmente con operaciones ficticias. |
 | Pendiente de lectura autorizada | Reportes 05.3 | Conciliar las diferencias del ranking y contrastar la cronología y los boletos de las reservas convertidas con los registros reales de la rifa. [Consultas e interpretación](docs/REPORTES_05_3.md). |

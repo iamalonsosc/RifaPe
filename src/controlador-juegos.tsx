@@ -19,6 +19,8 @@ interface Montaje {
 
 interface Cambio {
   desde: number;
+  validar?: () => Promise<void>;
+  validando?: boolean;
   abortar: AbortController;
   terminar: (resultado: "listo" | "fallo" | "cancelado") => void;
 }
@@ -59,7 +61,10 @@ export function useControladorJuegos(
     return () => window.clearTimeout(timer);
   }, [pendiente]);
 
-  function cambiar(juego: Juego): Promise<boolean> {
+  function cambiar(
+    juego: Juego,
+    validar?: () => Promise<void>,
+  ): Promise<boolean> {
     if (!permiteCambiar || ocupado || operacion.current || !juego.disponible)
       return Promise.resolve(false);
     informar("");
@@ -90,7 +95,7 @@ export function useControladorJuegos(
         abortar.signal.removeEventListener("abort", cancelarCarga);
         if (!exito) abortar.abort();
       }
-      const cambio = { abortar, terminar, desde: performance.now() };
+      const cambio = { abortar, terminar, validar, desde: performance.now() };
       const limite = window.setTimeout(() => terminar("fallo"), 10000);
       operacion.current = cambio;
       abortar.signal.addEventListener("abort", cancelarCarga, { once: true });
@@ -109,7 +114,16 @@ export function useControladorJuegos(
     });
   }
 
-  function listo(cambio: Cambio) {
+  async function listo(cambio: Cambio) {
+    if (operacion.current !== cambio || cambio.validando) return;
+    cambio.validando = true;
+    try {
+      await cambio.validar?.();
+    } catch {
+      cambio.terminar("fallo");
+      return;
+    }
+    if (operacion.current !== cambio) return;
     const tiempoPreparacion = performance.now() - cambio.desde;
     preparar((p) =>
       p?.cambio === cambio && !p.listo

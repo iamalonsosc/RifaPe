@@ -226,6 +226,7 @@ export class MotorRuleta {
   private sincronizar() {
     if (
       !this.escena?.activo ||
+      this.escena.pausada ||
       !this.plan ||
       this.perdido ||
       document.hidden ||

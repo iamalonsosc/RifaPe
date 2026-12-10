@@ -169,7 +169,7 @@ for (const { ancho, tema } of [
     await abrirRifa(page);
     const sorteo = page.getByRole("button", { name: "Sorteo", exact: true });
     await sorteo.click();
-    const ganadora = page.getByText("Canasta · 006 · Sol", { exact: true }).last();
+    const ganadora = page.locator(".ganadores-oficial li").filter({ hasText: /006\s*Canasta\s*Sol/ });
     await expect(ganadora).toBeVisible();
     await page.getByRole("button", { name: "Números y ventas" }).click();
     await expect(page.getByRole("heading", { name: "Asignar números" })).toHaveCount(0);
@@ -275,7 +275,7 @@ for (const { ancho, tema } of [
     await expect(page.getByRole("link", { name: "Abrir WhatsApp" })).toHaveAttribute("href", /phone=51987654321/);
     await sorteo.click();
     await expect(ganadora).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Sorteo terminado" })).toBeVisible();
+    await expect(page.getByText("Sorteo terminado", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sacar número" })).toHaveCount(0);
   });
 }

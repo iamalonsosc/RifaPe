@@ -16,61 +16,14 @@ import {
   ensayoInicial,
   siguientePremio,
 } from "./ensayo-sorteo";
+import { relojVisible, despuesDe } from "./reloj-sorteo";
+import { BarraSorteo, usePresentacion } from "./presentacion-sorteo";
 import { SelectorJuegos } from "./selector-juegos";
 import { ResultadoJuego } from "./resultado-juego";
 import type { Calidad, FotogramaJuego, Juego, Metricas } from "./juegos-sorteo";
 import { fraccionGiro } from "./ruleta-geometria";
 import { useSonidoSorteo } from "./sonido-sorteo";
 import "./laboratorio-sorteo.css";
-
-// Un reloj visible alimenta el motor y los dos hitos del ensayo.
-function relojVisible() {
-  let acumulado = 0;
-  let desde: number | undefined;
-  const leer = () =>
-    acumulado + (desde === undefined ? 0 : performance.now() - desde);
-  function iniciar(pasos: readonly { ms: number; ejecutar: () => void }[]) {
-    let paso = 0;
-    let timer: number | undefined;
-    acumulado = 0;
-    function programar() {
-      window.clearTimeout(timer);
-      acumulado = leer();
-      desde = undefined;
-      if (document.hidden) return;
-      desde = performance.now();
-      const proximo = pasos[paso];
-      if (!proximo) return;
-      timer = window.setTimeout(
-        () => {
-          // El plazo puede vencer antes de que se despache visibilitychange.
-          if (document.hidden) {
-            acumulado = Math.min(leer(), proximo.ms);
-            desde = undefined;
-            return;
-          }
-          paso++;
-          proximo.ejecutar();
-          if (paso < pasos.length) programar();
-        },
-        Math.max(0, proximo.ms - leer()),
-      );
-    }
-    document.addEventListener("visibilitychange", programar);
-    programar();
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", programar);
-      acumulado = leer();
-      desde = undefined;
-    };
-  }
-  return { leer, iniciar };
-}
-
-function despuesDe(ms: number, ejecutar: () => void) {
-  return relojVisible().iniciar([{ ms, ejecutar }]);
-}
 
 function Diagnostico({
   m,
@@ -150,7 +103,8 @@ export default function Laboratorio() {
   const control = useControladorJuegos(juegoInicial, permiteCambiar);
   const [selector, mostrarSelector] = useState(false);
   const selectorAbierto = useRef(false);
-  const [presentacion, presentar] = useState(false);
+  const [pausada, pausar] = useState(false);
+  const presentacion = usePresentacion(escenario);
   const participantes = useMemo(() => elegibles(s, bolas), [s, bolas]);
   const juego = control.activo.juego;
   const fotograma: FotogramaJuego =
@@ -168,6 +122,7 @@ export default function Laboratorio() {
     resultado,
     !!actual?.ganadora,
     fallo,
+    pausada,
   );
   const duracionMs = Number(duracion) * 1000;
   const mezclando = fase === "mezcla" || fase === "salida";
@@ -186,6 +141,10 @@ export default function Laboratorio() {
     Number.isInteger(premios) &&
     premios >= 1 &&
     premios <= cantidad - regla + 1;
+  function cambiarPausa() {
+    reloj?.pausar(!pausada);
+    pausar(!pausada);
+  }
   function configurarAuto(activo: boolean) {
     autoActivo.current = activo;
     automaticas(activo);
@@ -217,7 +176,7 @@ export default function Laboratorio() {
     enviar({ tipo: "continuar" });
   }
   function abrirSelector() {
-    if (!permiteCambiar || bloqueado() || document.fullscreenElement) return;
+    if (!permiteCambiar || bloqueado()) return;
     selectorAbierto.current = true;
     mostrarSelector(true);
   }
@@ -236,12 +195,6 @@ export default function Laboratorio() {
     enviar({ tipo: "continuar" });
     return true;
   }
-  useEffect(() => {
-    const actualizar = () =>
-      presentar(document.fullscreenElement === escenario.current);
-    document.addEventListener("fullscreenchange", actualizar);
-    return () => document.removeEventListener("fullscreenchange", actualizar);
-  }, []);
   function fallo(mensaje: string) {
     registrar((f) => ({ total: f.total + 1, ultimo: mensaje }));
   }
@@ -403,7 +356,13 @@ export default function Laboratorio() {
             Confeti
           </label>
         </section>
-        <div className="escenario-lab" ref={escenario}>
+        <div
+          className="escenario-lab"
+          ref={escenario}
+          data-presentacion={presentacion.activa || undefined}
+          data-ampliada={presentacion.ampliada || undefined}
+          {...presentacion.interaccion}
+        >
           <section className="transmision">
             <p className="ceja">Rifa de ensayo</p>
             <div className="cabecera-lab">
@@ -411,22 +370,14 @@ export default function Laboratorio() {
                 Premio {actual?.premio ?? siguientePremio(s)} de{" "}
                 {premios || "…"}
               </h2>
-              <button
-                className="pantalla-completa"
-                onClick={() => {
-                  if (!document.fullscreenEnabled)
-                    return fallo("Pantalla completa no disponible.");
-                  void (
-                    document.fullscreenElement
-                      ? document.exitFullscreen()
-                      : escenario.current!.requestFullscreen()
-                  ).catch(() => fallo("Pantalla completa no disponible."));
-                }}
-              >
-                {presentacion
-                  ? "Salir de pantalla completa"
-                  : "Pantalla completa"}
-              </button>
+              {!presentacion.activa && (
+                <button
+                  className="pantalla-completa"
+                  onClick={presentacion.alternar}
+                >
+                  Pantalla completa
+                </button>
+              )}
             </div>
             <p className="juego-activo-lab">
               {juego.nombre} ·{" "}
@@ -444,6 +395,7 @@ export default function Laboratorio() {
               escena={{
                 elegibles: elegiblesEscena,
                 transcurrido: reloj?.leer,
+                pausada,
                 sonar,
                 memoria,
                 fotograma,
@@ -468,11 +420,25 @@ export default function Laboratorio() {
               }
             />
             {control.ocupado && <p role="status">Preparando juego…</p>}
-            <div className="acciones-lab">
+            <BarraSorteo
+              presentacion={presentacion}
+              fija={
+                selector ||
+                resultado ||
+                control.ocupado ||
+                !!control.error ||
+                !!fallos.ultimo
+              }
+              className="acciones-lab"
+            >
               {control.ocupado && (
                 <button onClick={control.cancelar}>Cancelar cambio</button>
               )}
-              {configurando ? (
+              {mezclando && presentacion.activa ? (
+                <button className="principal" onClick={cambiarPausa}>
+                  {pausada ? "Reanudar" : "Pausar"}
+                </button>
+              ) : configurando ? (
                 <button
                   className="principal"
                   disabled={!valido || control.ocupado}
@@ -507,41 +473,71 @@ export default function Laboratorio() {
                   {juego.id === "wheel" ? "Girar ruleta" : "Extraer pelota"}
                 </button>
               )}
-              <button
-                disabled={!permiteCambiar || control.ocupado}
-                onClick={abrirSelector}
-              >
-                Cambiar juego
-              </button>
-              <button
-                disabled={configurando || terminada || control.ocupado}
-                aria-pressed={auto && !terminada}
-                onClick={() => {
-                  if (!bloqueado() && !configurando && !terminada)
-                    configurarAuto(!autoActivo.current);
-                }}
-              >
-                {auto && !terminada
-                  ? "Pausar automáticas"
-                  : "Extracciones automáticas"}
-              </button>
-              <button
-                disabled={configurando || control.ocupado}
-                onClick={() => {
-                  if (bloqueado() || configurando) return;
-                  configurarAuto(false);
-                  enviar({ tipo: "reiniciar" });
-                  memoria.clear();
-                  reiniciarMotor((n) => n + 1);
-                  informar(undefined);
-                }}
-              >
-                Reiniciar
-              </button>
-            </div>
+              {mezclando && !presentacion.activa && (
+                <button onClick={cambiarPausa}>
+                  {pausada ? "Reanudar" : "Pausar"}
+                </button>
+              )}
+              {(!presentacion.activa || permiteCambiar) && (
+                <button
+                  disabled={!permiteCambiar || control.ocupado}
+                  onClick={abrirSelector}
+                >
+                  Cambiar juego
+                </button>
+              )}
+              {!presentacion.activa && (
+                <button
+                  disabled={configurando || terminada || control.ocupado}
+                  aria-pressed={auto && !terminada}
+                  onClick={() => {
+                    if (!bloqueado() && !configurando && !terminada)
+                      configurarAuto(!autoActivo.current);
+                  }}
+                >
+                  {auto && !terminada
+                    ? "Pausar automáticas"
+                    : "Extracciones automáticas"}
+                </button>
+              )}
+              {!presentacion.activa && (
+                <button
+                  disabled={configurando || control.ocupado}
+                  onClick={() => {
+                    if (bloqueado() || configurando) return;
+                    configurarAuto(false);
+                    enviar({ tipo: "reiniciar" });
+                    memoria.clear();
+                    pausar(false);
+                    reiniciarMotor((n) => n + 1);
+                    informar(undefined);
+                  }}
+                >
+                  Reiniciar
+                </button>
+              )}
+              {presentacion.activa && (
+                <button
+                  onClick={() => {
+                    activarSonido(!sonido);
+                    if (!sonido) prepararAudio();
+                  }}
+                >
+                  Sonido: {sonido ? "Sí" : "No"}
+                </button>
+              )}
+            </BarraSorteo>
             {control.error && <p role="alert">{control.error}</p>}
             {fallos.ultimo && <p role="alert">{fallos.ultimo}</p>}
           </section>
+          {selector && (
+            <SelectorJuegos
+              catalogo={juegos}
+              activo={juego.id}
+              alCerrar={cerrarSelector}
+              alConfirmar={confirmarJuego}
+            />
+          )}
           <Diagnostico
             m={metricas}
             juego={juego.nombre}
@@ -569,14 +565,6 @@ export default function Laboratorio() {
               ))}
           </ol>
         </details>
-      )}
-      {selector && (
-        <SelectorJuegos
-          catalogo={juegos}
-          activo={juego.id}
-          alCerrar={cerrarSelector}
-          alConfirmar={confirmarJuego}
-        />
       )}
     </div>
   );

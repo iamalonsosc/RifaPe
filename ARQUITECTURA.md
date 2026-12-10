@@ -88,9 +88,7 @@ El ensayo pasa de configuración a listo, mezcla, salida y registro en memoria. 
 2. Cambiar la ficha a disponible después de validarla. Usar `import()` en `cargar`, respetar la señal al preparar recursos y avisar con `alPreparar` cuando exista un fotograma estable. Invocar `alFallar` si el recurso o el motor se interrumpen.
 3. Programar animación solo con `activo=true` y cuando la fase lo requiera. Pausar al ocultar la pestaña, adaptarse al contenedor y cancelar RAF, observadores y eventos al desmontar. Reutilizar el resumen, el tono de victoria y la celebración. Validar el relevo físico y visual con esfera y ruleta en ambos órdenes, en móvil y en proyección.
 
-### Integración oficial en el Bloque C
-
-Propuesta para Supabase. Registrar una clave de juego estable en la primera extracción confirmada de cada premio, bajo el bloqueo transaccional e idempotencia que ya usa la RPC. Las rondas posteriores heredarían esa clave y el historial la expondría junto con el resultado. El campo y el argumento de RPC serían compatibles con clientes antiguos. Para resultados históricos con clave nula, la presentación mostraría la esfera. Definir entonces la persistencia de una preferencia previa a la primera ronda, la recuperación entre dispositivos y la política de reversión. La selección, la elegibilidad y las probabilidades seguirían a cargo de PostgreSQL.
+La [presentación oficial](#presentación-oficial-y-recuperación-bloque-c) utiliza este controlador con un adaptador a PostgreSQL.
 
 ### Medición y revisión local
 
@@ -126,7 +124,7 @@ El catálogo carga `wheel` bajo demanda y el laboratorio la monta mediante el mi
 
 La ruleta usa el mismo contexto de audio del ensayo. El inicio tiene un tono breve, el paso bajo la flecha produce clics limitados por frecuencia y el resultado usa el tono compartido. El número y la celebración se muestran a partir del resultado confirmado. Ante pérdida del lienzo, el resumen común conserva ese resultado. La preferencia de movimiento reducido deja quieto el disco y muestra directamente el resultado.
 
-La alternancia automática se activa de forma explícita en el laboratorio. El selector manual y la acción de continuar preparan el premio siguiente y esperan una nueva orden. El historial conserva el identificador de juego por ronda. El Bloque C se reserva la integración oficial, la recuperación tras recarga y la persistencia por premio. Véase [la propuesta de integración oficial](#integración-oficial-en-el-bloque-c).
+La alternancia automática se activa de forma explícita en el laboratorio. El selector manual y la acción de continuar preparan el premio siguiente y esperan una nueva orden. El historial conserva el identificador de juego por ronda. Véase [la integración oficial](#presentación-oficial-y-recuperación-bloque-c) para la recuperación tras recarga y la persistencia por premio.
 
 ### Verificación local
 
@@ -153,3 +151,25 @@ La prueba de alineación lee la transformación aplicada a la rueda en treinta f
 Pasaron 27 recorridos de Playwright con Supabase simulado, incluidas las dos modalidades oficiales de incorporación. El estrés adicional con reloj real completó 25 premios y 24 relevos con cero muestras sin lienzo y cero ciclos activos al finalizar. Pasaron 56 pruebas de Node con PostgreSQL temporal, CORS y geometría, además de TypeScript, Vite y ESLint con la exclusión de `output/**`.
 
 En Edge headless con 150 números, ambos motores registraron 60,0 FPS y 16,8 ms p95 en dos muestras por juego. La esfera dio 30,0 FPS y 33,4 ms p95 en calidad baja. La prueba de rendimiento exige lecturas numéricas para detectar muestras incompletas. La revisión en el equipo de proyección permanece pendiente.
+
+## Presentación oficial y recuperación (Bloque C)
+
+La referencia de Git para la versión anterior es `origin/main` en `860958b`. El laboratorio ensaya en memoria. En la pestaña oficial, `Sorteo` adapta las consultas y los RPC de Supabase al controlador, al selector y a los mismos motores gráficos. La barra compartida vive dentro del elemento de pantalla completa. Si el navegador rechaza esa API, el mismo elemento pasa a una vista ampliada. El reloj visible pausa la fase y ambos motores conservan las posiciones. El contexto de audio se suspende durante la pausa.
+
+El motor anterior ya seleccionaba en PostgreSQL con `gen_random_bytes`, fijaba la muestra de candidatos y guardaba la extracción y el ganador en una transacción con bloqueo de rifa. Conserva la elegibilidad, incorporación de ventas, exclusión por persona o número, reglas de rondas y orden de premios. Antes, la interfaz conservaba el identificador de reintento en memoria y hacía una consulta separada para obtener el número. El nuevo RPC devuelve el número, la muestra y el identificador de extracción junto con el juego registrado.
+
+La migración 28 agrega la preferencia `rifa.juego_sorteo` y la metadata `extraccion_sorteo.juego_sorteo` y `presentada_en`. Las extracciones anteriores conservan sus valores y pueden aparecer sin etiqueta de juego. La preferencia queda separada del juego fijado en la primera ronda. El RPC de selección delega en el motor previo, conserva su idempotencia y marca la presentación pendiente antes de liberar el bloqueo. Hay una sola presentación pendiente por sorteo. La barrera impide abrir el premio siguiente, realizar otra extracción, cambiar el juego o cerrar mientras falte presentar el número, incluso al llamar al RPC anterior. La confirmación de presentación es idempotente. Las funciones con escrituras validan la propietaria mediante `bloquear_rifa`. Las consultas del resultado y el historial usan las políticas RLS existentes.
+
+El navegador conserva el identificador de la solicitud antes de enviarla. Si no llega la respuesta, puede consultar la ronda persistida o reintentar con el mismo identificador. Una respuesta tardía o una solicitud concurrente sobre la misma ronda queda sujeta al orden y a la unicidad que valida PostgreSQL. La reapertura reconstruye desde el historial la última extracción y permite confirmar un resultado ya guardado. Tras perder conexión con un número confirmado, la animación puede terminar localmente y la presentación queda pendiente de confirmar cuando se recupere el acceso.
+
+### Validación local del Bloque C
+
+`npm test` ejecutó 58 pruebas, incluidas dos conexiones reales a PostgreSQL temporal, una rifa completa por motor y compatibilidad con el historial anterior. En dos muestras por juego en Edge headless a 1280 × 720 con 150 números, ambos registraron 60,0 FPS en calidad alta. El intervalo p95 fue de 16,7–16,8 ms en la esfera y 16,8 ms en la ruleta, frente a 16,8 ms en ambos motores durante la auditoría del Bloque B. El heap instantáneo estuvo entre 24,7 y 24,8 MiB en la esfera y entre 26,2 y 26,3 MiB en la ruleta. Son lecturas de navegador y no incluyen memoria de GPU ni retención prolongada.
+
+En la corrida general de Edge pasaron 101 recorridos, dos mediciones optativas se ejecutaron aparte y dos recorridos de reservas requirieron actualizar sus aserciones al nuevo historial. Ambos pasaron al repetirlos en escritorio y móvil. El estrés con reloj real completó 25 premios y 24 cambios de juego sin muestras vacías ni ciclos activos al terminar. El heap tras recolección pasó de 9,08 a 11,38 MiB. El ensayo incluye la carga diferida de la ruleta y el historial generado.
+
+### Publicación y reversión del Bloque C
+
+1. Probar con un Supabase aislado y una rifa ficticia. Revisar en el equipo del evento la proyección, el audio, el selector y la recuperación. Verificar el estado antes de aprobar el despliegue.
+2. Después de autorización expresa, identificar el commit desplegado y respaldar el proyecto. Confirmar que no hay eventos en curso y que están aplicadas las migraciones hasta `20261203000100_recordatorios_pago.sql`. Aplicar completa `20261210000100_presentacion_sorteo.sql` y verificar los RPC y la lectura histórica con el frontend anterior.
+3. Publicar el frontend después de la migración. Durante una reversión, detener nuevas extracciones y recuperar y confirmar cada presentación pendiente desde el frontend nuevo. El control administrativo puede comprobar si hay pendientes con `select id_sorteo, id_extraccion from public.extraccion_sorteo where juego_sorteo is not null and presentada_en is null;`. Volver a publicar la compilación estable cuando no queden pendientes. Conservar el esquema aditivo y los registros oficiales.

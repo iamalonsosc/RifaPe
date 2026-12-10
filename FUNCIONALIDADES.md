@@ -25,7 +25,9 @@
 
 ## Presentación del sorteo oficial
 
-En el sorteo oficial, la tómbola presenta cada ganador nuevo con el mismo halo dorado y confeti del laboratorio. Un ganador ya registrado conserva el halo al volver a abrir la pantalla. La preferencia de movimiento reducido mantiene el halo estático.
+La pestaña **Sorteo** reúne los indicadores del evento, el escenario, los controles y un panel plegable de ganadores. Esfera y ruleta usan el mismo motor visual del laboratorio. El servidor guarda el juego por rifa y ronda. El juego del premio queda fijado al extraer su primer número. El historial identifica los juegos registrados y admite resultados anteriores sin etiqueta.
+
+La barra de pantalla completa permite operar el evento y se oculta tras tres segundos de inactividad cuando procede. Pausar congela el giro o la mezcla y conserva el número oficial. El selector solo prepara el premio siguiente. Al reabrir una rifa, **Continuar sorteo** recupera el estado guardado. Una solicitud incierta se consulta o se reintenta con su mismo identificador. El servidor exige presentar el resultado guardado antes de avanzar, cambiar el juego o cerrar el evento.
 
 ## Laboratorio de sorteos
 

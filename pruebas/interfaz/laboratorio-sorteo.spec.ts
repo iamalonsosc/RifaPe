@@ -330,8 +330,8 @@ for (const juego of ["Esfera de pelotas", "Ruleta de la suerte"] as const) {
         "1",
       );
       await page.waitForTimeout(3500);
-    await expect(lectura(page, "FPS actuales")).toHaveText(/^\d+\.\d+$/);
-    await expect(lectura(page, "Intervalo p95")).toHaveText(/^\d+\.\d+ ms$/);
+      await expect(lectura(page, "FPS actuales")).toHaveText(/^\d+\.\d+$/);
+      await expect(lectura(page, "Intervalo p95")).toHaveText(/^\d+\.\d+ ms$/);
       const valores = await Promise.all(
         [
           "FPS actuales",
@@ -875,7 +875,12 @@ test("Ruleta de tres rondas comparte celebración y sonidos y conserva el escena
   await page
     .getByRole("button", { name: "Pantalla completa", exact: true })
     .click();
-  await expect(cambiar).toBeHidden();
+  await cambiar.click();
+  const selectorCompleto = page
+    .locator(".escenario-lab:fullscreen")
+    .getByRole("dialog", { name: "Cambiar juego" });
+  await expect(selectorCompleto).toBeVisible();
+  await selectorCompleto.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.getByText(/^Número ganador ·/)).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath("ruleta-pantalla-completa.png"),
@@ -894,19 +899,15 @@ test("Ruleta de tres rondas comparte celebración y sonidos y conserva el escena
   expect(red).toEqual([]);
 });
 
-for (const [cantidad, alternar, regla] of [
-  [100, false, 1],
-  [150, false, 1],
-  [150, true, 1],
-  [150, true, 3],
+for (const [cantidad, juego, alternar, regla] of [
+  [100, "Esfera de pelotas", false, 1],
+  [100, "Ruleta de la suerte", false, 1],
+  [150, "Ruleta de la suerte", false, 1],
+  [150, "Esfera de pelotas", true, 1],
+  [150, "Esfera de pelotas", true, 3],
 ] as const) {
   test(
-    "Estrés de ruleta con " +
-      cantidad +
-      " números y alternancia " +
-      alternar +
-      " y regla " +
-      regla,
+    `Estrés con ${cantidad} números, ${juego}, alternancia ${alternar} y regla ${regla}`,
     async ({ page }) => {
       const red = await ingresar(page);
       const errores: string[] = [];
@@ -921,7 +922,7 @@ for (const [cantidad, alternar, regla] of [
         await page
           .getByLabel("Alternar juegos entre premios en modo automático")
           .check();
-      else await elegirJuego(page, "Ruleta de la suerte");
+      else if (juego === "Ruleta de la suerte") await elegirJuego(page, juego);
       await page.clock.install();
       await page.getByRole("button", { name: "Iniciar", exact: true }).click();
       await page
@@ -950,11 +951,7 @@ for (const [cantidad, alternar, regla] of [
         expect(new Set(rondas.map((x) => x.split(" · ")[2])).size).toBe(regla);
         for (const fila of rondas) {
           expect(fila).toContain("Premio " + (i + 1) + " ·");
-          expect(fila).toContain(
-            alternar && i % 2 === 0
-              ? "Esfera de pelotas"
-              : "Ruleta de la suerte",
-          );
+          expect(fila).toContain(alternar && i % 2 !== 0 ? "Ruleta de la suerte" : juego);
         }
         expect(rondas.at(-1)).toMatch(/· Ganador$/);
       }

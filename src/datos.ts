@@ -23,6 +23,7 @@ export interface MetodoPago {
   referencia: string;
 }
 export interface Rifa {
+  juego_sorteo?: "balls" | "wheel";
   tipo_metodo_pago?: TipoMetodoPago | null;
   nombre_metodo_pago?: string | null;
   referencia_pago?: string | null;
@@ -154,8 +155,10 @@ export async function filas<T>(
 export async function rpc<T = unknown>(
   nombre: string,
   parametros: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<T> {
-  const { data, error } = await db!.rpc(nombre, parametros);
+  const consulta = db!.rpc(nombre, parametros);
+  const { data, error } = await (signal ? consulta.abortSignal(signal) : consulta);
   if (error) throw Error(error.message);
   return data as T;
 }

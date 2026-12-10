@@ -4,6 +4,7 @@ import type { EscenaJuego, Juego, JuegoDisponible } from "./juegos-sorteo";
 
 function Esfera({
   activo,
+  pausada,
   elegibles,
   calidad,
   fotograma,
@@ -26,6 +27,7 @@ function Esfera({
       }
       ganadora={fotograma.fase === "resultado" && fotograma.ganador}
       confeti={confeti}
+      pausada={pausada}
       calidad={calidad}
       observacion={observacion}
       alError={alFallar}

@@ -27,6 +27,7 @@ export type FotogramaJuego =
 export interface EscenaJuego {
   /** La escena entrante puede preparar y pintar un fotograma estático antes de activarse. */
   activo: boolean;
+  pausada?: boolean;
   elegibles: readonly number[];
   calidad: Calidad;
   duracionMs: number;

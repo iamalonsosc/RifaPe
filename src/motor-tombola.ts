@@ -32,6 +32,7 @@ export class MotorTombola {
   private columnas = 1;
   private muestra?: readonly number[];
   private salida?: number;
+  private pausada = false;
   private mezcla = false;
   private calidad: Calidad = "automatica";
   private efectiva: Efectiva = "alta";
@@ -71,6 +72,7 @@ export class MotorTombola {
     mezcla: boolean,
     salida: number | undefined,
     calidad: Calidad,
+    pausada = false,
   ) {
     // Una consulta pendiente conserva el último conjunto. Una lista vacía sí lo sustituye.
     const cambio = muestra !== undefined && muestra !== this.muestra;
@@ -109,6 +111,10 @@ export class MotorTombola {
       this.calidad = calidad;
       this.efectiva = calidad === "automatica" ? "alta" : calidad;
       this.ventanaCuadros = this.ventanaMs = 0;
+    }
+    if (pausada !== this.pausada) {
+      this.pausada = pausada;
+      this.detener();
     }
     if (mezcla !== this.mezcla) {
       this.detener();
@@ -221,6 +227,7 @@ export class MotorTombola {
       this.textura &&
       !this.perdido &&
       this.mezcla &&
+      !this.pausada &&
       this.activas &&
       !document.hidden &&
       !this.movimiento.matches

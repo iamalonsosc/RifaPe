@@ -12,6 +12,7 @@ export function Tombola({
   confeti = false,
   alPintar,
   alError,
+  pausada = false,
   calidad = "automatica",
   observacion,
 }: {
@@ -22,6 +23,7 @@ export function Tombola({
   confeti?: boolean;
   alPintar?: (cantidad: number) => void;
   alError?: () => void;
+  pausada?: boolean;
   calidad?: Calidad;
   observacion?: ObservacionJuego;
 }) {
@@ -36,8 +38,8 @@ export function Tombola({
     };
   }, [alPintar, alError]);
   useLayoutEffect(() => {
-    motor.current?.actualizar(muestra, mezcla, salida, calidad);
-  }, [muestra, mezcla, salida, calidad, alPintar, alError]);
+    motor.current?.actualizar(muestra, mezcla, salida, calidad, pausada);
+  }, [muestra, mezcla, salida, calidad, pausada, alPintar, alError]);
   useLayoutEffect(() => {
     if (!observacion) return;
     observacion.montajes++;

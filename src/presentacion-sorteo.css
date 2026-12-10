@@ -1,0 +1,42 @@
+[data-presentacion] {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: auto;
+  padding: clamp(0.7rem, 3vw, 2rem);
+  padding-bottom: 6rem;
+  background: var(--bg);
+}
+[data-presentacion] .barra-sorteo {
+  position: fixed;
+  z-index: 4;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  border-radius: 0.9rem;
+  padding: 0.6rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  transition: opacity 180ms;
+}
+[data-presentacion]
+  .barra-sorteo:not([data-visible]):not(:hover):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+.mostrar-controles-sorteo {
+  position: fixed;
+  right: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 3;
+}
+[data-presentacion]:has(.barra-sorteo:is([data-visible], :hover, :focus-within))
+  .mostrar-controles-sorteo:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
+}
+[data-presentacion].escenario-lab .diagnostico-lab {
+  display: none;
+}

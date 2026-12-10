@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 10 de diciembre de 2026 · Juegos intercambiables, Bloque C local | Rediseño del sorteo oficial, pantalla completa con controles, pausa y reanudación, selección por rifa y juego en el historial. PostgreSQL mantiene el resultado oficial y bloquea el avance mientras quede una presentación pendiente. [Arquitectura](ARQUITECTURA.md#presentación-oficial-y-recuperación-bloque-c). |
 | 10 de diciembre de 2026 · Auditoría del Bloque B local | El reloj espera a que la pestaña esté visible incluso si vence un plazo antes del evento de visibilidad. El aviso de fallo queda en la escena afectada y desaparece al recuperarse el escenario. La revisión compara la flecha, el indicador y el contorno real del lienzo. |
 | 10 de diciembre de 2026 · Ruleta de la suerte, Bloque B local | El laboratorio incorpora una rueda horaria para hasta 150 números, alineada con el resultado del ensayo. Esfera y ruleta se intercambian entre premios y comparten el historial, los controles y la celebración. [Arquitectura y pruebas](ARQUITECTURA.md#ruleta-de-la-suerte-bloque-b). |
 | 10 de diciembre de 2026 · Auditoría del Bloque A local | El controlador cancela un relevo si se retira el permiso durante la transición y muestra el respaldo ante fallos al activar el juego. El contrato identifica la escena autorizada para animar. Playwright cubre ambos casos y comprueba la continuidad del lienzo al revelar el ganador. |

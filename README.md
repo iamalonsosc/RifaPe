@@ -36,8 +36,10 @@ En **SQL Editor → New query**, pega y ejecuta **un archivo completo a la vez**
 | 24 | 20261130000100_gestion_financiera.sql | Historial privado de costos y gastos, acuerdos y desembolsos de devolución |
 | 25 | 20261130000200_fuentes_reportes.sql | Consulta administrativa de reportes y totales de devolución en las fichas existentes |
 | 26 | 20261130000300_rendimiento_comercial.sql | Cotizaciones históricas e inventario para el rendimiento y la proyección comercial |
+| 27 | 20261203000100_recordatorios_pago.sql | Registro privado de recordatorios de pago |
+| 28 | 20261210000100_presentacion_sorteo.sql | Juego por rifa y extracción, confirmación de presentación y recuperación |
 
-Aplica las migraciones pendientes en orden hasta la 26. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
+Aplica las migraciones pendientes en orden hasta la 28. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
 
 Para WhatsApp abre un boleto, personaliza el mensaje y prepara la imagen. El selector del dispositivo permite elegir WhatsApp si admite archivos. También puedes descargar el PNG y adjuntarlo al mensaje preparado.
 
@@ -104,6 +106,21 @@ npm run test:interfaz -- laboratorio-sorteo incorporacion-sorteo
 ```
 
 Consulta las responsabilidades de cada módulo, el cálculo de la ruleta y los pasos de medición en [Arquitectura de juegos](ARQUITECTURA.md#ruleta-de-la-suerte-bloque-b). [Diagnóstico de la etapa 1](docs/SORTEO_ETAPA_1.md).
+
+### Probar el sorteo oficial con juegos intercambiables
+
+Usa un Supabase dedicado de pruebas, aplica los archivos de la tabla en orden y configura sus credenciales públicas en `.env.local`. Crea una rifa ficticia con premios y ventas pagadas. Abre **Sorteo**, elige un juego e inicia el sorteo oficial. Entra en pantalla completa y usa **Iniciar extracción**, **Pausar** y **Reanudar**. Tras revelar el número, continúa o abre el selector para el siguiente premio. Para comprobar una reapertura, recarga durante el giro y recupera el número guardado. Ante un resultado incierto, **Consultar estado** comprueba la ronda y **Reintentar la misma operación** conserva el identificador.
+
+Para probar en Windows sin cuenta de Supabase, instala las dependencias y ejecuta las verificaciones con PostgreSQL temporal y Auth simulado.
+
+```powershell
+npm ci
+npm test
+$env:CANAL_NAVEGADOR = 'msedge'
+npm run test:interfaz -- presentacion-oficial incorporacion-sorteo laboratorio-sorteo --headed
+```
+
+La integración y el orden de publicación y reversión se describen en [Arquitectura](ARQUITECTURA.md#presentación-oficial-y-recuperación-bloque-c).
 
 ## 5. Desplegar en Cloudflare Pages
 

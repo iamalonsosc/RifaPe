@@ -90,7 +90,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
       };
     if (ruta.endsWith("/extraer_numero_sorteo")) {
       sorteado = true;
-      data = { es_ganadora: true, id_numero_rifa: "7", numeros_elegibles: Array.from({ length: 62 }, (_, i) => i + 1) };
+      data = { id_extraccion: "primera", id_premio_rifa: "premio", orden_extraccion: 1, es_ganadora: true, id_numero_rifa: "7", numeros_elegibles: Array.from({ length: 62 }, (_, i) => i + 1) };
     }
     if (iniciado && ruta.endsWith("/sorteo")) data = [{ id_sorteo: "oficial" }];
     if (iniciado && ruta.endsWith("/vw_premios_rifa"))
@@ -764,13 +764,13 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
   await pantalla.getByRole("button", { name: "Sortear", exact: true }).click();
   await expect(pantalla.getByText("Mezclando los números…")).toBeVisible();
   await expect(
-    pantalla.getByRole("button", { name: "Procesando…" }),
-  ).toBeDisabled();
+    pantalla.getByRole("button", { name: "Pausar", exact: true }),
+  ).toBeVisible();
   await pantalla
     .locator(".maquina")
     .screenshot({ path: test.info().outputPath("mezcla.png") });
   await expect(pantalla.locator(".salida-oficial")).toHaveText("007");
-  await expect(observadora.locator(".transmision .bola")).toContainText("007 · Alonso");
+  await expect(observadora.locator(".resultado-oficial")).toContainText(/007\s*Alonso/);
   for (const vista of [page, observadora]) {
     const halo = vista.locator(".salida-oficial .celebracion-pelota");
     await expect(halo).not.toHaveCSS("box-shadow", "none");
@@ -789,7 +789,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     pantalla.getByRole("button", { name: "Sortear", exact: true }),
   ).toHaveCount(0);
   await expect(
-    pantalla.locator(".bola").filter({ hasText: "007 · Alonso" }),
+    pantalla.locator(".resultado-oficial").filter({ hasText: /007\s*Alonso/ }),
   ).toBeVisible();
   await expect(
     pantalla.getByRole("heading", { name: "Ventilador" }),
@@ -802,7 +802,7 @@ test("Inicio de sesión, rifa, navegación y tema en móvil", async ({ page }) =
     pantalla.getByRole("heading", { name: "Cafetera" }),
   ).toBeVisible();
   await expect(
-    pantalla.locator(".bola").filter({ hasText: "007 · Alonso" }),
+    pantalla.locator(".resultado-oficial").filter({ hasText: /007\s*Alonso/ }),
   ).toHaveCount(0);
   if (await page.getByRole("button", { name: "Abrir menú" }).isVisible())
     await page.getByRole("button", { name: "Abrir menú" }).click();
