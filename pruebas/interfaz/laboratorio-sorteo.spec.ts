@@ -330,6 +330,8 @@ for (const juego of ["Esfera de pelotas", "Ruleta de la suerte"] as const) {
         "1",
       );
       await page.waitForTimeout(3500);
+    await expect(lectura(page, "FPS actuales")).toHaveText(/^\d+\.\d+$/);
+    await expect(lectura(page, "Intervalo p95")).toHaveText(/^\d+\.\d+ ms$/);
       const valores = await Promise.all(
         [
           "FPS actuales",
@@ -1044,6 +1046,15 @@ test("Ruleta pausa el reloj al ocultarse y conserva el resultado ante un fallo g
     page.getByText("Número ganador · 031", { exact: true }),
   ).toBeVisible({ timeout: 7500 });
   await expect(page.locator(".historial-lab li")).toHaveCount(1);
+  await elegirJuego(page, "Esfera de pelotas");
+  await expect(page.getByLabel("149 pelotas en la esfera")).toBeVisible();
+  await expect(
+    page
+      .getByRole("alert")
+      .filter({ hasText: "La animación no está disponible" }),
+  ).toHaveCount(0);
+  await expect(lectura(page, "Errores detectados")).toHaveText("1");
+  await expect(page.locator(".historial-lab li")).toHaveCount(1);
   expect(red).toEqual([]);
 });
 
@@ -1109,5 +1120,119 @@ test("Estrés de 25 premios alternados con animación y reloj reales", async ({
   );
   await cdp.detach();
   expect(errores).toEqual([]);
+  expect(red).toEqual([]);
+});
+
+test("El plazo de salida no revela el resultado antes de recibir la señal de visibilidad", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  await page.getByLabel("Sonido").uncheck();
+  await elegirJuego(page, "Ruleta de la suerte");
+  await page.evaluate(() => {
+    Math.random = () => 0.45;
+  });
+  await page.clock.install();
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  await page.getByRole("button", { name: "Girar ruleta" }).click();
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => true,
+    });
+  });
+  await page.clock.runFor(1500);
+  await expect(page.locator(".historial-lab li")).toHaveCount(0);
+  await expect(numeroRuleta(page)).not.toHaveText("046");
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.clock.runFor(800);
+  await expect(page.locator(".historial-lab li")).toHaveCount(1);
+  await expect(numeroRuleta(page)).toHaveText("046");
+  expect(red).toEqual([]);
+});
+
+test("La flecha y el indicador coinciden en fotogramas reales con candidatos no consecutivos", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await page
+    .getByRole("combobox", { name: "Números", exact: true })
+    .selectOption("50");
+  await page.getByLabel("Duración de extracción (s)").fill("2");
+  await page.getByLabel("Sonido").uncheck();
+  await elegirJuego(page, "Ruleta de la suerte");
+  await page.evaluate(() => {
+    Math.random = () => 0.5;
+  });
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  const girar = page.getByRole("button", { name: "Girar ruleta" });
+  await girar.click();
+  await expect(numeroRuleta(page)).toHaveText("026");
+  await expect(page.locator(".historial-lab li")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Continuar con el mismo juego" })
+    .click();
+  await expect(disco(page)).toHaveAttribute(
+    "aria-label",
+    "49 segmentos elegibles",
+  );
+  await page.evaluate(() => {
+    Math.random = () => 0.62;
+  });
+  await girar.click();
+  const datos = await disco(page).evaluate(async (elemento) => {
+    const canvas = elemento as HTMLCanvasElement;
+    const salida = canvas.closest(".ruleta")!.querySelector("output")!;
+    const elegibles = Array.from({ length: 50 }, (_, i) => i + 1).filter(
+      (n) => n !== 26,
+    );
+    const vistos = new Set<number>();
+    let diferencias = 0;
+    for (let i = 0; i < 30; i++) {
+      await new Promise(requestAnimationFrame);
+      const matriz = new DOMMatrix(getComputedStyle(canvas).transform);
+      const punto = matriz.inverse().transformPoint(new DOMPoint(0, -1));
+      const vueltas =
+        (Math.atan2(punto.y, punto.x) + Math.PI / 2) / (2 * Math.PI);
+      const indice =
+        (Math.round(vueltas * elegibles.length) + elegibles.length) %
+        elegibles.length;
+      const esperado = elegibles[indice];
+      vistos.add(esperado);
+      if (Number(salida.value) !== esperado) diferencias++;
+    }
+    return { distintos: vistos.size, diferencias };
+  });
+  expect(datos.distintos).toBeGreaterThan(4);
+  expect(datos.diferencias).toBe(0);
+  await expect(page.locator(".historial-lab li")).toHaveCount(2);
+  await expect(numeroRuleta(page)).toHaveText("032");
+  const bordeBajoFlecha = await disco(page).evaluate((elemento) => {
+    const canvas = elemento as HTMLCanvasElement;
+    const matriz = new DOMMatrix(getComputedStyle(canvas).transform);
+    const punto = matriz
+      .inverse()
+      .transformPoint(new DOMPoint(0, -0.462 * canvas.width));
+    const x = Math.round(punto.x + canvas.width / 2);
+    const y = Math.round(punto.y + canvas.height / 2);
+    const pixeles = canvas
+      .getContext("2d")!
+      .getImageData(x - 1, y - 1, 3, 3).data;
+    for (let i = 0; i < pixeles.length; i += 4) {
+      if (
+        pixeles[i] >= 248 &&
+        pixeles[i + 1] >= 220 &&
+        pixeles[i + 2] >= 135 &&
+        pixeles[i + 2] <= 165
+      )
+        return true;
+    }
+    return false;
+  });
+  expect(bordeBajoFlecha).toBe(true);
   expect(red).toEqual([]);
 });

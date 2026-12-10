@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 10 de diciembre de 2026 · Auditoría del Bloque B local | El reloj espera a que la pestaña esté visible incluso si vence un plazo antes del evento de visibilidad. El aviso de fallo queda en la escena afectada y desaparece al recuperarse el escenario. La revisión compara la flecha, el indicador y el contorno real del lienzo. |
 | 10 de diciembre de 2026 · Ruleta de la suerte, Bloque B local | El laboratorio incorpora una rueda horaria para hasta 150 números, alineada con el resultado del ensayo. Esfera y ruleta se intercambian entre premios y comparten el historial, los controles y la celebración. [Arquitectura y pruebas](ARQUITECTURA.md#ruleta-de-la-suerte-bloque-b). |
 | 10 de diciembre de 2026 · Auditoría del Bloque A local | El controlador cancela un relevo si se retira el permiso durante la transición y muestra el respaldo ante fallos al activar el juego. El contrato identifica la escena autorizada para animar. Playwright cubre ambos casos y comprueba la continuidad del lienzo al revelar el ganador. |
 | 9 de diciembre de 2026 · Juegos intercambiables, Bloque A local | El laboratorio permite elegir la esfera desde un catálogo, conserva el progreso entre premios y registra el juego por extracción. El controlador prepara el relevo y recupera la escena previa si falla la carga. La ruleta aparece deshabilitada. [Arquitectura y pruebas](ARQUITECTURA.md#juegos-intercambiables-bloque-a). |

@@ -43,6 +43,12 @@ function relojVisible() {
       if (!proximo) return;
       timer = window.setTimeout(
         () => {
+          // El plazo puede vencer antes de que se despache visibilitychange.
+          if (document.hidden) {
+            acumulado = Math.min(leer(), proximo.ms);
+            desde = undefined;
+            return;
+          }
           paso++;
           proximo.ejecutar();
           if (paso < pasos.length) programar();
@@ -433,7 +439,7 @@ export default function Laboratorio() {
               elegiblesPendientes={participantes}
               alFallar={() => {
                 informar(undefined);
-                fallo("La animación no está disponible.");
+                registrar((f) => ({ ...f, total: f.total + 1 }));
               }}
               escena={{
                 elegibles: elegiblesEscena,

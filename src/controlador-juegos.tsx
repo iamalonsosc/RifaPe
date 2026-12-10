@@ -238,6 +238,7 @@ function CapaJuego({
   const respaldo = (
     <div className="juego-estatico">
       <img src={montaje.juego.imagen} alt="" width="240" height="144" />
+      <p role="alert">La animación no está disponible.</p>
       <p>El resultado se conserva en el ensayo.</p>
     </div>
   );
