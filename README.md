@@ -85,7 +85,7 @@ Abre la dirección que indica Vite. Entra con tu cuenta, crea una rifa y agrega 
 
 ### Probar el laboratorio de sorteos
 
-Ejecuta `npm run dev` con las variables de un Supabase local o de pruebas. Ingresa con un perfil de administradora autorizado y abre **Laboratorio de sorteos** en el menú o visita `/admin/simulador-sorteo` en el puerto que indique Vite. Abre **Cambiar juego** para revisar el catálogo. Pulsa **Iniciar** y después **Extraer pelota**. Tras confirmar un ganador, elige **Continuar con el mismo juego** o **Cambiar juego** para preparar el siguiente premio y pulsa **Extraer pelota** cuando esté listo. El ensayo conserva el modo **Extracciones automáticas** como opción explícita. El simulador genera sus números, premios e historial en memoria.
+Ejecuta `npm run dev` con las variables de un Supabase local o de pruebas. Ingresa con un perfil de administradora autorizado y abre **Laboratorio de sorteos** en el menú o visita `/admin/simulador-sorteo` en el puerto que indique Vite. Abre **Cambiar juego**, selecciona **Esfera de pelotas** o **Ruleta de la suerte** y confirma. Pulsa **Iniciar** y después **Extraer pelota** o **Girar ruleta**, según el juego. Tras confirmar un ganador, elige **Continuar con el mismo juego** o **Cambiar juego** para preparar el siguiente premio y pulsa el botón de extracción cuando esté listo. Para una simulación de 25 premios alternados, deja 150 números, marca **Alternar juegos entre premios en modo automático**, pulsa **Iniciar** y activa **Extracciones automáticas**. El simulador genera sus números, premios e historial en memoria.
 
 También puedes hacer una revisión interactiva sin cuenta ni proyecto de Supabase. Instala las dependencias con `npm ci` y usa este comando desde PowerShell con Microsoft Edge instalado. Playwright iniciará sesión con un perfil simulado y pausará el navegador en el laboratorio. Reanuda el inspector al terminar para cerrar la prueba.
 
@@ -103,7 +103,7 @@ $env:CANAL_NAVEGADOR = 'msedge'
 npm run test:interfaz -- laboratorio-sorteo incorporacion-sorteo
 ```
 
-Consulta las responsabilidades de cada módulo, los pasos de la medición local y la propuesta para la ruleta en [Arquitectura de juegos](ARQUITECTURA.md#juegos-intercambiables-bloque-a). [Diagnóstico de la etapa 1](docs/SORTEO_ETAPA_1.md).
+Consulta las responsabilidades de cada módulo, el cálculo de la ruleta y los pasos de medición en [Arquitectura de juegos](ARQUITECTURA.md#ruleta-de-la-suerte-bloque-b). [Diagnóstico de la etapa 1](docs/SORTEO_ETAPA_1.md).
 
 ## 5. Desplegar en Cloudflare Pages
 

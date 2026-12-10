@@ -20,7 +20,8 @@ export interface ObservacionJuego {
 }
 
 export type FotogramaJuego =
-  | { fase: "reposo" | "mezcla" }
+  | { fase: "reposo" }
+  | { fase: "mezcla"; numero?: number }
   | { fase: "salida" | "resultado"; numero: number; ganador: boolean };
 
 export interface EscenaJuego {
@@ -31,6 +32,9 @@ export interface EscenaJuego {
   duracionMs: number;
   fotograma: FotogramaJuego;
   confeti: boolean;
+  transcurrido?: () => number;
+  memoria?: Map<string, number>;
+  sonar?: (evento: "inicio" | "paso") => void;
   alPreparar: () => void;
   alFallar: () => void;
   observacion?: ObservacionJuego;

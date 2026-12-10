@@ -1,4 +1,29 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+
+function tono(
+  ctx: AudioContext,
+  frecuencia: number,
+  amplitud: number,
+  segundos: number,
+) {
+  const oscilador = ctx.createOscillator();
+  const volumen = ctx.createGain();
+  oscilador.frequency.value = frecuencia;
+  volumen.gain.setValueAtTime(amplitud, ctx.currentTime);
+  volumen.gain.exponentialRampToValueAtTime(
+    0.001,
+    ctx.currentTime + segundos * 0.9,
+  );
+  oscilador.connect(volumen).connect(ctx.destination);
+  oscilador.start();
+  oscilador.stop(ctx.currentTime + segundos);
+  function desconectar() {
+    oscilador.disconnect();
+    volumen.disconnect();
+  }
+  oscilador.onended = desconectar;
+  return desconectar;
+}
 
 export function useSonidoSorteo(
   sonido: boolean,
@@ -7,6 +32,7 @@ export function useSonidoSorteo(
   alFallar: (mensaje: string) => void,
 ) {
   const audio = useRef<AudioContext | null>(null);
+  const ultimoPaso = useRef(-Infinity);
   function prepararAudio() {
     try {
       audio.current ??= new AudioContext();
@@ -17,32 +43,38 @@ export function useSonidoSorteo(
       alFallar("Sonido no disponible.");
     }
   }
+  const sonar = useCallback(
+    (evento: "inicio" | "paso") => {
+      const ctx = audio.current;
+      if (!sonido || ctx?.state !== "running") return;
+      if (evento === "paso" && ctx.currentTime - ultimoPaso.current < 0.055)
+        return;
+      ultimoPaso.current = ctx.currentTime;
+      try {
+        if (evento === "inicio") tono(ctx, 390, 0.035, 0.075);
+        else tono(ctx, 560, 0.018, 0.033);
+      } catch {
+        // El audio es decorativo y nunca interrumpe la extracción.
+      }
+    },
+    [sonido],
+  );
+
   useEffect(
     () => () => {
-      if (audio.current) void audio.current.close();
+      if (audio.current) void audio.current.close().catch(() => {});
       audio.current = null;
     },
     [],
   );
   useEffect(() => {
-    if (!resultado || !sonido || audio.current?.state !== "running") return;
-    const ctx = audio.current,
-      tono = ctx.createOscillator(),
-      volumen = ctx.createGain();
-    tono.frequency.value = ganadora ? 784 : 440;
-    volumen.gain.setValueAtTime(0.055, ctx.currentTime);
-    volumen.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
-    tono.connect(volumen).connect(ctx.destination);
-    tono.start();
-    tono.stop(ctx.currentTime + 0.2);
-    tono.onended = () => {
-      tono.disconnect();
-      volumen.disconnect();
-    };
-    return () => {
-      tono.disconnect();
-      volumen.disconnect();
-    };
+    const ctx = audio.current;
+    if (!resultado || !sonido || ctx?.state !== "running") return;
+    try {
+      return tono(ctx, ganadora ? 784 : 440, 0.055, 0.2);
+    } catch {
+      // El resultado permanece disponible aunque falle el audio.
+    }
   }, [resultado, sonido, ganadora]);
-  return prepararAudio;
+  return { prepararAudio, sonar };
 }

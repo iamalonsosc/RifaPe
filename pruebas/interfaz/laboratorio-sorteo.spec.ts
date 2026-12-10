@@ -125,7 +125,7 @@ test("Cantidades, controles y reinicio durante la extracción", async ({
     await page.getByRole("button", { name: "Extraer pelota" }).click();
     await page.getByRole("button", { name: "Reiniciar" }).click();
   }
-  await expect(lectura(page, "Remontajes de la esfera")).toHaveText("7");
+  await expect(lectura(page, "Remontajes gráficos")).toHaveText("7");
   await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
   await expect(page.locator(".historial-lab")).toHaveCount(0);
   expect(red).toEqual([]);
@@ -172,7 +172,7 @@ for (const regla of [1, 3]) {
       await expect(lectura(page, "Ciclos de animación activos")).toHaveText(
         "0",
       );
-      await expect(lectura(page, "Remontajes de la esfera")).toHaveText("0");
+      await expect(lectura(page, "Remontajes gráficos")).toHaveText("0");
       expect(red).toEqual([]);
     },
   );
@@ -299,32 +299,52 @@ test("150 pelotas, redimensión, pantalla completa, visibilidad y calidad", asyn
   expect(red).toEqual([]);
 });
 
-test("Muestra local de rendimiento con 150 pelotas", async ({ page }) => {
-  test.skip(process.env.RIFAPES_MEDIR_LAB !== "1", "Medición local optativa");
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await ingresar(page);
-  await page
-    .getByRole("combobox", { name: "Números", exact: true })
-    .selectOption("150");
-  await page.getByLabel("Duración de extracción (s)").fill("15");
-  await page.getByLabel("Sonido").uncheck();
-  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
-  await page.getByRole("button", { name: "Extraer pelota" }).click();
-  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("1");
-  await page.waitForTimeout(3500);
-  const valores = await Promise.all(
-    [
-      "FPS actuales",
-      "Intervalo p95",
-      "Calidad efectiva",
-      "Memoria JS de la página",
-    ].map(async (nombre) => [
-      nombre,
-      await lectura(page, nombre).textContent(),
-    ]),
+for (const juego of ["Esfera de pelotas", "Ruleta de la suerte"] as const) {
+  test(
+    "Muestra local de rendimiento con 150 números · " + juego,
+    async ({ page }) => {
+      test.skip(
+        process.env.RIFAPES_MEDIR_LAB !== "1",
+        "Medición local optativa",
+      );
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await ingresar(page);
+      await page
+        .getByRole("combobox", { name: "Números", exact: true })
+        .selectOption("150");
+      await page.getByLabel("Duración de extracción (s)").fill("15");
+      await page.getByLabel("Sonido").uncheck();
+      if (juego === "Ruleta de la suerte") await elegirJuego(page, juego);
+      if (process.env.RIFAPES_CALIDAD_LAB)
+        await page
+          .getByLabel("Calidad gráfica")
+          .selectOption(process.env.RIFAPES_CALIDAD_LAB);
+      await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+      await page
+        .getByRole("button", {
+          name:
+            juego === "Esfera de pelotas" ? "Extraer pelota" : "Girar ruleta",
+        })
+        .click();
+      await expect(lectura(page, "Ciclos de animación activos")).toHaveText(
+        "1",
+      );
+      await page.waitForTimeout(3500);
+      const valores = await Promise.all(
+        [
+          "FPS actuales",
+          "Intervalo p95",
+          "Calidad efectiva",
+          "Memoria JS de la página",
+        ].map(async (nombre) => [
+          nombre,
+          await lectura(page, nombre).textContent(),
+        ]),
+      );
+      console.log(JSON.stringify({ juego, ...Object.fromEntries(valores) }));
+    },
   );
-  console.log(JSON.stringify(Object.fromEntries(valores)));
-});
+}
 
 test("Selector entre premios, teclado e inicio manual", async ({ page }) => {
   const red = await ingresar(page);
@@ -342,13 +362,13 @@ test("Selector entre premios, teclado e inicio manual", async ({ page }) => {
   await cambiar.press("Enter");
   await expect(dialogo).toBeVisible();
   await expect(
-    dialogo.getByRole("radio", { name: "Ruleta circular" }),
-  ).toBeDisabled();
+    dialogo.getByRole("radio", { name: "Ruleta de la suerte" }),
+  ).toBeEnabled();
   await expect(
     dialogo.getByRole("radio", { name: "Esfera de pelotas" }),
   ).toBeChecked();
   await expect(dialogo.getByText("Juego actual")).toBeVisible();
-  await expect(dialogo.getByText("Próximamente")).toBeVisible();
+  await expect(dialogo.getByText("Disponible", { exact: true })).toHaveCount(2);
   expect(
     await dialogo
       .locator("img")
@@ -630,5 +650,464 @@ test("La esfera conserva un lienzo pintado durante la mezcla y la revelación", 
   expect(muestras.salida).toBeGreaterThan(3);
   expect(muestras.resultado).toBe(3);
   expect(muestras.vacias).toBe(0);
+  expect(red).toEqual([]);
+});
+
+async function elegirJuego(
+  page: Page,
+  juego: "Esfera de pelotas" | "Ruleta de la suerte",
+) {
+  await page.getByRole("button", { name: "Cambiar juego" }).click();
+  const selector = page.getByRole("dialog", { name: "Cambiar juego" });
+  await selector.getByRole("radio", { name: juego }).check();
+  await selector.getByRole("button", { name: "Confirmar juego" }).click();
+  await expect(page.locator(".visor-juegos")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+}
+
+const disco = (page: Page) => page.locator(".ruleta canvas");
+const numeroRuleta = (page: Page) => page.getByLabel("Número bajo la flecha");
+const leerAngulo = (page: Page) =>
+  disco(page).evaluate((canvas) =>
+    Number((canvas as HTMLCanvasElement).style.transform.slice(7, -4)),
+  );
+
+test("Ruleta alinea el indicador y conserva el ángulo con 10 a 150 números", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByLabel("Sonido").uncheck();
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  await elegirJuego(page, "Ruleta de la suerte");
+  await page.evaluate(() => {
+    Math.random = () => 0.5;
+  });
+  for (const cantidad of [10, 25, 50, 75, 100, 125, 150]) {
+    const esperado = Math.floor(cantidad / 2) + 1;
+    await page
+      .getByRole("combobox", { name: "Números", exact: true })
+      .selectOption(String(cantidad));
+    await expect(disco(page)).toHaveAttribute(
+      "aria-label",
+      cantidad + " segmentos elegibles",
+    );
+    await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Girar ruleta" })
+      .dblclick({ force: true });
+    await expect(page.locator(".historial-lab li")).toHaveCount(1);
+    await expect(numeroRuleta(page)).toHaveText(
+      String(esperado).padStart(3, "0"),
+    );
+    await expect(disco(page)).toHaveAttribute("data-segmento-ganador", "");
+    const angulo = await leerAngulo(page);
+    const indice =
+      ((Math.round((-angulo / (2 * Math.PI)) * cantidad) % cantidad) +
+        cantidad) %
+      cantidad;
+    expect(indice + 1).toBe(esperado);
+    if (cantidad === 50) {
+      await page
+        .getByRole("button", { name: "Pantalla completa", exact: true })
+        .click();
+      await page
+        .locator(".transmision")
+        .screenshot({ path: test.info().outputPath("ruleta-50-numeros.png") });
+      await page
+        .getByRole("button", { name: "Salir de pantalla completa" })
+        .click();
+    }
+    await page
+      .getByRole("button", { name: "Continuar con el mismo juego" })
+      .click();
+    await expect(disco(page)).toHaveAttribute(
+      "aria-label",
+      cantidad - 1 + " segmentos elegibles",
+    );
+    expect(await leerAngulo(page)).toBe(angulo);
+    await expect(page.locator(".historial-lab li")).toHaveCount(1);
+    await page.getByRole("button", { name: "Reiniciar" }).click();
+    await expect(page.locator(".historial-lab li")).toHaveCount(0);
+  }
+  expect(red).toEqual([]);
+});
+
+test("Relevo visible esfera a ruleta y vuelta conserva premio, exclusiones e historial", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  const errores: string[] = [];
+  page.on("pageerror", (error) => errores.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  await page.getByRole("button", { name: "Extraer pelota" }).click();
+  await expect(page.locator(".historial-lab li")).toHaveCount(1);
+  await page.getByRole("button", { name: "Cambiar juego" }).click();
+  const selector = page.getByRole("dialog", { name: "Cambiar juego" });
+  await selector.getByRole("radio", { name: "Ruleta de la suerte" }).check();
+  await selector.screenshot({
+    path: test.info().outputPath("selector-dos-juegos.png"),
+  });
+  await selector.getByRole("button", { name: "Cancelar" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Premio 1 de 25" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Cambiar juego" }).click();
+  await selector.getByRole("radio", { name: "Ruleta de la suerte" }).check();
+  await selector.getByRole("button", { name: "Confirmar juego" }).click();
+  await expect(page.locator(".visor-juegos")).toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect(
+    page.getByRole("button", { name: "Continuar con el mismo juego" }),
+  ).toBeDisabled();
+  const capas = await page.locator(".visor-juegos").evaluate(async (visor) => {
+    let muestras = 0,
+      vacias = 0,
+      dobles = 0;
+    while (visor.getAttribute("aria-busy") === "true" && muestras < 50) {
+      await new Promise((r) => setTimeout(r, 15));
+      const activas = visor.querySelectorAll(
+        ".capa-juego:not(.entrante) canvas",
+      );
+      muestras++;
+      if (!activas.length) vacias++;
+      if (activas.length > 1) dobles++;
+    }
+    return { muestras, vacias, dobles };
+  });
+  expect(capas.muestras).toBeGreaterThan(3);
+  expect(capas.vacias + capas.dobles).toBe(0);
+  await expect(
+    page.getByRole("heading", { name: "Premio 2 de 25" }),
+  ).toBeVisible();
+  await expect(disco(page)).toHaveAttribute(
+    "aria-label",
+    "99 segmentos elegibles",
+  );
+  await expect(page.locator(".historial-lab li")).toHaveCount(1);
+  await page.getByRole("button", { name: "Girar ruleta" }).click();
+  await expect(page.locator(".historial-lab li")).toHaveCount(2);
+  const final = await leerAngulo(page);
+  const canvas = await disco(page).elementHandle();
+  await elegirJuego(page, "Ruleta de la suerte");
+  expect(await canvas!.evaluate((e) => e.isConnected)).toBe(true);
+  expect(await leerAngulo(page)).toBe(final);
+  await page.getByRole("button", { name: "Girar ruleta" }).click();
+  await expect(page.locator(".historial-lab li")).toHaveCount(3);
+  const guardado = await leerAngulo(page);
+  await elegirJuego(page, "Esfera de pelotas");
+  await expect(page.getByLabel("97 pelotas en la esfera")).toBeVisible();
+  await elegirJuego(page, "Ruleta de la suerte");
+  await expect(disco(page)).toHaveAttribute(
+    "aria-label",
+    "97 segmentos elegibles",
+  );
+  expect(await leerAngulo(page)).toBe(guardado);
+  await expect(page.locator(".historial-lab li")).toHaveCount(3);
+  await expect(page.locator(".historial-lab li[data-juego=wheel]")).toHaveCount(
+    2,
+  );
+  expect(errores).toEqual([]);
+  expect(red).toEqual([]);
+});
+
+test("Ruleta de tres rondas comparte celebración y sonidos y conserva el escenario en pantalla completa", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Duración de extracción (s)").fill("1");
+  await page.getByLabel("Regla de extracción").selectOption("3");
+  await elegirJuego(page, "Ruleta de la suerte");
+  const tonos = await page.evaluateHandle(() => {
+    const frecuencias: number[] = [];
+    const iniciar = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      frecuencias.push(this.frequency.value);
+      return iniciar.apply(this, args);
+    };
+    return frecuencias;
+  });
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  const cambiar = page.getByRole("button", { name: "Cambiar juego" });
+  const girar = page.getByRole("button", { name: "Girar ruleta" });
+  for (const ronda of [1, 2, 3]) {
+    await girar.click();
+    await expect(cambiar).toBeDisabled();
+    await expect(page.locator(".historial-lab li")).toHaveCount(ronda);
+    if (ronda < 3) {
+      await expect(
+        page.getByText("Extracción no válida", { exact: true }),
+      ).toBeVisible();
+      await expect(cambiar).toBeDisabled();
+      await expect(page.locator(".ruleta .celebracion-pelota")).toHaveCount(0);
+    }
+  }
+  await expect(cambiar).toBeEnabled();
+  await expect(page.locator(".ruleta .celebracion-pelota i")).toHaveCount(26);
+  await page.locator(".transmision").screenshot({
+    path: test.info().outputPath("ruleta-celebracion-movil.png"),
+  });
+  expect(
+    await tonos.evaluate(
+      (f) =>
+        f.includes(390) &&
+        f.includes(560) &&
+        f.includes(440) &&
+        f.includes(784),
+    ),
+  ).toBe(true);
+  await page.getByLabel("Confeti").uncheck();
+  await expect(page.locator(".ruleta .celebracion-pelota i")).toHaveCount(0);
+  const canvas = await disco(page).elementHandle();
+  const angulo = await leerAngulo(page);
+  await page
+    .getByRole("button", { name: "Pantalla completa", exact: true })
+    .click();
+  await expect(cambiar).toBeHidden();
+  await expect(page.getByText(/^Número ganador ·/)).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("ruleta-pantalla-completa.png"),
+  });
+  await page
+    .getByRole("button", { name: "Salir de pantalla completa" })
+    .click();
+  await page.getByRole("button", { name: "Cambiar tema" }).click();
+  expect(await canvas!.evaluate((c) => c.isConnected)).toBe(true);
+  expect(await leerAngulo(page)).toBe(angulo);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(red).toEqual([]);
+});
+
+for (const [cantidad, alternar, regla] of [
+  [100, false, 1],
+  [150, false, 1],
+  [150, true, 1],
+  [150, true, 3],
+] as const) {
+  test(
+    "Estrés de ruleta con " +
+      cantidad +
+      " números y alternancia " +
+      alternar +
+      " y regla " +
+      regla,
+    async ({ page }) => {
+      const red = await ingresar(page);
+      const errores: string[] = [];
+      page.on("pageerror", (error) => errores.push(error.message));
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.getByLabel("Sonido").uncheck();
+      await page
+        .getByRole("combobox", { name: "Números", exact: true })
+        .selectOption(String(cantidad));
+      await page.getByLabel("Regla de extracción").selectOption(String(regla));
+      if (alternar)
+        await page
+          .getByLabel("Alternar juegos entre premios en modo automático")
+          .check();
+      else await elegirJuego(page, "Ruleta de la suerte");
+      await page.clock.install();
+      await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+      await page
+        .getByRole("button", { name: "Extracciones automáticas" })
+        .click();
+      const filas = page.locator(".historial-lab li");
+      await expect
+        .poll(
+          async () => {
+            await page.clock.runFor(2000);
+            return filas.count();
+          },
+          { timeout: 26000, intervals: [0] },
+        )
+        .toBe(25 * regla);
+      const historico = (await filas.allTextContents()).reverse();
+      expect(
+        new Set(
+          historico
+            .filter((x) => x.endsWith("· Ganador"))
+            .map((x) => x.split(" · ")[2]),
+        ).size,
+      ).toBe(25);
+      for (let i = 0; i < 25; i++) {
+        const rondas = historico.slice(i * regla, (i + 1) * regla);
+        expect(new Set(rondas.map((x) => x.split(" · ")[2])).size).toBe(regla);
+        for (const fila of rondas) {
+          expect(fila).toContain("Premio " + (i + 1) + " ·");
+          expect(fila).toContain(
+            alternar && i % 2 === 0
+              ? "Esfera de pelotas"
+              : "Ruleta de la suerte",
+          );
+        }
+        expect(rondas.at(-1)).toMatch(/· Ganador$/);
+      }
+      await expect(
+        page.getByText("Ensayo terminado", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Cambiar juego" }),
+      ).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: /Girar ruleta|Extraer pelota/ }),
+      ).toBeDisabled();
+      await expect(lectura(page, "Ciclos de animación activos")).toHaveText(
+        "0",
+      );
+      expect(errores).toEqual([]);
+      expect(red).toEqual([]);
+    },
+  );
+}
+
+test("Cambios repetidos sin extraer y recuperación si falla la carga de la ruleta", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  const importar = "**/src/ruleta.tsx";
+  await page.route(importar, (ruta) => ruta.abort());
+  await page.getByRole("button", { name: "Cambiar juego" }).click();
+  await page.getByRole("radio", { name: "Ruleta de la suerte" }).check();
+  await page.getByRole("button", { name: "Confirmar juego" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Se conserva el escenario anterior",
+  );
+  await expect(page.getByLabel("100 pelotas en la esfera")).toBeVisible();
+  await page.unroute(importar);
+  await page.reload();
+  for (let i = 0; i < 6; i++) {
+    await elegirJuego(page, "Ruleta de la suerte");
+    await expect(page.locator(".visor-juegos canvas")).toHaveCount(1);
+    await elegirJuego(page, "Esfera de pelotas");
+    await expect(page.locator(".visor-juegos canvas")).toHaveCount(1);
+  }
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  await expect(lectura(page, "Remontajes gráficos")).toHaveText("12");
+  await expect(page.locator(".historial-lab li")).toHaveCount(0);
+  expect(red).toEqual([]);
+});
+
+test("Ruleta pausa el reloj al ocultarse y conserva el resultado ante un fallo gráfico", async ({
+  page,
+}) => {
+  const red = await ingresar(page);
+  await page
+    .getByRole("combobox", { name: "Números", exact: true })
+    .selectOption("150");
+  await page.getByLabel("Calidad gráfica").selectOption("baja");
+  await page.getByLabel("Duración de extracción (s)").fill("4");
+  await page.getByLabel("Sonido").uncheck();
+  await elegirJuego(page, "Ruleta de la suerte");
+  await page.evaluate(() => {
+    Math.random = () => 0.2;
+  });
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  await page.getByRole("button", { name: "Girar ruleta" }).click();
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("1");
+  const fps = Number(await lectura(page, "FPS actuales").textContent());
+  expect(fps).toBeGreaterThan(0);
+  expect(fps).toBeLessThan(33);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const detenido = await leerAngulo(page);
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  expect(await leerAngulo(page)).toBe(detenido);
+  await expect(page.locator(".historial-lab li")).toHaveCount(0);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await disco(page).dispatchEvent("contextlost");
+  await expect(
+    page.getByText("El resultado se conserva en el ensayo."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Número ganador · 031", { exact: true }),
+  ).toBeVisible({ timeout: 7500 });
+  await expect(page.locator(".historial-lab li")).toHaveCount(1);
+  expect(red).toEqual([]);
+});
+
+test("Estrés de 25 premios alternados con animación y reloj reales", async ({
+  page,
+  context,
+}) => {
+  test.skip(
+    process.env.RIFAPES_ESTRES_LAB !== "1",
+    "Ensayo prolongado optativo con reloj real",
+  );
+  test.setTimeout(100000);
+  const red = await ingresar(page);
+  const errores: string[] = [];
+  page.on("pageerror", (error) => errores.push(error.message));
+  await page
+    .getByRole("combobox", { name: "Números", exact: true })
+    .selectOption("150");
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  await page.getByLabel("Sonido").uncheck();
+  await page
+    .getByLabel("Alternar juegos entre premios en modo automático")
+    .check();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("HeapProfiler.collectGarbage");
+  const memoriaInicial = await cdp.send("Runtime.getHeapUsage");
+  const transiciones = await page
+    .locator(".visor-juegos")
+    .evaluateHandle((visor) => {
+      const datos = { muestrasConUnLienzo: 0, vacias: 0, maxLienzos: 0 };
+      const observador = new MutationObserver(() => {
+        const total = visor.querySelectorAll("canvas").length;
+        datos.maxLienzos = Math.max(datos.maxLienzos, total);
+        if (total === 0) datos.vacias++;
+        if (total === 1) datos.muestrasConUnLienzo++;
+      });
+      observador.observe(visor, { childList: true, subtree: true });
+      return { datos, terminar: () => observador.disconnect() };
+    });
+  await page.getByRole("button", { name: "Iniciar", exact: true }).click();
+  await page.getByRole("button", { name: "Extracciones automáticas" }).click();
+  await expect(page.getByText("Ensayo terminado")).toBeVisible({
+    timeout: 90000,
+  });
+  await expect(page.locator(".historial-lab li")).toHaveCount(25);
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  await expect(lectura(page, "Remontajes gráficos")).toHaveText("24");
+  const datos = await transiciones.evaluate((m) => {
+    m.terminar();
+    return m.datos;
+  });
+  expect(datos.muestrasConUnLienzo).toBeGreaterThanOrEqual(24);
+  expect(datos.vacias).toBe(0);
+  expect(datos.maxLienzos).toBe(2);
+  await cdp.send("HeapProfiler.collectGarbage");
+  const memoriaFinal = await cdp.send("Runtime.getHeapUsage");
+  console.log(
+    JSON.stringify({
+      ...datos,
+      antesMiB: (memoriaInicial.usedSize / 1048576).toFixed(2),
+      despuesMiB: (memoriaFinal.usedSize / 1048576).toFixed(2),
+    }),
+  );
+  await cdp.detach();
+  expect(errores).toEqual([]);
   expect(red).toEqual([]);
 });

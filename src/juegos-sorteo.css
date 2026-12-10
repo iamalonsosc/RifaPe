@@ -56,6 +56,7 @@
 }
 .tarjetas-juegos {
   display: grid;
+  align-items: stretch;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   border: 0;

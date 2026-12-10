@@ -115,3 +115,33 @@ Para revertir el Bloque A en su rama, aplica `git revert` al commit «Preparar j
 El 10 de diciembre de 2026 se reprodujeron en Edge dos fallos con adaptadores de prueba. El relevo se completaba después de retirar el permiso y un fallo emitido durante la activación podía procesarse como fallo de preparación y perderse. Las pruebas de regresión validan la cancelación y el respaldo, el intercambio en ambos sentidos, la conservación de candidatos, y la liberación de la escena y de las cargas canceladas. También se tomaron muestras del lienzo durante la mezcla, la salida y el resultado. El código de los módulos ficticios queda fuera de la compilación de producción.
 
 La suite de interfaz aprobó 89 recorridos con Supabase simulado. La prueba optativa de rendimiento se ejecutó aparte en Edge headless con 150 pelotas. Las dos muestras dieron 60,0 FPS y un intervalo p95 de 16,8 ms. El heap instantáneo fue de 26,7 y 26,8 MiB. PostgreSQL temporal y CORS aprobaron 52 comprobaciones. Pasaron TypeScript, Vite y ESLint con la exclusión local de los worktrees de `output/`.
+
+## Ruleta de la suerte (Bloque B)
+
+El catálogo carga `wheel` bajo demanda y el laboratorio la monta mediante el mismo controlador del Bloque A. El reductor del ensayo fija la muestra y el resultado antes de comenzar. Durante la mezcla, el contrato entrega el número resuelto y un reloj de tiempo visible. Ese reloj marca también la salida y el registro. La esfera conserva su motor de Canvas, la presentación oficial sigue usando PostgreSQL y la ruleta solo se ofrece en el laboratorio.
+
+`ruleta-geometria.ts` ordena la muestra y divide el círculo en tantos segmentos iguales como números elegibles. Para el segmento de índice `i` entre `n`, el destino es el equivalente de `-2πi/n`. La trayectoria suma cinco vueltas a la diferencia angular positiva entre la posición actual y el destino. Integra rampas cosenoidales de velocidad con una sección uniforme. A 6,5 segundos, acelera durante 1,5, gira a velocidad constante hasta 3,5, frena hasta 6 y mantiene el número bajo la flecha durante el medio segundo final. Las fases escalan con la duración general. El indicador obtiene su número del ángulo dibujado.
+
+`motor-ruleta.ts` rasteriza el disco en Canvas 2D al cambiar la muestra, las dimensiones, la calidad o el contorno de ganador. Durante el giro actualiza la transformación y el indicador con un RAF. La calidad automática reduce la resolución por pasos y la baja limita el giro a 30 FPS. El disco permanece quieto en espera. Al preparar otra extracción, se redistribuye la lista vigente manteniendo el ángulo. Al cambiar de juego se conserva solo el ángulo final de la ruleta en la sesión del ensayo. El controlador precarga el siguiente escenario y lo funde en unos 300 ms. Los observadores, escuchas, animaciones y recursos del lienzo se liberan al desmontar.
+
+La ruleta usa el mismo contexto de audio del ensayo. El inicio tiene un tono breve, el paso bajo la flecha produce clics limitados por frecuencia y el resultado usa el tono compartido. El número y la celebración se muestran a partir del resultado confirmado. Ante pérdida del lienzo, el resumen común conserva ese resultado. La preferencia de movimiento reducido deja quieto el disco y muestra directamente el resultado.
+
+La alternancia automática se activa de forma explícita en el laboratorio. El selector manual y la acción de continuar preparan el premio siguiente y esperan una nueva orden. El historial conserva el identificador de juego por ronda. El Bloque C se reserva la integración oficial, la recuperación tras recarga y la persistencia por premio. Véase [la propuesta de integración oficial](#integración-oficial-en-el-bloque-c).
+
+### Verificación local
+
+La prueba matemática se ejecuta con `npm test`. Verifica todos los destinos para los tamaños de 1 a 150 contemplados, listas no consecutivas, candidatos retirados, varios ángulos iniciales y la trayectoria a diferentes FPS y duraciones. Para probar el selector y los recorridos funcionales, usa `npm run test:interfaz -- laboratorio-sorteo incorporacion-sorteo`. Las pruebas cubren el relevo en ambos sentidos, el bloqueo durante las rondas, la pausa por visibilidad, los tonos de Web Audio, la presentación móvil, la pantalla completa y la recuperación del mismo resultado ante fallo gráfico.
+
+Para repetir la comparación local de ambos motores, asigna `RIFAPES_MEDIR_LAB=1` y ejecuta `npm run test:interfaz -- laboratorio-sorteo --grep 'Muestra local' --repeat-each=2`. La medición usó Edge headless a 1280 × 720, DPR 1, 150 números, calidad automática y sonido desactivado. Se tomaron dos muestras por juego durante el giro.
+
+| Medición | Esfera antes del Bloque B | Esfera con Bloque B | Ruleta |
+| --- | ---: | ---: | ---: |
+| FPS actuales | 60,0 | 60,0 | 60,0 |
+| Intervalo p95 | 16,8 ms | 16,8–16,9 ms | 16,8–17,0 ms |
+| Heap instantáneo de la página | 26,7–26,8 MiB | 27,0–27,1 MiB | 25,2 MiB |
+
+La calidad baja de la ruleta se validó en el recorrido de pausa. El ensayo de 25 premios con reloj y animación reales se activa con `RIFAPES_ESTRES_LAB=1` y `npm run test:interfaz -- laboratorio-sorteo --grep 'animación y reloj reales'`. La verificación en el equipo de proyección queda pendiente.
+
+El estrés con reloj real completó 25 premios con 150 números, 24 relevos y extracciones de 0,5 segundos. El observador registró dos lienzos como máximo durante la preparación, cero muestras sin lienzo y el monitor terminó con cero ciclos activos. El heap del proceso JS tras solicitar recolección pasó de 9,06 a 11,32 MiB. La segunda lectura incluye el módulo de la ruleta que se cargó durante el ensayo y el historial generado. Estas lecturas no miden GPU ni establecen una tendencia de retención.
+
+Una muestra adicional de la ruleta en calidad baja registró 30,0 FPS y un p95 de 33,5 ms. En Node pasaron 56 comprobaciones, incluidas las cuatro de geometría, PostgreSQL temporal y CORS. En Edge con Supabase simulado pasaron los 75 recorridos ajenos al laboratorio y los 23 recorridos del laboratorio final. La primera corrida general había recogido tres títulos de estrés anteriores a un cambio del archivo de pruebas. Los tres casos y el nuevo caso de tres rondas pasaron en la corrida final del laboratorio. TypeScript, Vite y ESLint con la exclusión local de `output/**` pasaron.

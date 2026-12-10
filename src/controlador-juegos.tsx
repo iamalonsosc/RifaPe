@@ -18,6 +18,7 @@ interface Montaje {
 }
 
 interface Cambio {
+  desde: number;
   abortar: AbortController;
   terminar: (resultado: "listo" | "fallo" | "cancelado") => void;
 }
@@ -25,6 +26,7 @@ interface Cambio {
 interface Pendiente extends Montaje {
   cambio: Cambio;
   listo: boolean;
+  tiempoPreparacion?: number;
 }
 
 export function useControladorJuegos(
@@ -34,6 +36,7 @@ export function useControladorJuegos(
   const [activo, activar] = useState(inicial);
   const [pendiente, preparar] = useState<Pendiente>();
   const [ocupado, ocupar] = useState(false);
+  const [tiempoPreparacion, registrarPreparacion] = useState<number>();
   const [error, informar] = useState("");
   const operacion = useRef<Cambio | null>(null);
 
@@ -48,10 +51,11 @@ export function useControladorJuegos(
     const ms = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0
       : transicionMs;
-    const timer = window.setTimeout(
-      () => pendiente.cambio.terminar("listo"),
-      ms,
-    );
+    const timer = window.setTimeout(() => {
+      if (operacion.current !== pendiente.cambio) return;
+      registrarPreparacion(pendiente.tiempoPreparacion);
+      pendiente.cambio.terminar("listo");
+    }, ms);
     return () => window.clearTimeout(timer);
   }, [pendiente]);
 
@@ -86,7 +90,7 @@ export function useControladorJuegos(
         abortar.signal.removeEventListener("abort", cancelarCarga);
         if (!exito) abortar.abort();
       }
-      const cambio = { abortar, terminar };
+      const cambio = { abortar, terminar, desde: performance.now() };
       const limite = window.setTimeout(() => terminar("fallo"), 10000);
       operacion.current = cambio;
       abortar.signal.addEventListener("abort", cancelarCarga, { once: true });
@@ -106,8 +110,11 @@ export function useControladorJuegos(
   }
 
   function listo(cambio: Cambio) {
+    const tiempoPreparacion = performance.now() - cambio.desde;
     preparar((p) =>
-      p?.cambio === cambio && !p.listo ? { ...p, listo: true } : p,
+      p?.cambio === cambio && !p.listo
+        ? { ...p, listo: true, tiempoPreparacion }
+        : p,
     );
   }
 
@@ -115,6 +122,7 @@ export function useControladorJuegos(
     activo,
     pendiente,
     ocupado,
+    tiempoPreparacion,
     error,
     cambiar,
     listo,
