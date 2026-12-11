@@ -376,7 +376,7 @@
   }
 
   [data-presentacion] .barra-sorteo button:is(
-    [data-control="juego"], [data-control="sonido"], [data-control="silencio"],
+    [data-control="juego"],
     [data-control="ajustes"], [data-control="salir"]
   ) {
     font-size: 0;

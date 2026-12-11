@@ -4,6 +4,7 @@ Corte de revisión: 30 de noviembre de 2026. Este registro distingue tareas abie
 
 | Estado | Módulo | Siguiente comprobación o criterio de cierre |
 |---|---|---|
+| Pendiente de validación física y alojada | Cajas misteriosas | Repetir la recuperación y el cambio de juego en una rifa ficticia sobre Supabase de pruebas con la migración 29. Revisar audio, fluidez y proyección en los dispositivos del evento. [Procedimiento](README.md#probar-el-sorteo-oficial-con-juegos-intercambiables). |
 | Pendiente de revisión física y alojada | Escenario del sorteo | Revisar la legibilidad, el sonido y la fluidez en un celular de gama media y en el equipo de proyección. Validar la presentación oficial con una rifa ficticia y Auth y PostgREST de un proyecto Supabase de pruebas. |
 | Pendiente de validación alojada y revisión en destino | Juegos intercambiables · Bloque C | Verificar el protocolo con Auth y PostgREST alojados en un proyecto de pruebas, la proyección y el audio en equipos físicos. Aplicar el procedimiento de publicación solo tras aprobar la revisión. [Arquitectura](ARQUITECTURA.md#presentación-oficial-y-recuperación-bloque-c). |
 | Pendiente de revisión visual en destino | Sorteo · Etapa 1 | Revisar la proyección a pantalla completa y la estabilidad en el equipo del evento con una rifa de pruebas. La comparación local midió las tareas del renderer y el heap JS. Queda pendiente el perfil de GPU en el equipo de proyección. [Diagnóstico](docs/SORTEO_ETAPA_1.md). |

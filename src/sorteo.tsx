@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
-import { Maximize, Pause, Play, Shuffle, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
+import { Pause, Play, Shuffle, SlidersHorizontal } from "lucide-react";
 import { Accion, Campo, Formulario } from "./controles";
 import { numero, type Premio, type Rifa } from "./datos";
 import { datosSorteoOficial, type DatosSorteo, type Ganador, type Seleccion, type Resumen } from "./datos-sorteo";
@@ -12,6 +12,7 @@ import { TableroSorteo, useIndicadorSorteo } from "./tablero-sorteo";
 import { relojVisible } from "./reloj-sorteo";
 import { useSonidoSorteo } from "./sonido-sorteo";
 import { fraccionGiro } from "./ruleta-geometria";
+import { fraccionAperturaCajas, idCajas } from "./cajas-geometria";
 import type { Calidad, FotogramaJuego, Juego } from "./juegos-sorteo";
 import "./sorteo-oficial.css";
 
@@ -83,7 +84,6 @@ export function Sorteo({
   const [iniciando, marcarInicio] = useState(false);
   const tituloModal = useId();
   const descripcionModal = useId();
-  const [sonido, cambiarSonido] = useState(true);
   const [confeti, cambiarConfeti] = useState(true);
   const [calidad, cambiarCalidad] = useState<Calidad>("automatica");
   const [duracionMs, duracion] = useState(6500);
@@ -347,12 +347,13 @@ export function Sorteo({
     ficticio,
   ]);
 
-  const { prepararAudio, sonar } = useSonidoSorteo(
-    sonido,
+  const { prepararAudio, sonar, nivelSonido } = useSonidoSorteo(
     !!jugada && etapa === "resultado",
     !!jugada?.es_ganadora,
     error,
     pausada,
+    etapa === "mezcla" && !!reproduccion?.ms && deseado === "balls" &&
+      visual.activo.juego.id === deseado,
   );
   async function confirmarResultado(id: string) {
     if (confirmacion.current) return;
@@ -386,12 +387,11 @@ export function Sorteo({
   useEffect(() => {
     if (!reproduccion) return;
     const ms = reproduccion.ms;
-    const giro =
-      reproduccion.dato.juego_sorteo === "wheel"
-        ? ms * fraccionGiro
-        : ms - Math.min(850, ms / 2);
+    const juego = reproduccion.dato.juego_sorteo;
+    const salida = juego === idCajas ? ms * fraccionAperturaCajas
+      : juego === "wheel" ? ms * fraccionGiro : ms - Math.min(850, ms / 2);
     return reproduccion.reloj.iniciar([
-      { ms: giro, ejecutar: () => avanzarEtapa("salida") },
+      { ms: salida, ejecutar: () => avanzarEtapa("salida") },
       {
         ms,
         ejecutar: () => concluir(reproduccion.dato),
@@ -467,14 +467,14 @@ export function Sorteo({
   const puedeMostrar =
     recuperado &&
     visual.activo.juego.id === deseado &&
-    (deseado === "balls" || muestra.includes(numeroConfirmado));
+    (deseado !== "wheel" || muestra.includes(numeroConfirmado));
   const fotograma: FotogramaJuego = puedeMostrar
     ? etapa === "mezcla"
       ? { fase: "mezcla", numero: numeroConfirmado }
       : {
           fase: etapa,
           numero: numeroConfirmado,
-          ganador: etapa === "resultado" && !!ultimo?.es_ganadora,
+          ganador: !!ultimo?.es_ganadora,
         }
     : { fase: "reposo" };
   const guardia =
@@ -660,6 +660,7 @@ export function Sorteo({
 
           <BarraSorteo
             presentacion={presentacion}
+            nivelSonido={nivelSonido}
             fija={
               !!(
                 ganador ||
@@ -716,7 +717,10 @@ export function Sorteo({
                 </button>
                 <button
                   disabled={!enLinea || solicitando}
-                  onClick={() => void ejecutar(intento, false)}
+                  onClick={() => {
+                    if (nivelSonido.volumen > 0) prepararAudio();
+                    void ejecutar(intento, false);
+                  }}
                 >
                   Reintentar la misma operación
                 </button>
@@ -788,7 +792,7 @@ export function Sorteo({
                       operacion.current
                     )
                       return;
-                    if (sonido) prepararAudio();
+                    if (nivelSonido.volumen > 0) prepararAudio();
                     const nueva = {
                       id: crypto.randomUUID(),
                       premio: premio.id_premio_rifa,
@@ -812,29 +816,12 @@ export function Sorteo({
                 Cambiar juego
               </button>
             )}
-            <button
-              data-control={sonido ? "sonido" : "silencio"}
-              aria-pressed={sonido}
-            title={sonido ? "Desactivar sonido" : "Activar sonido"}
-              onClick={() => {
-                if (!sonido) prepararAudio();
-                cambiarSonido(!sonido);
-              }}
-            >
-              {sonido ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}
-              Sonido: {sonido ? "Sí" : "No"}
-            </button>
             {!animando && !intento && !terminado && (
             <button data-control="ajustes" title="Ajustes visuales" onClick={(e) => {
                 botonModal.current = e.currentTarget;
                 abrirModal("ajustes");
               }}>
                 <SlidersHorizontal size={17} aria-hidden="true" /> Ajustes visuales
-              </button>
-            )}
-            {!presentacion.activa && (
-              <button type="button" data-control="ampliar" title="Pantalla completa" aria-label="Pantalla completa" onClick={presentacion.alternar}>
-                <Maximize size={17} aria-hidden="true" />
               </button>
             )}
           </BarraSorteo>

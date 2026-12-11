@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Tombola } from "./tombola";
+import { idCajas } from "./cajas-geometria";
 import type { EscenaJuego, Juego, JuegoDisponible } from "./juegos-sorteo";
 
 function Esfera({
@@ -47,6 +48,20 @@ export const esfera = {
 
 export const juegoInicial = { juego: esfera, Escena: Esfera };
 
+const cajasMisteriosas = {
+  id: idCajas,
+  nombre: "Cajas misteriosas",
+  descripcion: "Nueve regalos se mezclan hasta revelar el número de la suerte.",
+  imagen: "/juegos/mystery-boxes.svg",
+  disponible: true,
+  capacidades: ["metricas", "celebracion"],
+  cargar: async (signal) => {
+    const modulo = await import("./cajas-misteriosas");
+    signal.throwIfAborted();
+    return modulo.default;
+  },
+} satisfies JuegoDisponible;
+
 export const juegos: readonly Juego[] = [
   esfera,
   {
@@ -62,4 +77,5 @@ export const juegos: readonly Juego[] = [
       return modulo.default;
     },
   },
+  cajasMisteriosas,
 ];

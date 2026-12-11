@@ -1,0 +1,57 @@
+.cajas-misteriosas {
+  position: relative;
+  overflow: clip;
+  width: var(--lado-juego, min(90%, 23rem));
+  margin: 0.45rem auto;
+}
+.cajas-misteriosas svg {
+  display: block;
+  pointer-events: none;
+  width: 100%;
+  height: auto;
+}
+.halo-caja {
+  fill: #e9bf51;
+  opacity: 0;
+  fill-opacity: 0.27;
+  stroke: #e9bf51;
+  stroke-opacity: 0.38;
+  transition: opacity 100ms ease;
+}
+.cajas-misteriosas
+  svg:where(
+    [data-pausada],
+    [data-fase="seleccion"],
+    [data-fase="salida"],
+    [data-fase="resultado"]
+  )
+  .halo-caja {
+  transition: none;
+}
+.pregunta-caja,
+.numero-caja {
+  fill: #fff9dd;
+  text-anchor: middle;
+  font-size: 24px;
+  font-weight: 800;
+}
+.numero-caja {
+  fill: #b8dcff;
+  stroke: #10262e;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 34px;
+}
+.numero-caja[data-ganador="true"] {
+  fill: #ffe08a;
+}
+.cajas-misteriosas .celebracion-pelota {
+  inset: var(--caja-y, 50%) auto auto var(--caja-x, 50%);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .halo-caja {
+    transition: none;
+  }
+}

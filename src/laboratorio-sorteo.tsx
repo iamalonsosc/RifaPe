@@ -6,10 +6,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { Shuffle, SlidersHorizontal, Volume2, VolumeX } from "lucide-react";
+import { Shuffle, SlidersHorizontal } from "lucide-react";
 import { Campo } from "./controles";
 import { numero } from "./datos";
 import { juegoInicial, juegos } from "./catalogo-juegos";
+import { fraccionAperturaCajas, idCajas } from "./cajas-geometria";
 import { VisorJuegos, useControladorJuegos } from "./controlador-juegos";
 import {
   avanzar,
@@ -79,8 +80,7 @@ export default function Laboratorio() {
   const [regla, configurarRegla] = useState(1),
     [duracion, segundos] = useState("6.5");
   const [calidad, calidadGrafica] = useState<Calidad>("automatica");
-  const [sonido, activarSonido] = useState(true),
-    [confeti, activarConfeti] = useState(true);
+  const [confeti, activarConfeti] = useState(true);
   const [s, enviar] = useReducer(avanzar, ensayoInicial);
   const [auto, automaticas] = useState(false),
     [reinicios, reiniciarMotor] = useState(0);
@@ -115,24 +115,24 @@ export default function Laboratorio() {
       ? {
           fase: resultado ? "resultado" : "salida",
           numero: actual.n,
-          ganador: !!confirmado,
+          ganador: !!actual.ganadora,
         }
       : fase === "mezcla" && actual
         ? { fase: "mezcla", numero: actual.n }
         : { fase: "reposo" };
-  const { prepararAudio, sonar } = useSonidoSorteo(
-    sonido,
+  const { prepararAudio, sonar, nivelSonido } = useSonidoSorteo(
     resultado,
     !!actual?.ganadora,
     fallo,
     pausada,
+    fase === "mezcla" && juego.id === "balls",
   );
   const duracionMs = Number(duracion) * 1000;
   const mezclando = fase === "mezcla" || fase === "salida";
   const reloj = useMemo(
     () =>
       actual
-        ? { ...relojVisible(), ruleta: actual.juego === "wheel" }
+        ? { ...relojVisible(), juego: actual.juego }
         : undefined,
     [actual],
   );
@@ -194,8 +194,12 @@ export default function Laboratorio() {
     await cambiarYContinuar(elegido);
   }
   async function cambiarYContinuar(elegido: Juego) {
-    if (!(await control.cambiar(elegido))) return false;
-    if (elegido.id !== juego.id) informar(undefined);
+    const cambio = elegido.id !== juego.id;
+    if (cambio) informar(undefined);
+    if (!(await control.cambiar(elegido))) {
+      if (cambio) informar(metricas);
+      return false;
+    }
     enviar({ tipo: "continuar" });
     return true;
   }
@@ -207,7 +211,8 @@ export default function Laboratorio() {
     const ms = matchMedia("(prefers-reduced-motion: reduce)").matches
       ? 0
       : duracionMs;
-    const corte = reloj.ruleta ? ms * fraccionGiro : ms - Math.min(600, ms / 2);
+    const corte = reloj.juego === idCajas ? ms * fraccionAperturaCajas
+      : reloj.juego === "wheel" ? ms * fraccionGiro : ms - Math.min(600, ms / 2);
     return reloj.iniciar([
       { ms: corte, ejecutar: () => enviar({ tipo: "salida" }) },
       {
@@ -226,9 +231,8 @@ export default function Laboratorio() {
     if (!autoActivo.current || bloqueado() || participantes.length === 0)
       return;
     if (alternar && fase === "ganador") {
-      const siguiente = juegos.find(
-        (ficha) => ficha.disponible && ficha.id !== juego.id,
-      );
+      const indice = juegos.findIndex((ficha) => ficha.id === juego.id);
+      const siguiente = juegos[(indice + 1) % juegos.length];
       if (siguiente) {
         if (!(await cambiarYContinuar(siguiente))) configurarAuto(false);
         return;
@@ -353,17 +357,6 @@ export default function Laboratorio() {
             </p>
           )}
           {!presentacion.activa && camposVisuales}
-          <label>
-            <input
-              type="checkbox"
-              checked={sonido}
-              onChange={(e) => {
-                activarSonido(e.target.checked);
-                if (e.target.checked) prepararAudio();
-              }}
-            />{" "}
-            Sonido
-          </label>
         </section>
         <div
           className="escenario-lab"
@@ -419,6 +412,7 @@ export default function Laboratorio() {
           {control.ocupado && <p role="status">Preparando juego…</p>}
           <BarraSorteo
             presentacion={presentacion}
+            nivelSonido={nivelSonido}
             fija={
               selector ||
               resultado ||
@@ -440,7 +434,7 @@ export default function Laboratorio() {
                 disabled={!valido || control.ocupado}
                 onClick={() => {
                   if (bloqueado() || !valido) return;
-                  if (sonido) prepararAudio();
+                  if (nivelSonido.volumen > 0) prepararAudio();
                   enviar({ tipo: "iniciar" });
                 }}
               >
@@ -468,7 +462,7 @@ export default function Laboratorio() {
                   if (e.detail < 2) extraer();
                 }}
               >
-                {juego.id === "wheel" ? "Girar ruleta" : "Extraer pelota"}
+                {juego.id === idCajas ? "Iniciar extracción" : juego.id === "wheel" ? "Girar ruleta" : "Extraer pelota"}
               </button>
             )}
             {mezclando && !presentacion.activa && (
@@ -517,29 +511,10 @@ export default function Laboratorio() {
                 Reiniciar
               </button>
             )}
-            {presentacion.activa && (
-              <button
-                data-control={sonido ? "sonido" : "silencio"}
-                aria-pressed={sonido}
-                title={sonido ? "Desactivar sonido" : "Activar sonido"}
-                onClick={() => {
-                  activarSonido(!sonido);
-                  if (!sonido) prepararAudio();
-                }}
-              >
-                {sonido ? <Volume2 size={17} aria-hidden="true" /> : <VolumeX size={17} aria-hidden="true" />}
-                Sonido: {sonido ? "Sí" : "No"}
-              </button>
-            )}
             {presentacion.activa && !mezclando && (
               <button data-control="ajustes" title="Ajustes visuales" onClick={() => ajustesVisuales.current?.showModal()}>
                 <SlidersHorizontal size={17} aria-hidden="true" />
                 Ajustes visuales
-              </button>
-            )}
-            {!presentacion.activa && (
-              <button type="button" data-control="ampliar" onClick={presentacion.alternar}>
-                Pantalla completa
               </button>
             )}
           </BarraSorteo>

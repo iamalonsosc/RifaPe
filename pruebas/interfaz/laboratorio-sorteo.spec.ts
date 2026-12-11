@@ -58,6 +58,237 @@ const lectura = (page: Page, nombre: string) =>
     })
     .locator("dd");
 
+test("La esfera reproduce rebotes durante la mezcla y respeta pausa y silencio", async ({ page }) => {
+  const red = await ingresar(page);
+  const arranques = await page.evaluateHandle(() => {
+    const marcas = { tipos: [] as OscillatorType[], maestros: [] as GainNode[], silencios: 0 };
+    const conectar = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (...args: unknown[]) {
+      if (this instanceof GainNode && args[0] instanceof AudioDestinationNode)
+        marcas.maestros.push(this);
+      return Reflect.apply(conectar, this, args);
+    } as typeof conectar;
+    const fijarGanancia = AudioParam.prototype.setValueAtTime;
+    AudioParam.prototype.setValueAtTime = function (valor, tiempo) {
+      if (valor === 0 && marcas.maestros.some((maestro) => maestro.gain === this))
+        marcas.silencios++;
+      return fijarGanancia.call(this, valor, tiempo);
+    };
+    const iniciar = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      marcas.tipos.push(this.type);
+      return iniciar.apply(this, args);
+    };
+    return marcas;
+  });
+  const rebotes = () => arranques.evaluate((marcas) => marcas.tipos.filter((tipo) => tipo === "triangle").length);
+  const volumen = page.getByRole("slider", { name: "Volumen del sorteo" });
+  const ganancia = () => arranques.evaluate((marcas) => marcas.maestros[0]?.gain.value);
+  const escena = page.locator(".escenario-lab");
+  await escena.getByRole("button", { name: "Iniciar", exact: true }).click();
+  expect(await rebotes()).toBe(0);
+  await expect(volumen).toHaveValue("70");
+  await expect.poll(ganancia).toBeCloseTo(2.8);
+  await escena.getByRole("button", { name: "Extraer pelota" }).click();
+  await expect.poll(rebotes).toBeGreaterThan(2);
+  await volumen.fill("30");
+  await expect.poll(ganancia).toBeCloseTo(1.2);
+  await escena.getByRole("button", { name: "Pausar" }).click();
+  const enPausa = await rebotes();
+  await page.waitForTimeout(300);
+  expect(await rebotes()).toBe(enPausa);
+
+  await escena.getByRole("button", { name: "Reanudar" }).click();
+  await expect.poll(rebotes).toBeGreaterThan(enPausa);
+  await volumen.press("Home");
+  const enSilencio = await rebotes();
+  await page.waitForTimeout(300);
+  expect(await rebotes()).toBe(enSilencio);
+  await expect(volumen).toHaveValue("0");
+  expect(await arranques.evaluate((marcas) => marcas.silencios)).toBe(1);
+
+  await volumen.press("End");
+  await expect.poll(rebotes).toBeGreaterThan(enSilencio);
+  await expect.poll(ganancia).toBeCloseTo(4);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const enSegundoPlano = await rebotes();
+  await page.waitForTimeout(300);
+  expect(await rebotes()).toBe(enSegundoPlano);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(rebotes).toBeGreaterThan(enSegundoPlano);
+  await expect(escena.locator(".resultado-oficial[data-estado=ganador]")).toBeVisible({ timeout: 10000 });
+  const alTerminar = await rebotes();
+  await page.waitForTimeout(300);
+  expect(await rebotes()).toBe(alTerminar);
+  expect(await arranques.evaluate((marcas) => marcas.tipos.includes("sine"))).toBe(true);
+  expect(await arranques.evaluate((marcas) => marcas.maestros.length)).toBe(1);
+  await arranques.dispose();
+  expect(red).toEqual([]);
+});
+
+test("Cajas misteriosas mezcla, pausa, abre y cierra con el reloj del laboratorio", async ({ page }) => {
+  test.setTimeout(45000);
+  const red = await ingresar(page);
+  const errores: string[] = [];
+  page.on("pageerror", (error) => errores.push(error.message));
+  const escena = page.locator(".escenario-lab");
+  await escena.getByRole("button", { name: "Cambiar juego" }).click();
+  await page.getByRole("radio", { name: "Cajas misteriosas" }).check();
+  await page.getByRole("button", { name: "Confirmar juego" }).click();
+  const svg = escena.locator('[data-juego-visual="mystery-boxes"] svg');
+  const cajas = svg.locator("[data-caja]");
+  const posiciones = () => cajas.evaluateAll((nodos) => nodos.map((n) => n.getAttribute("transform")));
+  await expect(cajas).toHaveCount(9);
+  await expect(svg).toHaveAttribute("data-fase", "reposo");
+  await expect(lectura(page, "Números en escena")).toHaveText("9");
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  const inicial = await posiciones();
+  const colores = await cajas.evaluateAll((nodos) => nodos.map((n) => n.querySelector("rect")?.getAttribute("fill")));
+  await escena.getByRole("button", { name: "Iniciar", exact: true }).click();
+  await escena.getByRole("button", { name: "Iniciar extracción" }).click();
+  const monitor = svg.locator(".numero-caja");
+  for (const fase of ["mezcla", "suspenso", "seleccion", "salida"]) {
+    await expect(svg).toHaveAttribute("data-fase", fase);
+    await escena.getByRole("button", { name: "Pausar" }).click();
+    const congelada = await svg.innerHTML();
+    await page.waitForTimeout(180);
+    expect(await svg.innerHTML()).toBe(congelada);
+    if (fase === "suspenso") {
+      expect(await posiciones()).not.toEqual(inicial);
+      expect(new Set(await posiciones())).toEqual(new Set(inicial));
+      expect(await cajas.evaluateAll((nodos) => nodos.map((n) => n.querySelector("rect")?.getAttribute("fill")))).toEqual(colores);
+      await expect(escena.locator(".numero-escenario")).toHaveText("—");
+    }
+    if (fase === "seleccion") {
+      await page.setViewportSize({ width: 390, height: 844 });
+      expect(await svg.innerHTML()).toBe(congelada);
+      await expect(monitor).toBeEmpty();
+      await escena.getByRole("button", { name: "Pantalla completa" }).click();
+      await expect(escena).toHaveAttribute("data-presentacion", "true");
+      await page.setViewportSize({ width: 780, height: 400 });
+      expect(await svg.innerHTML()).toBe(congelada);
+      expect(await escena.evaluate((elemento) => elemento.scrollWidth - elemento.clientWidth))
+        .toBeLessThanOrEqual(1);
+      await escena.getByRole("button", { name: "Salir de pantalla completa" }).click();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "Cambiar tema" }).click();
+    }
+    if (fase === "salida")
+      await expect(escena.locator(".numero-escenario")).toHaveText(await monitor.textContent() ?? "");
+    await escena.getByRole("button", { name: "Reanudar" }).click();
+  }
+  await expect(svg).toHaveAttribute("data-fase", "resultado");
+  await expect(monitor).toHaveAttribute("data-ganador", "true");
+  await expect(monitor).toHaveText(/^\d{3}$/);
+  await expect(escena.locator(".numero-escenario")).toHaveText(await monitor.textContent() ?? "");
+  await escena.locator(".juego-oficial").screenshot({ path: test.info().outputPath("cajas-movil-ganadora.png") });
+  await escena.getByRole("button", { name: "Continuar con el mismo juego" }).click();
+  await expect(svg).toHaveAttribute("data-fase", "reposo");
+  await expect(monitor).toBeEmpty();
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  expect(red).toEqual([]);
+  expect(errores).toEqual([]);
+});
+
+test("Cajas misteriosas conserva nueve regalos con 10, 9, 3, 1 y 0 elegibles", async ({ page }) => {
+  const red = await ingresar(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("combobox", { name: "Números", exact: true }).selectOption("10");
+  await elegirJuego(page, "Cajas misteriosas");
+  const escena = page.locator(".escenario-lab");
+  await escena.getByRole("button", { name: "Iniciar", exact: true }).click();
+  const ganadores = new Set<string>();
+  for (let restantes = 10; restantes > 0; restantes--) {
+    await expect(escena.getByText("Números en juego", { exact: true }).locator("..").locator("dd"))
+      .toHaveText(String(restantes));
+    await expect(escena.locator("[data-caja]")).toHaveCount(9);
+    await escena.getByRole("button", { name: "Iniciar extracción" }).click();
+    const resultado = escena.locator(".numero-caja");
+    await expect(resultado).toHaveAttribute("data-ganador", "true");
+    await expect(resultado).toHaveText(/^\d{3}$/);
+    ganadores.add((await resultado.textContent())!);
+    if (restantes > 1)
+      await escena.getByRole("button", { name: "Continuar con el mismo juego" }).click();
+  }
+  await expect(escena.getByRole("button", { name: "Iniciar extracción" })).toBeDisabled();
+  await expect(escena.getByText("Ensayo terminado", { exact: true })).toBeVisible();
+  await expect(escena.locator("[data-caja]")).toHaveCount(9);
+  expect(ganadores.size).toBe(10);
+  expect(red).toEqual([]);
+});
+
+test("Cajas misteriosas identifica los descartes en el ensayo con la interfaz oficial", async ({ page }) => {
+  const red = await ingresar(page, true, ruta, false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByText("Preparar un nuevo ensayo", { exact: true }).click();
+  await page.getByLabel("Números ficticios").fill("10");
+  await page.getByLabel("Premios ficticios").fill("1");
+  await page.getByLabel("Regla de extracción").selectOption("3");
+  await page.getByRole("button", { name: "Reiniciar con estos datos" }).click();
+  await elegirJuego(page, "Cajas misteriosas");
+  const escena = page.locator(".escenario-oficial");
+  await escena.getByRole("button", { name: "Iniciar sorteo de ensayo" }).click();
+  await escena.getByRole("button", { name: "Confirmar inicio" }).click();
+  const numeros = new Set<string>();
+  const resultado = escena.locator(".numero-caja");
+  for (let ronda = 1; ronda <= 3; ronda++) {
+    await escena.getByRole("button", { name: ronda === 1 ? "Iniciar extracción" : "Sacar siguiente número" }).click();
+    await expect(resultado).not.toHaveText([...numeros].at(-1) ?? "");
+    await expect(resultado).toHaveAttribute("data-ganador", String(ronda === 3));
+    await expect(resultado).toHaveText(/^\d{3}$/);
+    await expect(escena.locator(".numero-escenario")).toHaveText((await resultado.textContent())!);
+    numeros.add((await resultado.textContent())!);
+    if (ronda < 3) {
+      await expect(escena.getByText("Extraído sin premio", { exact: true })).toBeVisible();
+      await expect(escena.locator(".celebracion-pelota")).toHaveCount(0);
+      await expect(escena.getByRole("button", { name: "Cambiar juego" })).toHaveCount(0);
+    }
+  }
+  await expect(escena.getByRole("button", { name: /Finalizar (sorteo|ensayo)/ })).toBeEnabled();
+  expect(numeros.size).toBe(3);
+  expect(red).toEqual([]);
+});
+
+test("Cajas misteriosas conserva el resultado si fallan el audio y el escenario", async ({ page }) => {
+  const red = await ingresar(page);
+  await page.getByLabel("Duración de extracción (s)").fill("0.5");
+  await elegirJuego(page, "Cajas misteriosas");
+  await page.evaluate(() => {
+    Math.random = () => 0.26;
+    Object.defineProperty(window, "AudioContext", {
+      configurable: true,
+      value: class {
+        constructor() { throw new Error("Audio deshabilitado por la prueba"); }
+      },
+    });
+  });
+  const escena = page.locator(".escenario-lab");
+  await escena.getByRole("button", { name: "Iniciar", exact: true }).click();
+  await expect(escena.getByText("Sonido no disponible.")).toBeVisible();
+  await page.evaluate(() => {
+    const aplicar = SVGElement.prototype.setAttribute;
+    SVGElement.prototype.setAttribute = function (nombre, valor) {
+      if (nombre === "transform" && this.hasAttribute("data-caja")) {
+        SVGElement.prototype.setAttribute = aplicar;
+        throw new Error("Escenario deshabilitado por la prueba");
+      }
+      aplicar.call(this, nombre, valor);
+    };
+  });
+  await escena.getByRole("button", { name: "Iniciar extracción" }).click();
+  await expect(escena.getByText("La animación no está disponible.")).toBeVisible();
+  await expect(escena.locator(".resultado-oficial[data-estado=ganador] .numero-escenario")).toHaveText("027");
+  await expect(page.locator(".historial-lab li")).toHaveCount(1);
+  await expect(page.locator(".historial-lab li").first()).toContainText("027 · Cajas misteriosas");
+  expect(red).toEqual([]);
+});
+
 test("Abrir el laboratorio desde el menú", async ({ page }) => {
   const red = await ingresar(page, true, "/");
   await expect(
@@ -118,11 +349,24 @@ test("El ensayo usa la pestaña Sorteo con datos ficticios y sin operaciones rem
   await expect(iniciarEnsayo).toBeFocused();
   const cambiarJuego = escenario.getByRole("button", { name: "Cambiar juego" });
   await expect(cambiarJuego).not.toHaveCSS("background-color", await iniciarEnsayo.evaluate((e) => getComputedStyle(e).backgroundColor));
-  const sonido = escenario.getByRole("button", { name: /Sonido:/ });
-  const colorActivo = await sonido.evaluate((e) => getComputedStyle(e).backgroundColor);
-  await sonido.click();
-  await expect(sonido).toHaveAttribute("aria-pressed", "false");
-  await expect(sonido).not.toHaveCSS("background-color", colorActivo);
+  const volumen = escenario.getByRole("slider", { name: "Volumen del sorteo" });
+  const controles = escenario.locator(".barra-sorteo > :last-child");
+  await expect(controles.getByRole("slider")).toBeVisible();
+  await expect(controles.getByRole("button", { name: "Salir de pantalla completa" })).toBeVisible();
+  const porcentaje = controles.locator(".porcentaje-volumen-sorteo");
+  await expect(porcentaje).toHaveText("70%");
+  await volumen.click();
+  await expect(porcentaje).toHaveText("50%");
+  await volumen.press("Home");
+  await volumen.press("ArrowRight");
+  await expect(volumen).toHaveValue("5");
+  await expect(volumen).toHaveAttribute("aria-valuetext", "5%");
+  await expect(porcentaje).toHaveText("5%");
+  await volumen.press("End");
+  await expect(porcentaje).toHaveText("100%");
+  await volumen.press("Home");
+  await expect(volumen).toHaveAttribute("aria-valuetext", "Silencio");
+  await expect(porcentaje).toHaveText("0%");
   const ajustes = escenario.getByRole("button", { name: "Ajustes visuales" });
   await ajustes.click();
   const visuales = escenario.getByRole("dialog", { name: "Ajustes visuales" });
@@ -140,6 +384,7 @@ test("El ensayo usa la pestaña Sorteo con datos ficticios y sin operaciones rem
   await confirmacion.getByRole("button", { name: "Confirmar inicio" }).click();
 
   for (const juego of ["Esfera de pelotas", "Ruleta de la suerte"]) {
+    await expect(volumen).toHaveValue("0");
     await escenario.getByRole("button", { name: "Iniciar extracción" }).click();
     await expect(escenario.getByText("Extraído sin premio", { exact: true })).toBeVisible();
     const continuar = escenario.getByRole("button", { name: "Sacar siguiente número" });
@@ -430,7 +675,7 @@ for (const regla of [1, 3]) {
       await page.clock.install();
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.getByLabel("Regla de extracción").selectOption(String(regla));
-      await page.getByLabel("Sonido").uncheck();
+      await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
       await page.getByRole("button", { name: "Iniciar", exact: true }).click();
       await page
         .getByRole("button", { name: "Extracciones automáticas" })
@@ -473,7 +718,7 @@ test("El confeti brota de la ganadora y el halo respeta el movimiento reducido",
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("Duración de extracción (s)").fill("0.5");
   await page.getByLabel("Regla de extracción").selectOption("3");
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await page.getByRole("button", { name: "Iniciar", exact: true }).click();
   const extraer = page.getByRole("button", { name: "Extraer pelota" });
   const halo = page.locator(".salida-oficial .celebracion-pelota");
@@ -587,7 +832,11 @@ test("150 pelotas, redimensión, pantalla completa, visibilidad y calidad", asyn
   expect(red).toEqual([]);
 });
 
-for (const juego of ["Esfera de pelotas", "Ruleta de la suerte"] as const) {
+for (const [juego, boton] of [
+  ["Esfera de pelotas", "Extraer pelota"],
+  ["Ruleta de la suerte", "Girar ruleta"],
+  ["Cajas misteriosas", "Iniciar extracción"],
+] as const) {
   test(
     "Muestra local de rendimiento con 150 números · " + juego,
     async ({ page }) => {
@@ -601,18 +850,15 @@ for (const juego of ["Esfera de pelotas", "Ruleta de la suerte"] as const) {
         .getByRole("combobox", { name: "Números", exact: true })
         .selectOption("150");
       await page.getByLabel("Duración de extracción (s)").fill("15");
-      await page.getByLabel("Sonido").uncheck();
-      if (juego === "Ruleta de la suerte") await elegirJuego(page, juego);
+      await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
+      if (juego !== "Esfera de pelotas") await elegirJuego(page, juego);
       if (process.env.RIFAPES_CALIDAD_LAB)
         await page
           .getByLabel("Calidad gráfica")
           .selectOption(process.env.RIFAPES_CALIDAD_LAB);
       await page.getByRole("button", { name: "Iniciar", exact: true }).click();
       await page
-        .getByRole("button", {
-          name:
-            juego === "Esfera de pelotas" ? "Extraer pelota" : "Girar ruleta",
-        })
+        .getByRole("button", { name: boton })
         .click();
       await expect(lectura(page, "Ciclos de animación activos")).toHaveText(
         "1",
@@ -623,8 +869,10 @@ for (const juego of ["Esfera de pelotas", "Ruleta de la suerte"] as const) {
       const valores = await Promise.all(
         [
           "FPS actuales",
+          "Tiempo por fotograma",
           "Intervalo p95",
           "Calidad efectiva",
+          "Preparación del juego",
           "Memoria JS de la página",
         ].map(async (nombre) => [
           nombre,
@@ -647,7 +895,7 @@ test("Selector entre premios, teclado e inicio manual", async ({ page }) => {
     name: "Continuar con el mismo juego",
   });
   await page.getByLabel("Duración de extracción (s)").fill("0.5");
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await cambiar.focus();
   await cambiar.press("Enter");
   await expect(dialogo).toBeVisible();
@@ -658,9 +906,9 @@ test("Selector entre premios, teclado e inicio manual", async ({ page }) => {
     dialogo.getByRole("radio", { name: "Esfera de pelotas" }),
   ).toBeChecked();
   await expect(dialogo.getByText("Juego actual")).toBeVisible();
-  await expect(dialogo.getByText("Disponible", { exact: true })).toHaveCount(2);
-  expect(
-    await dialogo
+  await expect(dialogo.getByText("Disponible", { exact: true })).toHaveCount(3);
+  await expect.poll(() =>
+    dialogo
       .locator("img")
       .evaluateAll((imagenes) =>
         imagenes.every(
@@ -738,7 +986,7 @@ test("Bloqueo durante tres rondas y recuperación del resultado sin Canvas", asy
   const red = await ingresar(page);
   await page.getByLabel("Duración de extracción (s)").fill("0.5");
   await page.getByLabel("Regla de extracción").selectOption("3");
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await page.getByRole("button", { name: "Iniciar", exact: true }).click();
   const cambiar = page.getByRole("button", { name: "Cambiar juego" });
   const extraer = page.getByRole("button", { name: "Extraer pelota" });
@@ -752,7 +1000,7 @@ test("Bloqueo durante tres rondas y recuperación del resultado sin Canvas", asy
   }
   await expect(page.locator(".resultado-oficial[data-estado=ganador] .numero-escenario")).toBeVisible();
   await expect(
-    page.getByText("El resultado se conserva en el ensayo."),
+    page.getByText("El resultado se conserva."),
   ).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(0);
   await expect(cambiar).toBeEnabled();
@@ -902,7 +1150,7 @@ test("Controlador muestra el respaldo si el motor falla en el efecto de activaci
   await page.getByRole("button", { name: "Fallo al activar" }).click();
   await expect(page.getByTestId("activo")).toHaveText("activacion");
   await expect(
-    page.getByText("El resultado se conserva en el ensayo."),
+    page.getByText("El resultado se conserva."),
   ).toBeVisible();
   await expect(page.getByTestId("escena-activacion")).toHaveCount(0);
 });
@@ -915,7 +1163,7 @@ test("La esfera conserva un lienzo pintado durante la mezcla y la revelación", 
     .getByRole("combobox", { name: "Números", exact: true })
     .selectOption("150");
   await page.getByLabel("Duración de extracción (s)").fill("1.5");
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await page.getByRole("button", { name: "Iniciar", exact: true }).click();
   const lienzo = await page.locator("canvas").elementHandle();
   await page.getByRole("button", { name: "Extraer pelota" }).click();
@@ -945,7 +1193,7 @@ test("La esfera conserva un lienzo pintado durante la mezcla y la revelación", 
 
 async function elegirJuego(
   page: Page,
-  juego: "Esfera de pelotas" | "Ruleta de la suerte",
+  juego: "Esfera de pelotas" | "Ruleta de la suerte" | "Cajas misteriosas",
 ) {
   await page.getByRole("button", { name: "Cambiar juego" }).click();
   const selector = page.getByRole("dialog", { name: "Cambiar juego" });
@@ -970,7 +1218,7 @@ test("Ruleta alinea el indicador y conserva el ángulo con 10 a 150 números", a
   const red = await ingresar(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await page.getByLabel("Duración de extracción (s)").fill("0.5");
   await elegirJuego(page, "Ruleta de la suerte");
   await page.evaluate(() => {
@@ -1034,7 +1282,7 @@ test("Relevo visible esfera a ruleta y vuelta conserva premio, exclusiones e his
   page.on("pageerror", (error) => errores.push(error.message));
   await page.setViewportSize({ width: 1280, height: 850 });
   await page.getByLabel("Duración de extracción (s)").fill("0.5");
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await page.getByRole("button", { name: "Iniciar", exact: true }).click();
   await page.getByRole("button", { name: "Extraer pelota" }).click();
   await expect(page.locator(".historial-lab li")).toHaveCount(1);
@@ -1194,6 +1442,10 @@ for (const [cantidad, juego, alternar, regla] of [
   [100, "Esfera de pelotas", false, 1],
   [100, "Ruleta de la suerte", false, 1],
   [150, "Ruleta de la suerte", false, 1],
+  [25, "Cajas misteriosas", false, 1],
+  [50, "Cajas misteriosas", false, 1],
+  [100, "Cajas misteriosas", false, 1],
+  [150, "Cajas misteriosas", false, 1],
   [150, "Esfera de pelotas", true, 1],
   [150, "Esfera de pelotas", true, 3],
 ] as const) {
@@ -1204,7 +1456,7 @@ for (const [cantidad, juego, alternar, regla] of [
       const errores: string[] = [];
       page.on("pageerror", (error) => errores.push(error.message));
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.getByLabel("Sonido").uncheck();
+      await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
       await page
         .getByRole("combobox", { name: "Números", exact: true })
         .selectOption(String(cantidad));
@@ -1213,7 +1465,7 @@ for (const [cantidad, juego, alternar, regla] of [
         await page
           .getByLabel("Alternar juegos entre premios en modo automático")
           .check();
-      else if (juego === "Ruleta de la suerte") await elegirJuego(page, juego);
+      else if (juego !== "Esfera de pelotas") await elegirJuego(page, juego);
       await page.clock.install();
       await page.getByRole("button", { name: "Iniciar", exact: true }).click();
       await page
@@ -1242,7 +1494,8 @@ for (const [cantidad, juego, alternar, regla] of [
         expect(new Set(rondas.map((x) => x.split(" · ")[2])).size).toBe(regla);
         for (const fila of rondas) {
           expect(fila).toContain("Premio " + (i + 1) + " ·");
-          expect(fila).toContain(alternar && i % 2 !== 0 ? "Ruleta de la suerte" : juego);
+          const catalogo = ["Esfera de pelotas", "Ruleta de la suerte", "Cajas misteriosas"];
+          expect(fila).toContain(alternar ? catalogo[i % catalogo.length] : juego);
         }
         expect(rondas.at(-1)).toMatch(/· Ganador$/);
       }
@@ -1253,7 +1506,7 @@ for (const [cantidad, juego, alternar, regla] of [
         page.getByRole("button", { name: "Cambiar juego" }),
       ).toBeDisabled();
       await expect(
-        page.getByRole("button", { name: /Girar ruleta|Extraer pelota/ }),
+        page.getByRole("button", { name: /Girar ruleta|Extraer pelota|Iniciar extracción/ }),
       ).toBeDisabled();
       await expect(lectura(page, "Ciclos de animación activos")).toHaveText(
         "0",
@@ -1280,9 +1533,13 @@ test("Cambios repetidos sin extraer y recuperación si falla la carga de la rule
   await page.unroute(importar);
   await page.reload();
   await page.getByRole("button", { name: "Herramientas de diagnóstico" }).click();
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 3; i++) {
+    await elegirJuego(page, "Cajas misteriosas");
+    await expect(page.locator(".visor-juegos [data-caja]")).toHaveCount(9);
     await elegirJuego(page, "Ruleta de la suerte");
     await expect(page.locator(".visor-juegos canvas")).toHaveCount(1);
+    await elegirJuego(page, "Cajas misteriosas");
+    await expect(page.locator(".visor-juegos [data-caja]")).toHaveCount(9);
     await elegirJuego(page, "Esfera de pelotas");
     await expect(page.locator(".visor-juegos canvas")).toHaveCount(1);
   }
@@ -1301,7 +1558,7 @@ test("Ruleta pausa el reloj al ocultarse y conserva el resultado ante un fallo g
     .selectOption("150");
   await page.getByLabel("Calidad gráfica").selectOption("baja");
   await page.getByLabel("Duración de extracción (s)").fill("4");
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await elegirJuego(page, "Ruleta de la suerte");
   await page.evaluate(() => {
     Math.random = () => 0.2;
@@ -1329,7 +1586,7 @@ test("Ruleta pausa el reloj al ocultarse y conserva el resultado ante un fallo g
   });
   await disco(page).dispatchEvent("contextlost");
   await expect(
-    page.getByText("El resultado se conserva en el ensayo."),
+    page.getByText("El resultado se conserva."),
   ).toBeVisible();
   await expect(
     page.locator(".resultado-oficial[data-estado=ganador] .numero-escenario").filter({ hasText: /^031$/ }),
@@ -1363,7 +1620,7 @@ test("Estrés de 25 premios alternados con animación y reloj reales", async ({
     .getByRole("combobox", { name: "Números", exact: true })
     .selectOption("150");
   await page.getByLabel("Duración de extracción (s)").fill("0.5");
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await page
     .getByLabel("Alternar juegos entre premios en modo automático")
     .check();
@@ -1373,12 +1630,12 @@ test("Estrés de 25 premios alternados con animación y reloj reales", async ({
   const transiciones = await page
     .locator(".visor-juegos")
     .evaluateHandle((visor) => {
-      const datos = { muestrasConUnLienzo: 0, vacias: 0, maxLienzos: 0 };
+      const datos = { muestrasConUnaEscena: 0, vacias: 0, maxEscenas: 0 };
       const observador = new MutationObserver(() => {
-        const total = visor.querySelectorAll("canvas").length;
-        datos.maxLienzos = Math.max(datos.maxLienzos, total);
+        const total = visor.querySelectorAll("canvas, .cajas-misteriosas svg").length;
+        datos.maxEscenas = Math.max(datos.maxEscenas, total);
         if (total === 0) datos.vacias++;
-        if (total === 1) datos.muestrasConUnLienzo++;
+        if (total === 1) datos.muestrasConUnaEscena++;
       });
       observador.observe(visor, { childList: true, subtree: true });
       return { datos, terminar: () => observador.disconnect() };
@@ -1395,9 +1652,9 @@ test("Estrés de 25 premios alternados con animación y reloj reales", async ({
     m.terminar();
     return m.datos;
   });
-  expect(datos.muestrasConUnLienzo).toBeGreaterThanOrEqual(24);
+  expect(datos.muestrasConUnaEscena).toBeGreaterThanOrEqual(24);
   expect(datos.vacias).toBe(0);
-  expect(datos.maxLienzos).toBe(2);
+  expect(datos.maxEscenas).toBe(2);
   await cdp.send("HeapProfiler.collectGarbage");
   const memoriaFinal = await cdp.send("Runtime.getHeapUsage");
   console.log(
@@ -1417,7 +1674,7 @@ test("El plazo de salida no revela el resultado antes de recibir la señal de vi
 }) => {
   const red = await ingresar(page);
   await page.getByLabel("Duración de extracción (s)").fill("0.5");
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await elegirJuego(page, "Ruleta de la suerte");
   await page.evaluate(() => {
     Math.random = () => 0.45;
@@ -1452,7 +1709,7 @@ test("La flecha y el indicador coinciden en fotogramas reales con candidatos no 
     .getByRole("combobox", { name: "Números", exact: true })
     .selectOption("50");
   await page.getByLabel("Duración de extracción (s)").fill("2");
-  await page.getByLabel("Sonido").uncheck();
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
   await elegirJuego(page, "Ruleta de la suerte");
   await page.evaluate(() => {
     Math.random = () => 0.5;

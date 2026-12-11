@@ -67,11 +67,7 @@
   --fondo-control: #244e80;
   --borde-control: #7ca9e7;
 }
-:is(.escenario-oficial, .escenario-lab) .barra-sorteo button[data-control="sonido"] {
-  --fondo-control: #1a6560;
-  --borde-control: #69c5b5;
-}
-:is(.escenario-oficial, .escenario-lab) .barra-sorteo button:is([data-control="silencio"], [data-control="salir"]) {
+:is(.escenario-oficial, .escenario-lab) .barra-sorteo button[data-control="salir"] {
   --fondo-control: #334155;
   --borde-control: #8496ad;
 }

@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 
 export type Calidad = "automatica" | "baja" | "media" | "alta";
+export type IdJuego = "balls" | "wheel" | "mystery-boxes";
+export type EventoSonidoJuego = "inicio" | "paso" | "cajas-mezcla" | "cajas-paso" | "cajas-seleccion" | "cajas-apertura";
 
 export interface Metricas {
   fps: number | null;
@@ -35,7 +37,7 @@ export interface EscenaJuego {
   confeti: boolean;
   transcurrido?: () => number;
   memoria?: Map<string, number>;
-  sonar?: (evento: "inicio" | "paso") => void;
+  sonar?: (evento: EventoSonidoJuego) => void;
   mostrarNumero?: (numero: number | undefined) => void;
   alPreparar: () => void;
   alFallar: () => void;

@@ -48,7 +48,8 @@ export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
         [rifa],
       );
       for (const [indice, premio] of premios.entries()) {
-        const juego = indice % 2 === 0 ? "balls" : "wheel";
+        const juegos = ["balls", "wheel", "mystery-boxes"];
+        const juego = juegos[indice % juegos.length];
         await q("select configurar_juego_sorteo($1,$2,$3)", [
           rifa,
           premio.id_premio_rifa,
@@ -71,6 +72,8 @@ export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
             dato.numeros_elegibles.length,
             150 - indice - (ronda - 1),
           );
+          assert.equal(dato.juego_sorteo, juego);
+          assert.ok(dato.numeros_elegibles.includes(dato.numero));
           await q("select confirmar_presentacion_sorteo($1,$2)", [
             rifa,
             dato.id_extraccion,
@@ -94,7 +97,7 @@ export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
     },
   );
   await t.test(
-    "Presentación oficial con idempotencia, permisos y bloqueo entre rondas",
+    "Presentación oficial con Cajas misteriosas: idempotencia, permisos y bloqueo entre rondas",
     async () => {
       const rifa = await uno(
         "select guardar_rifa('Ensayo oficial',10,10,now(),'numero')",
@@ -122,6 +125,7 @@ export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
       );
 
       const extraer = "select extraer_presentacion_sorteo($1,$2,$3,$4,$5)";
+      const cajas = "mystery-boxes";
       const elegir = (premio, juego) =>
         q("select configurar_juego_sorteo($1,$2,$3)", [rifa, premio, juego]);
       const leer = (premio, orden) =>
@@ -140,25 +144,25 @@ export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
         elegir(primero, "inexistente"),
         /no se puede cambiar/,
       );
-      await elegir(primero, "wheel");
+      await elegir(primero, cajas);
       await q("select iniciar_sorteo($1)", [rifa]);
       const solicitudes = [randomUUID(), randomUUID()];
       const carrera = await Promise.allSettled([
-        uno(extraer, [rifa, primero, 1, solicitudes[0], "wheel"]),
-        otra.query(extraer, [rifa, primero, 1, solicitudes[1], "wheel"]),
+        uno(extraer, [rifa, primero, 1, solicitudes[0], cajas]),
+        otra.query(extraer, [rifa, primero, 1, solicitudes[1], cajas]),
       ]);
       assert.equal(carrera.filter((x) => x.status === "fulfilled").length, 1);
       const e1 = await leer(primero, 1);
       assert.equal(solicitudes.includes(e1.id_solicitud), true);
-      assert.equal(e1.juego_sorteo, "wheel");
+      assert.equal(e1.juego_sorteo, cajas);
       assert.equal(e1.presentada_en, null);
       assert.ok(e1.numeros_elegibles.includes(e1.numero));
       assert.deepEqual(
-        await uno(extraer, [rifa, primero, 1, e1.id_solicitud, "wheel"]),
+        await uno(extraer, [rifa, primero, 1, e1.id_solicitud, cajas]),
         e1,
       );
       await assert.rejects(
-        uno(extraer, [rifa, primero, 2, randomUUID(), "wheel"]),
+        uno(extraer, [rifa, primero, 2, randomUUID(), cajas]),
         /Presenta el resultado/,
       );
       await otra.query("select set_config('request.jwt.claim.sub',$1,false)", [
@@ -177,7 +181,7 @@ export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
           ]),
         );
         await assert.rejects(
-          otra.query(extraer, [rifa, primero, 2, randomUUID(), "wheel"]),
+          otra.query(extraer, [rifa, primero, 2, randomUUID(), cajas]),
         );
         await assert.rejects(
           otra.query("select configurar_juego_sorteo($1,$2,'balls')", [
@@ -199,9 +203,9 @@ export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
         uno(extraer, [rifa, primero, 2, randomUUID(), "balls"]),
         /Actualiza el juego/,
       );
-      const e2 = await uno(extraer, [rifa, primero, 2, randomUUID(), "wheel"]);
+      const e2 = await uno(extraer, [rifa, primero, 2, randomUUID(), cajas]);
       await confirmar(e2);
-      const e3 = await uno(extraer, [rifa, primero, 3, randomUUID(), "wheel"]);
+      const e3 = await uno(extraer, [rifa, primero, 3, randomUUID(), cajas]);
       assert.equal(e3.es_ganadora, true);
       await assert.rejects(
         elegir(segundo, "balls"),
@@ -235,7 +239,7 @@ export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
             [rifa],
           )
         ).map((g) => g.juego_sorteo),
-        ["wheel", "balls"],
+        [cajas, "balls"],
       );
     },
   );

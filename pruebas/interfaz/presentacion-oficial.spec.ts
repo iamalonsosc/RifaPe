@@ -35,7 +35,11 @@ async function abrir(page: Page) {
   await page.getByRole("button", { name: "Sorteo", exact: true }).click();
 }
 
-test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pantalla completa", async ({
+for (const [nombreJuego, idJuego, selectorEscena] of [
+  ["Ruleta de la suerte", "wheel", ".ruleta canvas"],
+  ["Cajas misteriosas", "mystery-boxes", ".cajas-misteriosas svg"],
+] as const)
+test(`Presentación oficial con ${nombreJuego}: prepara, pausa, recupera y cambia de juego desde pantalla completa`, async ({
   page,
 }) => {
   test.setTimeout(85000);
@@ -244,9 +248,9 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   await expect(escenario.locator(".cristal canvas")).toBeVisible();
   await page.getByRole("button", { name: "Cambiar juego" }).click();
   modal = escenario.getByRole("dialog", { name: "Cambiar juego" });
-  await modal.getByRole("radio", { name: "Ruleta de la suerte" }).check();
+  await modal.getByRole("radio", { name: nombreJuego }).check();
   await modal.getByRole("button", { name: "Confirmar juego" }).click();
-  await expect(escenario.locator(".ruleta canvas")).toBeVisible();
+  await expect(escenario.locator(selectorEscena)).toBeVisible();
   expect(extracciones).toHaveLength(0);
   await escenario
     .getByRole("button", { name: "Iniciar sorteo oficial" })
@@ -267,11 +271,12 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
     .getByRole("button", { name: "Reintentar la misma operación" })
     .click();
   await escenario.getByRole("button", { name: "Pausar", exact: true }).click();
-  const lienzo = await escenario.locator(".ruleta canvas").elementHandle();
-  const angulo = await lienzo!.evaluate((e) => e.style.transform);
+  const lienzo = await escenario.locator(selectorEscena).elementHandle();
+  const posicion = () => lienzo!.evaluate((e) => e instanceof SVGElement ? e.innerHTML : e.style.transform);
+  const angulo = await posicion();
   await expect(escenario.getByText("Extracción pausada")).toBeVisible();
   await page.waitForTimeout(500);
-  expect(await lienzo!.evaluate((e) => e.style.transform)).toBe(angulo);
+  expect(await posicion()).toBe(angulo);
   expect(peticiones[0]).toBe(peticiones[1]);
   expect(extracciones).toHaveLength(1);
   await escenario
@@ -286,6 +291,10 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   ).toBeEnabled({ timeout: 12000 });
   expect(await lienzo!.evaluate((e) => e.isConnected)).toBe(true);
   await expect(escenario.locator(".numero-escenario")).toHaveText("027");
+  if (idJuego === "mystery-boxes") {
+    await expect(escenario.locator("[data-caja]")).toHaveCount(9);
+    await expect(escenario.locator(".numero-caja")).toHaveText("027");
+  }
   await expect(resumen.getByText("Participantes", { exact: true }).locator("..").locator("dd")).toHaveText("4");
   await expect(resumen.getByText("Lista de participantes cerrada")).toBeVisible();
   await page.screenshot({
@@ -300,7 +309,7 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   expect(await lienzo!.evaluate((e) => e.isConnected)).toBe(true);
   await escenario.getByRole("button", { name: "Salir de pantalla completa" }).click();
   await principal.screenshot({
-    path: test.info().outputPath("oficial-ruleta.png"),
+    path: test.info().outputPath(`oficial-${idJuego}.png`),
   });
   await page.reload();
   await abrir(page);
@@ -309,6 +318,8 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   ).toBeVisible();
   await expect(escenario.locator(".cristal canvas")).toHaveCount(0);
   await expect(escenario.locator(".numero-escenario")).toHaveText("027");
+  if (idJuego === "mystery-boxes")
+    await expect(escenario.locator(".numero-caja")).toHaveText("027");
   await escenario.screenshot({
     path: test.info().outputPath("oficial-recuperacion.png"),
   });
@@ -316,6 +327,11 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   await expect(escenario.locator(".numero-escenario")).toHaveText("027");
   await escenario.getByRole("button", { name: "Cambiar juego" }).click();
   modal = escenario.getByRole("dialog", { name: "Cambiar juego" });
+  const actual = modal.getByRole("radio", { name: nombreJuego });
+  await expect(actual).toBeChecked();
+  await expect(actual).toBeFocused();
+  await expect(modal.locator(".tarjeta-juego:focus-within")).toHaveCount(1);
+  await expect(modal.getByRole("radio", { name: "Esfera de pelotas" })).not.toBeFocused();
   await modal.getByRole("radio", { name: "Esfera de pelotas" }).check();
   await modal.getByRole("button", { name: "Confirmar juego" }).click();
   await expect(
@@ -358,7 +374,7 @@ test("Presentación oficial prepara, pausa, recupera y cambia de juego desde pan
   await expect(
     principal.getByText("Sorteo terminado", { exact: true }),
   ).toBeVisible();
-  expect(extracciones.map((e) => e.juego_sorteo)).toEqual(["wheel", "balls"]);
+  expect(extracciones.map((e) => e.juego_sorteo)).toEqual([idJuego, "balls"]);
   const historial = principal.locator(".historial-sorteo");
   await expect(historial.locator(".historial-cuerpo")).toHaveCount(0);
   await principal.getByRole("link", { name: "Ver historial completo" }).click();

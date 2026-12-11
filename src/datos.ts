@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { urlPublica } from "./enlaces-publicos";
+import type { IdJuego } from "./juegos-sorteo";
 const url = import.meta.env.VITE_SUPABASE_URL,
   clave = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const consultasPublicas = [
@@ -23,7 +24,7 @@ export interface MetodoPago {
   referencia: string;
 }
 export interface Rifa {
-  juego_sorteo?: "balls" | "wheel";
+  juego_sorteo?: IdJuego;
   tipo_metodo_pago?: TipoMetodoPago | null;
   nombre_metodo_pago?: string | null;
   referencia_pago?: string | null;
