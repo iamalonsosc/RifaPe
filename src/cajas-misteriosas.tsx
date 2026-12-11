@@ -37,6 +37,7 @@ type Caja = {
   halo: SVGCircleElement;
 };
 const cierreMs = 340;
+const aperturaInicial = 0.08;
 
 function crearEscena(svg: SVGSVGElement) {
   const cajas: Caja[] = Array.from(
@@ -138,15 +139,14 @@ function crearEscena(svg: SVGSVGElement) {
       const avanzando = reposo || cerrandoRonda;
       const apertura =
         fotograma.fase === "salida" && !reducida
-          ? Math.max(
-              0.08,
+          ? aperturaInicial +
+            (1 - aperturaInicial) *
               suavizar(
                 limitar(
                   (progreso - fraccionAperturaCajas) /
                     (1 - fraccionAperturaCajas),
                 ),
-              ),
-            )
+              )
           : visible
             ? 1
             : 1 - suavizar(cerrando);

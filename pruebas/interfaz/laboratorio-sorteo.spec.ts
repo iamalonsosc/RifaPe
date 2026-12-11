@@ -132,6 +132,34 @@ test("La esfera reproduce rebotes durante la mezcla y respeta pausa y silencio",
   expect(red).toEqual([]);
 });
 
+test("Cajas misteriosas eleva la tapa y el número desde el inicio de la revelación", async ({ page }) => {
+  await ingresar(page);
+  await page.getByLabel("Calidad gráfica").selectOption("alta");
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
+  await elegirJuego(page, "Cajas misteriosas");
+  const escena = page.locator(".escenario-lab");
+  const inicio = new Date("2026-12-10T20:00:00Z");
+  await page.clock.install({ time: inicio });
+  await page.clock.pauseAt(new Date(inicio.getTime() + 60000));
+  await escena.getByRole("button", { name: "Iniciar", exact: true }).evaluate((boton) => boton.click());
+  await escena.getByRole("button", { name: "Iniciar extracción" }).evaluate((boton) => boton.click());
+  await page.clock.runFor(5320);
+
+  const svg = escena.locator(".cajas-misteriosas svg");
+  await expect(svg).toHaveAttribute("data-fase", "salida");
+  const numero = svg.locator(".numero-caja");
+  const tapa = svg.locator('[data-caja][opacity="1"] .tapa-caja');
+  const alturaTapa = () => tapa.evaluate((grupo: SVGGElement) => grupo.transform.baseVal.getItem(0).matrix.f);
+  await expect(escena.locator(".numero-escenario")).toHaveText((await numero.textContent())!);
+  const alturaInicial = await alturaTapa();
+  const numeroInicial = Number(await numero.getAttribute("y"));
+
+  await page.clock.runFor(80);
+  expect(await alturaTapa()).toBeLessThan(alturaInicial);
+  expect(Number(await numero.getAttribute("y"))).toBeLessThan(numeroInicial);
+  await expect(escena.locator(".numero-escenario")).toHaveText((await numero.textContent())!);
+});
+
 test("Cajas misteriosas mezcla, pausa, abre y cierra con el reloj del laboratorio", async ({ page }) => {
   test.setTimeout(45000);
   const red = await ingresar(page);
