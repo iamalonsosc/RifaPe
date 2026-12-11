@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 500">
+  <defs>
+    <linearGradient id="esmeralda" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#34785e"/><stop offset=".47" stop-color="#19543f"/><stop offset="1" stop-color="#082c28"/>
+    </linearGradient>
+    <linearGradient id="oro" x2="1" y2="1">
+      <stop stop-color="#8b612c"/><stop offset=".27" stop-color="#ffe4a0"/><stop offset=".58" stop-color="#c79244"/><stop offset=".77" stop-color="#f1cb7d"/><stop offset="1" stop-color="#795124"/>
+    </linearGradient>
+    <linearGradient id="cristal" x2=".34" y2="1">
+      <stop stop-color="#355b66"/><stop offset=".65" stop-color="#204047"/><stop offset="1" stop-color="#102c33"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="1">
+      <stop stop-color="#72929b"/><stop offset=".26" stop-color="#c5d7d7"/><stop offset=".56" stop-color="#f2f8f0"/><stop offset="1" stop-color="#72929b"/>
+    </linearGradient>
+    <linearGradient id="riel" gradientUnits="userSpaceOnUse" x1="44" x2="716" y1="121" y2="121"><stop stop-color="#829aa1"/><stop offset=".32" stop-color="#c3d3d5"/><stop offset=".64" stop-color="#ecf7f4"/><stop offset="1" stop-color="#8ba4aa"/></linearGradient>
+    <linearGradient id="rampa" x2="1" y2="1">
+      <stop stop-color="#557c80"/><stop offset=".58" stop-color="#34575d"/><stop offset="1" stop-color="#172f36"/>
+    </linearGradient>
+    <pattern id="puntos" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".65" fill="#c8e8d9" opacity=".18"/>
+    </pattern>
+  </defs>
+  <rect x="9" y="12" width="742" height="482" rx="32" fill="#041714" opacity=".62"/>
+  <rect x="8" y="6" width="744" height="482" rx="31" fill="url(#esmeralda)" stroke="url(#oro)" stroke-width="4"/>
+  <rect x="15" y="13" width="730" height="468" rx="25" fill="none" stroke="#d0e5ab" stroke-opacity=".19"/>
+  <rect x="28" y="24" width="704" height="67" rx="15" fill="#0c352a" stroke="url(#oro)" stroke-width="1.4"/>
+  <path d="M42 31h676" stroke="#a8e6c2" stroke-opacity=".14"/>
+  <g fill="url(#oro)">
+    <circle cx="58" cy="57" r="12"/><circle cx="702" cy="57" r="12"/>
+  </g>
+  <g stroke="#745029" opacity=".7"><path d="m54 61 8-8m636 8 8-8"/></g>
+  <g text-anchor="middle" font-family="system-ui, sans-serif">
+    <text x="380" y="50" fill="#91e2be" font-size="14" font-weight="750" letter-spacing="6">RIFAPES</text>
+    <text x="380" y="76" fill="#ffe0a0" font-size="25" font-weight="850" letter-spacing="1.2">MÁQUINA DE GARRA</text>
+  </g>
+  <rect x="27" y="102" width="706" height="330" rx="16" fill="url(#cristal)" stroke="#9abdb9" stroke-width="2"/>
+  <rect x="34" y="109" width="692" height="315" rx="10" fill="none" stroke="#9abdb9" stroke-opacity=".34"/>
+  <path d="M35 111h161L35 288zm613 0h73v172z" fill="#d5eeeb" opacity=".075"/>
+  <path d="M42 150h676M42 414h676" stroke="#d9f5e9" stroke-opacity=".09"/>
+  <path d="M45 423h668" stroke="#091f25" stroke-width="7"/>
+  <path d="M44 125h672" stroke="#081e22" stroke-opacity=".55" stroke-width="14" stroke-linecap="round"/>
+  <path d="M44 121h672" stroke="url(#riel)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M45 118h670" stroke="#fff" stroke-opacity=".3"/>
+  <rect x="613" y="314" width="107" height="105" rx="10" fill="#0a242b" stroke="#8aa8a8" stroke-width="1.4"/>
+  <path d="M613 317h108l-10-19h-98z" fill="url(#metal)" stroke="#a4b9b6"/>
+  <path d="M619 318h92" stroke="#e4eeea" stroke-opacity=".6"/>
+  <path d="m625 325 15-4 62 69-13 11z" fill="url(#rampa)" stroke="#66878b" stroke-width="1.2"/>
+  <rect x="655" y="360" width="63" height="59" rx="9" fill="#0c252b" fill-opacity=".57" stroke="#70998f" stroke-opacity=".65"/>
+  <rect x="28" y="441" width="704" height="32" rx="9" fill="#0b322b" stroke="#c19852" stroke-opacity=".65"/>
+  <rect x="522" y="447" width="81" height="21" rx="5" fill="url(#puntos)"/>
+  <rect x="643" y="445" width="78" height="24" rx="6" fill="#08251e" stroke="url(#oro)"/>
+  <text x="682" y="462" text-anchor="middle" fill="#ffdf9c" font-family="system-ui,sans-serif" font-size="13" font-weight="800">SALIDA</text>
+</svg>

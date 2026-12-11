@@ -11,6 +11,7 @@ import { Campo } from "./controles";
 import { numero } from "./datos";
 import { juegoInicial, juegos } from "./catalogo-juegos";
 import { fraccionAperturaCajas, idCajas } from "./cajas-geometria";
+import { fraccionEntregaGarra, idGarra } from "./garra-geometria";
 import { VisorJuegos, useControladorJuegos } from "./controlador-juegos";
 import {
   avanzar,
@@ -212,6 +213,7 @@ export default function Laboratorio() {
       ? 0
       : duracionMs;
     const corte = reloj.juego === idCajas ? ms * fraccionAperturaCajas
+      : reloj.juego === idGarra ? ms * fraccionEntregaGarra
       : reloj.juego === "wheel" ? ms * fraccionGiro : ms - Math.min(600, ms / 2);
     return reloj.iniciar([
       { ms: corte, ejecutar: () => enviar({ tipo: "salida" }) },
@@ -395,6 +397,7 @@ export default function Laboratorio() {
               }}
               escena={{
                 elegibles: elegiblesEscena,
+                capacidad: cantidad,
                 transcurrido: reloj?.leer,
                 pausada,
                 sonar,
@@ -462,7 +465,7 @@ export default function Laboratorio() {
                   if (e.detail < 2) extraer();
                 }}
               >
-                {juego.id === idCajas ? "Iniciar extracción" : juego.id === "wheel" ? "Girar ruleta" : "Extraer pelota"}
+                {juego.id === idCajas || juego.id === idGarra ? "Iniciar extracción" : juego.id === "wheel" ? "Girar ruleta" : "Extraer pelota"}
               </button>
             )}
             {mezclando && !presentacion.activa && (

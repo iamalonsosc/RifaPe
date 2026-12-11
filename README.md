@@ -39,8 +39,9 @@ En **SQL Editor → New query**, pega y ejecuta **un archivo completo a la vez**
 | 27 | 20261203000100_recordatorios_pago.sql | Registro privado de recordatorios de pago |
 | 28 | 20261210000100_presentacion_sorteo.sql | Juego por rifa y extracción, confirmación de presentación y recuperación |
 | 29 | 20261210000200_cajas_misteriosas.sql | Identificador de Cajas misteriosas en la preferencia, el RPC y las extracciones |
+| 30 | 20261210000300_maquina_garra.sql | Identificador de Máquina de garra en la preferencia, el RPC y las extracciones |
 
-Aplica las migraciones pendientes en orden hasta la 29. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
+Aplica las migraciones pendientes en orden hasta la 30. En las rifas anteriores se seleccionan inicialmente hasta cinco premios según el orden del sorteo. En rifas activas puedes cambiar esa selección desde **Premios**. Al mover un destacado a una prioridad ocupada, ambos intercambian sus posiciones en el boleto.
 
 Para WhatsApp abre un boleto, personaliza el mensaje y prepara la imagen. El selector del dispositivo permite elegir WhatsApp si admite archivos. También puedes descargar el PNG y adjuntarlo al mensaje preparado.
 
@@ -92,7 +93,7 @@ Ejecuta `npm run dev` con las variables de un Supabase local o de pruebas. Ingre
 
 En **Herramientas del laboratorio → Herramientas de diagnóstico** están las extracciones automáticas. Para completar 25 premios alternados, elige 150 números, marca **Alternar juegos entre premios en modo automático**, pulsa **Iniciar** y activa **Extracciones automáticas**.
 
-Para revisar Cajas misteriosas en el ensayo principal, abre **Cambiar juego → Cajas misteriosas → Confirmar juego**. Inicia el ensayo y luego la extracción. Con **A las tres es la vencida**, usa **Sacar siguiente número** tras los dos descartes y comprueba el color y el historial de cada ronda. En el laboratorio técnico puedes comparar los tres juegos con la misma duración y calidad gráfica.
+Para revisar Máquina de garra en el ensayo principal, elige **Cambiar juego → Máquina de garra → Confirmar juego**. Pulsa **Iniciar sorteo de ensayo** y después **Iniciar extracción**. Comprueba que **Número actual** se actualiza al llegar la pelota a la salida. Con **A las tres es la vencida**, usa **Sacar siguiente número** tras cada uno de los dos descartes y abre el historial para comprobar las tres rondas. El laboratorio técnico permite comparar los cuatro juegos con la misma duración y calidad gráfica.
 
 **Preparar rifa de prueba mixta** abre un ensayo con 150 números asignados a participantes ficticios y 25 premios. Mezcla las rondas ganadoras 1, 3, 5 y 10. La configuración queda guardada en ese navegador para la cuenta que preparó el ensayo. Al recargar, el ensayo empieza desde el primer premio. Los números asignados y las extracciones del ensayo se simulan localmente.
 
@@ -129,7 +130,7 @@ $env:CANAL_NAVEGADOR = 'msedge'
 npm run test:interfaz -- presentacion-oficial incorporacion-sorteo laboratorio-sorteo --headed
 ```
 
-La integración y el orden de publicación y reversión se describen en [Arquitectura](ARQUITECTURA.md#presentación-oficial-y-recuperación-bloque-c) y [Cajas misteriosas](ARQUITECTURA.md#cajas-misteriosas).
+Consulta el [protocolo de integración y recuperación](ARQUITECTURA.md#presentación-oficial-y-recuperación-bloque-c), la [migración de Cajas misteriosas](ARQUITECTURA.md#cajas-misteriosas) y el [procedimiento de publicación y reversión de Máquina de garra](ARQUITECTURA.md#máquina-de-garra).
 
 ## 5. Desplegar en Cloudflare Pages
 

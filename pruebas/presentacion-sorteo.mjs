@@ -48,7 +48,7 @@ export async function probarPresentacionOficial(t, { q, uno, otra, admin }) {
         [rifa],
       );
       for (const [indice, premio] of premios.entries()) {
-        const juegos = ["balls", "wheel", "mystery-boxes"];
+        const juegos = ["balls", "wheel", "mystery-boxes", "claw-machine"];
         const juego = juegos[indice % juegos.length];
         await q("select configurar_juego_sorteo($1,$2,$3)", [
           rifa,
