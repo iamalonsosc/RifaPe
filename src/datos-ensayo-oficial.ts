@@ -1,5 +1,7 @@
 import type { Premio } from "./datos";
 import type { DatosSorteo, Ganador, Seleccion } from "./datos-sorteo";
+import type { IdJuego } from "./juegos-sorteo";
+import { idCajas } from "./cajas-geometria";
 import {
   avanzar,
   elegibles,
@@ -18,7 +20,7 @@ export function crearEnsayoOficial(
     nombre,
     estado: "activa",
     cantidad_numeros: cantidad,
-    juego_sorteo: "balls" as "balls" | "wheel",
+    juego_sorteo: "balls" as IdJuego,
   };
   const numeros = Array.from({ length: cantidad }, (_, i) => i + 1);
   const premios: Premio[] = rondas.map((regla, i) => ({
@@ -149,7 +151,7 @@ export function crearEnsayoOficial(
         pendiente ||
         String(siguientePremio(ensayo)) !== premio ||
         registro.some((ronda) => ronda.id_premio_rifa === premio) ||
-        (juego !== "balls" && juego !== "wheel")
+        (juego !== "balls" && juego !== "wheel" && juego !== idCajas)
       )
         throw new Error("El juego se puede cambiar entre premios");
       rifa.juego_sorteo = juego;

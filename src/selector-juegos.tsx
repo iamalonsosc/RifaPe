@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Juego } from "./juegos-sorteo";
 
 export function SelectorJuegos({
@@ -13,11 +13,13 @@ export function SelectorJuegos({
   alConfirmar: (juego: Juego) => void;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
+  const radioActivo = useRef<HTMLInputElement>(null);
   const [seleccion, seleccionar] = useState(activo);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const elemento = dialogo.current!;
     elemento.showModal();
+    radioActivo.current?.focus();
     return () => elemento.close();
   }, []);
 
@@ -47,12 +49,13 @@ export function SelectorJuegos({
         }}
       >
         <fieldset className="tarjetas-juegos">
-          <legend className="sr-only">Juegos del laboratorio</legend>
+          <legend className="sr-only">Juegos del sorteo</legend>
           {catalogo.map((juego) => (
             <label key={juego.id} className="tarjeta-juego">
               <img src={juego.imagen} alt="" width="240" height="144" />
               <span className="ficha-juego">
                 <input
+                  ref={activo === juego.id ? radioActivo : undefined}
                   type="radio"
                   name="juego"
                   value={juego.id}

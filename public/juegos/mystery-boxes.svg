@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 144">
+  <rect width="240" height="144" rx="10" fill="#142e34"/>
+  <defs>
+    <g id="regalo">
+      <ellipse cy="17" rx="17" ry="3" fill="#0c2126"/>
+      <rect x="-14" y="-3" width="28" height="19" rx="3" fill="currentColor"/>
+      <rect x="-17" y="-7" width="34" height="7" rx="2" fill="currentColor"/>
+      <rect x="-17" y="-7" width="34" height="7" rx="2" fill="#fff" opacity=".24"/>
+      <path d="M-3-7h6v23h-6z" fill="#edbb52"/>
+      <path d="M0-7C-18-7-12-21 0-8C12-21 18-7 0-7Z" fill="none" stroke="#ffdc7e" stroke-width="3"/>
+      <text text-anchor="middle" y="11" fill="#fffbe7" font-family="sans-serif" font-weight="bold" font-size="10">?</text>
+    </g>
+  </defs>
+  <use href="#regalo" x="72" y="29" color="#cf4866"/>
+  <use href="#regalo" x="120" y="29" color="#249b74"/>
+  <use href="#regalo" x="168" y="29" color="#4585d2"/>
+  <use href="#regalo" x="72" y="71" color="#d7982b"/>
+  <use href="#regalo" x="120" y="71" color="#9362c2"/>
+  <use href="#regalo" x="168" y="71" color="#219da4"/>
+  <use href="#regalo" x="72" y="113" color="#cf4866"/>
+  <use href="#regalo" x="120" y="113" color="#249b74"/>
+  <use href="#regalo" x="168" y="113" color="#4585d2"/>
+</svg>

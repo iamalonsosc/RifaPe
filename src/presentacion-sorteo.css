@@ -32,6 +32,62 @@
   bottom: max(1rem, env(safe-area-inset-bottom));
   z-index: 3;
 }
+.controles-presentacion-sorteo {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+.volumen-sorteo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.55rem;
+  min-height: 2.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 16%);
+  background: rgb(20 24 27 / 88%);
+  color: #fff;
+  cursor: pointer;
+}
+.volumen-sorteo input {
+  appearance: none;
+  width: 4.5rem;
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(
+    to right,
+    currentColor 0 var(--nivel-volumen),
+    rgb(255 255 255 / 35%) var(--nivel-volumen) 100%
+  ) center / 100% 4px no-repeat;
+  color: inherit;
+  cursor: pointer;
+}
+.volumen-sorteo input::-webkit-slider-thumb {
+  appearance: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.volumen-sorteo input::-moz-range-track {
+  background: transparent;
+}
+.volumen-sorteo input::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.porcentaje-volumen-sorteo {
+  min-width: 4ch;
+  text-align: end;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
 [data-presentacion]:has(.barra-sorteo:is([data-visible], :hover, :focus-within))
   .mostrar-controles-sorteo:not(:focus) {
   opacity: 0;

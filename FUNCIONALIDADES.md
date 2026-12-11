@@ -25,7 +25,13 @@
 
 ## Presentación del sorteo oficial
 
-La pestaña **Sorteo** reúne los indicadores del evento, el escenario, los controles y un panel plegable de ganadores. Esfera y ruleta usan el mismo motor visual del laboratorio. El servidor guarda el juego por rifa y ronda. El juego del premio queda fijado al extraer su primer número. El historial identifica los juegos registrados y admite resultados anteriores sin etiqueta.
+La pestaña **Sorteo** reúne los indicadores del evento, el escenario, los controles y un panel plegable de ganadores. Esfera, ruleta y Cajas misteriosas usan los mismos componentes gráficos en el sorteo oficial y en el laboratorio. El servidor guarda el juego por rifa y ronda. El juego del premio queda fijado al extraer su primer número. El historial identifica los juegos registrados y admite resultados anteriores sin etiqueta.
+
+Cajas misteriosas muestra nueve regalos en una cuadrícula de 3 × 3 para cualquier conjunto de elegibles. Los regalos intercambian posiciones y conservan sus colores. Un halo recorre las cajas, se detiene y las demás quedan atenuadas. Al elevarse la tapa aparece el número del controlador a la vez en la caja y en **Número actual**. La ronda sin premio usa azul y la ganadora usa dorado y la celebración configurada. La preparación cierra la caja y la escena queda estática en espera. Con cero candidatos se mantiene el bloqueo de extracción.
+
+**Cambiar juego** abre con el foco en el juego actual. La esfera reproduce rebotes breves durante la mezcla cuando el sonido está activado. La pausa, el silencio y ocultar la pestaña detienen los rebotes.
+
+**Volumen del sorteo** se encuentra junto a **Pantalla completa**. Ajusta de 0 a 100 % los efectos de los tres juegos y el sonido del resultado. Muestra el porcentaje actualizado junto a la barra. Arranca en 70 %, queda en silencio a 0 % y conserva el nivel al cambiar de juego o entrar y salir de pantalla completa.
 
 **Historial del sorteo** empieza cerrado. Reúne las vistas **Ganadores** y **Extracciones**, con hasta diez premios recientes por página y un detalle abierto a la vez. El panel de últimos ganadores abre la primera página de **Ganadores**. El contador de ganadores registrados cuenta resultados por premio, incluso si la misma persona gana más de una vez. Cada premio ofrece un único **Historial de números elegibles**. Al seleccionar una ronda desde su tarjeta o el selector, se abre la página donde figura su número extraído. El verde identifica a los demás elegibles, el rojo a los no elegibles, el azul a la extracción sin premio y el amarillo al ganador de la ronda definitiva. Cuando falta el registro de elegibles, el historial muestra el número extraído que sí se conservó.
 
@@ -33,7 +39,7 @@ El inicio se confirma en un diálogo de RifaPes, también desde pantalla complet
 
 El escenario muestra el nombre y el avance de premios sobre el juego. En pantallas amplias, el resumen va a la izquierda y el número y la ronda a la derecha. En pantallas estrechas, el número y la ronda aparecen debajo del juego, seguidos por el resumen, las ventas y los controles. Los números extraídos sin premio aparecen en azul y la confirmación del ganador, en dorado. La última ronda configurada se identifica como **Ronda ganadora**.
 
-La barra de pantalla completa permite operar el evento y se oculta tras tres segundos de inactividad cuando procede. La esfera, la ruleta y el número se amplían según el espacio disponible. Pausar congela el giro o la mezcla y conserva el número oficial. El selector solo prepara el premio siguiente. Al reabrir una rifa, **Continuar sorteo** recupera el estado guardado. Una solicitud incierta se consulta o se reintenta con su mismo identificador. El servidor exige presentar el resultado guardado antes de avanzar, cambiar el juego o cerrar el evento.
+La barra de pantalla completa permite operar el evento y se oculta tras tres segundos de inactividad cuando procede. El juego y el número se amplían según el espacio disponible. Pausar congela la animación en curso y conserva el número oficial. El selector solo prepara el premio siguiente. Al reabrir una rifa, **Continuar sorteo** recupera el estado guardado. Una solicitud incierta se consulta o se reintenta con su mismo identificador. El servidor exige presentar el resultado guardado antes de avanzar, cambiar el juego o cerrar el evento.
 
 ## Laboratorio de sorteos
 
