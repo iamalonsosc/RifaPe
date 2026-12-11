@@ -4,9 +4,10 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 10 de diciembre de 2026 · Fluidez de la revelación | La tapa y el número de Cajas misteriosas aceleran desde el inicio. Durante la apertura, solo la caja elegida necesita actualizar sus elementos gráficos. |
 | 10 de diciembre de 2026 · Volumen del sorteo, revisión local | Barra blanca sobre fondo oscuro translúcido con porcentaje visible junto a pantalla completa. Regula los tres juegos y el sonido del resultado e inicia en 70 %. |
 | 10 de diciembre de 2026 · Selector y sonido de la esfera, revisión local | El selector enfoca el juego actual al abrir. La esfera incorpora rebotes durante la mezcla y respeta el ajuste de sonido, la pausa y la visibilidad. |
-| 10 de diciembre de 2026 · Cajas misteriosas, revisión local | Tercer juego del sorteo oficial y el laboratorio. Nueve regalos con mezcla de posiciones, apertura sincronizada con el número y celebración compartida. La migración 29 admite y conserva el identificador por rifa y extracción. |
+| 10 de diciembre de 2026 · Cajas misteriosas, revisión local | Tercer juego del sorteo oficial y el laboratorio. Nueve regalos con mezcla de posiciones, elevación continua de la tapa y del número al revelarse y celebración compartida. La migración 29 admite y conserva el identificador por rifa y extracción. |
 | 10 de diciembre de 2026 · Escenario del sorteo | La esfera y la ruleta comparten encabezado, juego central, resumen, número de extracción y avance de rondas. La vista se adapta a móvil y pantalla completa en el sorteo oficial y el laboratorio. |
 | 10 de diciembre de 2026 · Rifa de prueba mixta | El laboratorio permite ensayar 25 premios con 150 números ficticios y rondas ganadoras 1, 3, 5 y 10 en orden mezclado. La configuración se recuerda en el navegador por cuenta. |
 | 10 de diciembre de 2026 · Historial de elegibles por ronda | Una sola cuadrícula por premio, con tarjetas y selector de rondas. Cada extracción sin premio se distingue en azul. El ganador se resalta en amarillo en su propia ronda. La página inicial localiza el número extraído. |

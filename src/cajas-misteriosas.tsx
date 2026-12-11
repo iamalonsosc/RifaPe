@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import { CelebracionSorteo } from "./celebracion-sorteo";
 import {
   altoCajas,
@@ -37,6 +37,12 @@ type Caja = {
   halo: SVGCircleElement;
 };
 const cierreMs = 340;
+const aperturaInicial = 0.08;
+
+function ajustarAtributo(elemento: SVGElement, atributo: string, valor: string) {
+  if (elemento.getAttribute(atributo) !== valor)
+    elemento.setAttribute(atributo, valor);
+}
 
 function crearEscena(svg: SVGSVGElement) {
   const cajas: Caja[] = Array.from(
@@ -136,17 +142,13 @@ function crearEscena(svg: SVGSVGElement) {
           ? limitar((ahora - cierre) / cierreMs)
           : 1;
       const avanzando = reposo || cerrandoRonda;
+      const avanceApertura = limitar(
+        (progreso - fraccionAperturaCajas) / (1 - fraccionAperturaCajas),
+      );
       const apertura =
         fotograma.fase === "salida" && !reducida
-          ? Math.max(
-              0.08,
-              suavizar(
-                limitar(
-                  (progreso - fraccionAperturaCajas) /
-                    (1 - fraccionAperturaCajas),
-                ),
-              ),
-            )
+          ? aperturaInicial +
+            (1 - aperturaInicial) * (1 - (1 - avanceApertura) ** 2)
           : visible
             ? 1
             : 1 - suavizar(cerrando);
@@ -189,26 +191,29 @@ function crearEscena(svg: SVGSVGElement) {
         const escala = a === b ? 1 : escalaMezcla;
         const elegida = posiciones[i] === foco;
         const abierta = elegida ? apertura : 0;
-        grupo.setAttribute(
+        ajustarAtributo(
+          grupo,
           "transform",
           `translate(${x} ${y}) scale(${escala})`,
         );
-        grupo.setAttribute("opacity", String(elegida ? 1 : 1 - tenue));
-        halo.style.opacity = elegida
+        ajustarAtributo(grupo, "opacity", String(elegida ? 1 : 1 - tenue));
+        const intensidadHalo = elegida
           ? String(fuerzaHalo * (avanzando ? 1 - suavizar(cerrando) : 1))
           : "0";
-        tapa.setAttribute(
+        if (halo.style.opacity !== intensidadHalo) halo.style.opacity = intensidadHalo;
+        ajustarAtributo(
+          tapa,
           "transform",
           `translate(0 ${-34 * abierta}) rotate(${-8 * abierta})`,
         );
-        pregunta.setAttribute("opacity", String(1 - abierta));
+        ajustarAtributo(pregunta, "opacity", String(1 - abierta));
       });
 
       const centro = centroCaja(cerrandoRonda ? destinoAnterior : destino);
       if (visible) {
         if (revelado.textContent !== numero(fotograma.numero))
           revelado.textContent = numero(fotograma.numero);
-        revelado.dataset.ganador = String(fotograma.ganador);
+        ajustarAtributo(revelado, "data-ganador", String(fotograma.ganador));
         if (fotograma.fase === "resultado" && fotograma.ganador) {
           escenario.style.setProperty(
             "--caja-x",
@@ -220,11 +225,11 @@ function crearEscena(svg: SVGSVGElement) {
           );
         }
       }
-      revelado.setAttribute("x", String(centro.x));
-      revelado.setAttribute("y", String(centro.y + 17 - 23 * apertura));
-      revelado.setAttribute("opacity", String(Math.min(1, apertura * 2)));
-      if (!visible && cerrando === 1) revelado.textContent = "";
-      svg.dataset.fase =
+      ajustarAtributo(revelado, "x", String(centro.x));
+      ajustarAtributo(revelado, "y", String(centro.y + 17 - 23 * apertura));
+      ajustarAtributo(revelado, "opacity", String(Math.min(1, apertura * 2)));
+      if (!visible && cerrando === 1 && revelado.textContent) revelado.textContent = "";
+      const faseVisual =
         cerrando < 1
           ? "cierre"
           : reposo
@@ -236,7 +241,8 @@ function crearEscena(svg: SVGSVGElement) {
                 : mezclando
                   ? "mezcla"
                   : "suspenso";
-      svg.dataset.foco = String(foco);
+      ajustarAtributo(svg, "data-fase", faseVisual);
+      ajustarAtributo(svg, "data-foco", String(foco));
       return reposo && cerrando < 1;
     }
 
@@ -307,7 +313,14 @@ function crearEscena(svg: SVGSVGElement) {
 export default function CajasMisteriosas(escena: EscenaJuego) {
   const svg = useRef<SVGSVGElement>(null);
   const actualizar = useRef<ReturnType<typeof crearEscena> | null>(null);
-  const { alPreparar, observacion, fotograma, confeti } = escena;
+  const {
+    activo, alFallar, alPreparar, calidad, confeti, duracionMs,
+    fotograma, observacion, pausada, sonar, transcurrido,
+  } = escena;
+  const fase = fotograma.fase;
+  const extraido = "numero" in fotograma ? fotograma.numero : undefined;
+  const ganador = "ganador" in fotograma ? fotograma.ganador : undefined;
+  const pintar = useEffectEvent(() => actualizar.current!(escena));
   useLayoutEffect(() => {
     actualizar.current = crearEscena(svg.current!);
     alPreparar();
@@ -319,18 +332,20 @@ export default function CajasMisteriosas(escena: EscenaJuego) {
     if (observacion) observacion.montajes++;
   }, [observacion]);
   useLayoutEffect(() => {
-    const pintar = actualizar.current!;
-    let cancelar = pintar(escena);
+    let cancelar = pintar();
     function visibilidad() {
       cancelar();
-      cancelar = pintar(escena);
+      cancelar = pintar();
     }
     document.addEventListener("visibilitychange", visibilidad);
     return () => {
       document.removeEventListener("visibilitychange", visibilidad);
       cancelar();
     };
-  }, [escena]);
+  }, [
+    activo, alFallar, alPreparar, calidad, duracionMs, fase, extraido,
+    ganador, observacion, pausada, sonar, transcurrido,
+  ]);
 
   const resultado = fotograma.fase === "resultado";
   return (
