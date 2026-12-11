@@ -132,6 +132,147 @@ test("La esfera reproduce rebotes durante la mezcla y respeta pausa y silencio",
   expect(red).toEqual([]);
 });
 
+test("La garra revela en la salida y conserva la captura al pausar y redimensionar", async ({ page }) => {
+  const red = await ingresar(page);
+  await page.getByRole("combobox", { name: "Números", exact: true }).selectOption("150");
+  await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
+  await elegirJuego(page, "Máquina de garra");
+  const escena = page.locator(".escenario-lab");
+  const canvas = escena.locator(".maquina-garra canvas");
+  const panel = escena.locator(".resultado-oficial .numero-escenario");
+  await expect(canvas).toHaveAttribute("data-pelotas", "150");
+  const radio = await canvas.getAttribute("data-radio");
+  await escena.locator(".maquina-garra").screenshot({ path: test.info().outputPath("garra-150-escritorio.png") });
+  const inicio = new Date("2026-12-10T20:00:00Z");
+  await page.clock.install({ time: inicio });
+  await page.clock.pauseAt(new Date(inicio.getTime() + 60000));
+  const pulsar = (name: string) => escena.getByRole("button", { name, exact: true }).evaluate((b) => b.click());
+  await pulsar("Iniciar");
+  await pulsar("Iniciar extracción");
+
+  const fases = [
+    [400, "exploracion"], [950, "descenso"], [1250, "captura"], [640, "elevacion"],
+    [900, "transporte"], [980, "conducto"],
+  ] as const;
+  for (const [ms, fase] of fases) {
+    await page.clock.runFor(ms);
+    await expect(canvas).toHaveAttribute("data-fase", fase);
+    await pulsar("Pausar");
+    const congelada = await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    await page.clock.runFor(250);
+    expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).toBe(congelada);
+    await expect(panel).toHaveText("—");
+    await expect(escena.locator(".celebracion-pelota")).toHaveCount(0);
+    if (fase === "captura") await page.setViewportSize({ width: 390, height: 844 });
+    if (fase === "elevacion") await expect(canvas).toHaveAttribute("data-numero", /^\d{3}$/);
+    await pulsar("Reanudar");
+  }
+  const capturado = await canvas.getAttribute("data-numero");
+  await page.clock.runFor(920);
+  await expect(canvas).toHaveAttribute("data-fase", "salida");
+  await expect(panel).toHaveText(capturado!);
+  await expect(escena.locator(".celebracion-pelota")).toHaveCount(0);
+  await page.clock.runFor(500);
+  await expect(escena.locator(".celebracion-pelota")).toHaveCount(1);
+  await expect(page.locator(".historial-lab li")).toHaveCount(1);
+  await expect(page.locator(".historial-lab li").first()).toHaveAttribute("data-juego", "claw-machine");
+  await escena.locator(".maquina-garra").screenshot({ path: test.info().outputPath("garra-salida-movil.png") });
+  await pulsar("Continuar con el mismo juego");
+  await expect(canvas).toHaveAttribute("data-fase", "retorno");
+  await page.clock.runFor(500);
+  await expect(canvas).toHaveAttribute("data-fase", "reposo");
+  await expect(canvas).toHaveAttribute("data-pelotas", "149");
+  await expect(canvas).toHaveAttribute("data-radio", radio!);
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  expect(red).toEqual([]);
+});
+
+test("Los cuatro juegos intercambian la garra en reposo y conservan el escenario ante un fallo de preparación", async ({ page }) => {
+  const red = await ingresar(page);
+  const cambiar = page.getByRole("button", { name: "Cambiar juego" });
+  const dialogo = page.getByRole("dialog", { name: "Cambiar juego" });
+  const rutaGabinete = "**/juegos/claw-cabinet.svg";
+  await page.route(rutaGabinete, (ruta) => ruta.abort());
+  await cambiar.click();
+  await dialogo.getByRole("radio", { name: "Máquina de garra" }).check();
+  await dialogo.getByRole("button", { name: "Confirmar juego" }).click();
+  await expect(page.getByRole("alert")).toContainText("Se conserva el escenario anterior");
+  await expect(page.getByLabel("100 pelotas en la esfera")).toBeVisible();
+  await expect(page.locator(".capa-juego.entrante")).toHaveCount(0);
+  await page.unroute(rutaGabinete);
+
+  for (const otro of ["Ruleta de la suerte", "Cajas misteriosas", "Esfera de pelotas"] as const) {
+    await elegirJuego(page, "Máquina de garra");
+    await expect(page.locator(".maquina-garra canvas")).toHaveAttribute("data-pelotas", "100");
+    await expect(page.locator(".maquina-garra canvas")).toHaveAttribute("data-fase", "reposo");
+    await elegirJuego(page, otro);
+    await expect(page.locator(".maquina-garra")).toHaveCount(0);
+  }
+  await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  await expect(page.locator(".historial-lab li")).toHaveCount(0);
+  expect(red).toEqual([]);
+});
+
+test("La garra distingue descartes y ganador y conserva el resultado ante pérdida del lienzo", async ({ page }) => {
+  await ingresar(page);
+  await page.getByLabel("Regla de extracción").selectOption("3");
+  await page.getByLabel("Duración de extracción (s)").fill("0.7");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Cambiar tema" }).click();
+  await elegirJuego(page, "Máquina de garra");
+  const escena = page.locator(".escenario-lab");
+  const canvas = escena.locator(".maquina-garra canvas");
+  const indicador = escena.locator(".resultado-oficial");
+  const historia = page.locator(".historial-lab li");
+  const frecuencias = await page.evaluateHandle(() => {
+    const tonos: number[] = [];
+    const iniciar = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) {
+      tonos.push(this.frequency.value);
+      return iniciar.apply(this, args);
+    };
+    Math.random = () => 0;
+    return tonos;
+  });
+  await escena.getByRole("button", { name: "Iniciar", exact: true }).click();
+  await escena.getByRole("button", { name: "Pantalla completa", exact: true }).click();
+  await expect(escena.getByRole("button", { name: "Salir de pantalla completa" })).toBeVisible();
+  const numeros: string[] = [];
+  for (const ronda of [1, 2, 3]) {
+    await escena.getByRole("button", { name: "Iniciar extracción" }).click();
+    await expect(historia).toHaveCount(ronda);
+    const numero = String(ronda).padStart(3, "0");
+    numeros.push(numero);
+    await expect(canvas).toHaveAttribute("data-numero", numero);
+    await expect(indicador).toHaveAttribute("data-estado", ronda < 3 ? "extraido" : "ganador");
+    await expect(indicador.locator(".numero-escenario")).toHaveText(numero);
+    await expect(escena.locator(".celebracion-pelota")).toHaveCount(ronda < 3 ? 0 : 1);
+    if (ronda < 3) await expect(escena.getByRole("button", { name: "Cambiar juego" })).toHaveCount(0);
+    if (ronda === 1) {
+      await escena.locator(".maquina-garra").screenshot({ path: test.info().outputPath("garra-descarte-vertical.png") });
+      await page.setViewportSize({ width: 844, height: 390 });
+      await expect(canvas).toHaveAttribute("data-numero", numero);
+    }
+  }
+  await expect.poll(() => frecuencias.evaluate((tonos) => tonos.filter((f) => f === 784).length)).toBe(1);
+  expect(await frecuencias.evaluate((tonos) => tonos.includes(740))).toBe(true);
+  for (const vista of [{ width: 844, height: 390 }, { width: 667, height: 375 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(vista);
+    await page.screenshot({ path: test.info().outputPath(`garra-horizontal-${vista.width}.png`) });
+    const gabinete = await escena.locator(".maquina-garra").boundingBox();
+    const resultado = await escena.locator(".marcadores-sorteo").boundingBox();
+    const controles = await escena.locator(".barra-sorteo").boundingBox();
+    expect(gabinete!.y + gabinete!.height).toBeLessThan(controles!.y);
+    expect(resultado!.y + resultado!.height).toBeLessThan(controles!.y);
+  }
+  await canvas.dispatchEvent("contextlost");
+  await expect(escena.getByRole("alert")).toContainText("La animación no está disponible");
+  await expect(indicador.locator(".numero-escenario")).toHaveText("003");
+  await expect(historia).toHaveCount(numeros.length);
+  for (const [i, numero] of numeros.entries()) await expect(historia.nth(2 - i)).toContainText(numero);
+  await frecuencias.dispose();
+});
+
 test("Cajas misteriosas eleva la tapa y el número desde el inicio de la revelación", async ({ page }) => {
   await ingresar(page);
   await page.getByLabel("Calidad gráfica").selectOption("alta");
@@ -680,8 +821,8 @@ test("Cantidades, controles y reinicio durante la extracción", async ({
   );
   await expect(page.getByLabel("Regla de extracción")).toHaveValue("1");
   await expect(page.getByLabel("Calidad gráfica")).toHaveValue("automatica");
-  for (const nombre of ["Sonido", "Confeti"])
-    await expect(page.getByLabel(nombre)).toBeChecked();
+  await expect(page.getByRole("slider", { name: "Volumen del sorteo" })).toHaveValue("70");
+  await expect(page.getByLabel("Confeti")).toBeChecked();
   await page.getByLabel("Duración de extracción (s)").fill("0.5");
   for (const cantidad of [10, 25, 50, 75, 100, 125, 150]) {
     await page
@@ -882,6 +1023,7 @@ for (const [juego, boton] of [
   ["Esfera de pelotas", "Extraer pelota"],
   ["Ruleta de la suerte", "Girar ruleta"],
   ["Cajas misteriosas", "Iniciar extracción"],
+  ["Máquina de garra", "Iniciar extracción"],
 ] as const) {
   test(
     "Muestra local de rendimiento con 150 números · " + juego,
@@ -952,7 +1094,7 @@ test("Selector entre premios, teclado e inicio manual", async ({ page }) => {
     dialogo.getByRole("radio", { name: "Esfera de pelotas" }),
   ).toBeChecked();
   await expect(dialogo.getByText("Juego actual")).toBeVisible();
-  await expect(dialogo.getByText("Disponible", { exact: true })).toHaveCount(3);
+  await expect(dialogo.getByText("Disponible", { exact: true })).toHaveCount(4);
   await expect.poll(() =>
     dialogo
       .locator("img")
@@ -1239,7 +1381,7 @@ test("La esfera conserva un lienzo pintado durante la mezcla y la revelación", 
 
 async function elegirJuego(
   page: Page,
-  juego: "Esfera de pelotas" | "Ruleta de la suerte" | "Cajas misteriosas",
+  juego: "Esfera de pelotas" | "Ruleta de la suerte" | "Cajas misteriosas" | "Máquina de garra",
 ) {
   await page.getByRole("button", { name: "Cambiar juego" }).click();
   const selector = page.getByRole("dialog", { name: "Cambiar juego" });
@@ -1492,6 +1634,9 @@ for (const [cantidad, juego, alternar, regla] of [
   [50, "Cajas misteriosas", false, 1],
   [100, "Cajas misteriosas", false, 1],
   [150, "Cajas misteriosas", false, 1],
+  [100, "Máquina de garra", false, 1],
+  [150, "Máquina de garra", false, 1],
+  [150, "Máquina de garra", false, 3],
   [150, "Esfera de pelotas", true, 1],
   [150, "Esfera de pelotas", true, 3],
 ] as const) {
@@ -1540,7 +1685,7 @@ for (const [cantidad, juego, alternar, regla] of [
         expect(new Set(rondas.map((x) => x.split(" · ")[2])).size).toBe(regla);
         for (const fila of rondas) {
           expect(fila).toContain("Premio " + (i + 1) + " ·");
-          const catalogo = ["Esfera de pelotas", "Ruleta de la suerte", "Cajas misteriosas"];
+          const catalogo = ["Esfera de pelotas", "Ruleta de la suerte", "Cajas misteriosas", "Máquina de garra"];
           expect(fila).toContain(alternar ? catalogo[i % catalogo.length] : juego);
         }
         expect(rondas.at(-1)).toMatch(/· Ganador$/);
@@ -1650,7 +1795,8 @@ test("Ruleta pausa el reloj al ocultarse y conserva el resultado ante un fallo g
   expect(red).toEqual([]);
 });
 
-test("Estrés de 25 premios alternados con animación y reloj reales", async ({
+for (const [cantidad, alternar] of [[150, true], [100, false], [150, false]] as const)
+test(`Estrés de 25 premios, ${cantidad} números y ${alternar ? "cuatro juegos" : "Máquina de garra"} con animación y reloj reales`, async ({
   page,
   context,
 }) => {
@@ -1664,12 +1810,11 @@ test("Estrés de 25 premios alternados con animación y reloj reales", async ({
   page.on("pageerror", (error) => errores.push(error.message));
   await page
     .getByRole("combobox", { name: "Números", exact: true })
-    .selectOption("150");
+    .selectOption(String(cantidad));
   await page.getByLabel("Duración de extracción (s)").fill("0.5");
   await page.getByRole("slider", { name: "Volumen del sorteo" }).press("Home");
-  await page
-    .getByLabel("Alternar juegos entre premios en modo automático")
-    .check();
+  if (alternar) await page.getByLabel("Alternar juegos entre premios en modo automático").check();
+  else await elegirJuego(page, "Máquina de garra");
   const cdp = await context.newCDPSession(page);
   await cdp.send("HeapProfiler.collectGarbage");
   const memoriaInicial = await cdp.send("Runtime.getHeapUsage");
@@ -1693,19 +1838,23 @@ test("Estrés de 25 premios alternados con animación y reloj reales", async ({
   });
   await expect(page.locator(".historial-lab li")).toHaveCount(25);
   await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
-  await expect(lectura(page, "Remontajes gráficos")).toHaveText("24");
+  await expect(lectura(page, "Remontajes gráficos")).toHaveText(alternar ? "24" : "1");
   const datos = await transiciones.evaluate((m) => {
     m.terminar();
     return m.datos;
   });
-  expect(datos.muestrasConUnaEscena).toBeGreaterThanOrEqual(24);
   expect(datos.vacias).toBe(0);
-  expect(datos.maxEscenas).toBe(2);
+  if (alternar) {
+    expect(datos.muestrasConUnaEscena).toBeGreaterThanOrEqual(24);
+    expect(datos.maxEscenas).toBe(2);
+  } else expect(datos.maxEscenas).toBeLessThanOrEqual(1);
   await cdp.send("HeapProfiler.collectGarbage");
   const memoriaFinal = await cdp.send("Runtime.getHeapUsage");
   console.log(
     JSON.stringify({
       ...datos,
+      cantidad,
+      alternar,
       antesMiB: (memoriaInicial.usedSize / 1048576).toFixed(2),
       despuesMiB: (memoriaFinal.usedSize / 1048576).toFixed(2),
     }),

@@ -13,6 +13,7 @@ import { relojVisible } from "./reloj-sorteo";
 import { useSonidoSorteo } from "./sonido-sorteo";
 import { fraccionGiro } from "./ruleta-geometria";
 import { fraccionAperturaCajas, idCajas } from "./cajas-geometria";
+import { fraccionEntregaGarra, idGarra } from "./garra-geometria";
 import type { Calidad, FotogramaJuego, Juego } from "./juegos-sorteo";
 import "./sorteo-oficial.css";
 
@@ -389,6 +390,7 @@ export function Sorteo({
     const ms = reproduccion.ms;
     const juego = reproduccion.dato.juego_sorteo;
     const salida = juego === idCajas ? ms * fraccionAperturaCajas
+      : juego === idGarra ? ms * fraccionEntregaGarra
       : juego === "wheel" ? ms * fraccionGiro : ms - Math.min(850, ms / 2);
     return reproduccion.reloj.iniciar([
       { ms: salida, ejecutar: () => avanzarEtapa("salida") },
@@ -458,8 +460,10 @@ export function Sorteo({
   const numeroConfirmado =
     ultimo?.numero == null ? undefined : Number(ultimo.numero);
   const resumenVisual = resumenPremio ?? (jugada ? reproduccion?.resumen : undefined);
+  const muestraExtraccion = (animando || ganador || deseado === idGarra)
+    ? ultimo?.numeros_elegibles : undefined;
   const muestra =
-    ((animando || ganador) && ultimo?.numeros_elegibles) ||
+    muestraExtraccion ||
     resumenPremio?.muestra ||
     ultimo?.numeros_elegibles ||
     [];
@@ -549,7 +553,7 @@ export function Sorteo({
   const estadoNumero = animando
     ? "extraccion"
     : numeroVisible === undefined ? "espera" : ganador ? "ganador" : "extraido";
-  const esMuestraHistorica = !!((animando || ganador) && ultimo?.numeros_elegibles);
+  const esMuestraHistorica = !!muestraExtraccion;
   const rondaActual = intento?.orden ??
     (animando || ganador ? ultimo?.orden_extraccion ?? orden : orden);
   const ventasAbiertas = terminado ? false : resumenVisual?.abiertas ?? resumen?.abiertas ??
@@ -606,6 +610,7 @@ export function Sorteo({
               elegiblesPendientes={resumenPremio?.muestra ?? muestra}
               escena={{
                 elegibles: muestra,
+                capacidad: r.cantidad_numeros,
                 calidad,
                 pausada,
                 duracionMs: reproduccion?.ms ?? duracionMs,

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Tombola } from "./tombola";
 import { idCajas } from "./cajas-geometria";
+import { idGarra } from "./garra-geometria";
 import type { EscenaJuego, Juego, JuegoDisponible } from "./juegos-sorteo";
 
 function Esfera({
@@ -78,4 +79,17 @@ export const juegos: readonly Juego[] = [
     },
   },
   cajasMisteriosas,
+  {
+    id: idGarra,
+    nombre: "Máquina de garra",
+    descripcion: "La garra captura una pelota numerada y la lleva hasta la salida para revelar el resultado.",
+    imagen: "/juegos/claw-machine.svg",
+    disponible: true,
+    capacidades: ["metricas", "celebracion"],
+    cargar: async (signal) => {
+      const modulo = await import("./maquina-garra");
+      signal.throwIfAborted();
+      return modulo.default;
+    },
+  },
 ];

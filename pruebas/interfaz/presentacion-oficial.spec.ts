@@ -38,6 +38,7 @@ async function abrir(page: Page) {
 for (const [nombreJuego, idJuego, selectorEscena] of [
   ["Ruleta de la suerte", "wheel", ".ruleta canvas"],
   ["Cajas misteriosas", "mystery-boxes", ".cajas-misteriosas svg"],
+  ["Máquina de garra", "claw-machine", ".maquina-garra canvas"],
 ] as const)
 test(`Presentación oficial con ${nombreJuego}: prepara, pausa, recupera y cambia de juego desde pantalla completa`, async ({
   page,
@@ -272,7 +273,8 @@ test(`Presentación oficial con ${nombreJuego}: prepara, pausa, recupera y cambi
     .click();
   await escenario.getByRole("button", { name: "Pausar", exact: true }).click();
   const lienzo = await escenario.locator(selectorEscena).elementHandle();
-  const posicion = () => lienzo!.evaluate((e) => e instanceof SVGElement ? e.innerHTML : e.style.transform);
+  const posicion = () => lienzo!.evaluate((e) => e instanceof SVGElement ? e.innerHTML
+    : e instanceof HTMLCanvasElement ? e.toDataURL() : e.style.transform);
   const angulo = await posicion();
   await expect(escenario.getByText("Extracción pausada")).toBeVisible();
   await page.waitForTimeout(500);
@@ -295,6 +297,8 @@ test(`Presentación oficial con ${nombreJuego}: prepara, pausa, recupera y cambi
     await expect(escenario.locator("[data-caja]")).toHaveCount(9);
     await expect(escenario.locator(".numero-caja")).toHaveText("027");
   }
+  if (idJuego === "claw-machine")
+    await expect(escenario.locator(selectorEscena)).toHaveAttribute("data-numero", "027");
   await expect(resumen.getByText("Participantes", { exact: true }).locator("..").locator("dd")).toHaveText("4");
   await expect(resumen.getByText("Lista de participantes cerrada")).toBeVisible();
   await page.screenshot({
@@ -320,6 +324,8 @@ test(`Presentación oficial con ${nombreJuego}: prepara, pausa, recupera y cambi
   await expect(escenario.locator(".numero-escenario")).toHaveText("027");
   if (idJuego === "mystery-boxes")
     await expect(escenario.locator(".numero-caja")).toHaveText("027");
+  if (idJuego === "claw-machine")
+    await expect(escenario.locator(selectorEscena)).toHaveAttribute("data-numero", "027");
   await escenario.screenshot({
     path: test.info().outputPath("oficial-recuperacion.png"),
   });

@@ -1,8 +1,9 @@
 import type { ComponentType } from "react";
 
 export type Calidad = "automatica" | "baja" | "media" | "alta";
-export type IdJuego = "balls" | "wheel" | "mystery-boxes";
-export type EventoSonidoJuego = "inicio" | "paso" | "cajas-mezcla" | "cajas-paso" | "cajas-seleccion" | "cajas-apertura";
+export type IdJuego = "balls" | "wheel" | "mystery-boxes" | "claw-machine";
+export type EventoSonidoJuego = "inicio" | "paso" | "cajas-mezcla" | "cajas-paso" | "cajas-seleccion" | "cajas-apertura"
+  | "garra-motor" | "garra-cable" | "garra-cierre" | "garra-rampa" | "garra-salida";
 
 export interface Metricas {
   fps: number | null;
@@ -31,6 +32,7 @@ export interface EscenaJuego {
   activo: boolean;
   pausada?: boolean;
   elegibles: readonly number[];
+  capacidad?: number;
   calidad: Calidad;
   duracionMs: number;
   fotograma: FotogramaJuego;

@@ -2,6 +2,7 @@ import type { Premio } from "./datos";
 import type { DatosSorteo, Ganador, Seleccion } from "./datos-sorteo";
 import type { IdJuego } from "./juegos-sorteo";
 import { idCajas } from "./cajas-geometria";
+import { idGarra } from "./garra-geometria";
 import {
   avanzar,
   elegibles,
@@ -151,7 +152,7 @@ export function crearEnsayoOficial(
         pendiente ||
         String(siguientePremio(ensayo)) !== premio ||
         registro.some((ronda) => ronda.id_premio_rifa === premio) ||
-        (juego !== "balls" && juego !== "wheel" && juego !== idCajas)
+        (juego !== "balls" && juego !== "wheel" && juego !== idCajas && juego !== idGarra)
       )
         throw new Error("El juego se puede cambiar entre premios");
       rifa.juego_sorteo = juego;

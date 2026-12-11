@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 500">
+  <defs>
+    <linearGradient id="esmeralda" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#34785e"/><stop offset=".47" stop-color="#19543f"/><stop offset="1" stop-color="#082c28"/>
+    </linearGradient>
+    <linearGradient id="oro" x2="1" y2="1">
+      <stop stop-color="#8b612c"/><stop offset=".27" stop-color="#ffe4a0"/><stop offset=".58" stop-color="#c79244"/><stop offset=".77" stop-color="#f1cb7d"/><stop offset="1" stop-color="#795124"/>
+    </linearGradient>
+    <linearGradient id="cristal" x2=".34" y2="1">
+      <stop stop-color="#355b66"/><stop offset=".65" stop-color="#204047"/><stop offset="1" stop-color="#102c33"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="1">
+      <stop stop-color="#72929b"/><stop offset=".26" stop-color="#c5d7d7"/><stop offset=".56" stop-color="#f2f8f0"/><stop offset="1" stop-color="#72929b"/>
+    </linearGradient>
+    <linearGradient id="riel" gradientUnits="userSpaceOnUse" x1="44" x2="716" y1="121" y2="121"><stop stop-color="#829aa1"/><stop offset=".32" stop-color="#c3d3d5"/><stop offset=".64" stop-color="#ecf7f4"/><stop offset="1" stop-color="#8ba4aa"/></linearGradient>
+    <linearGradient id="rampa" x2="1" y2="1">
+      <stop stop-color="#557c80"/><stop offset=".58" stop-color="#34575d"/><stop offset="1" stop-color="#172f36"/>
+    </linearGradient>
+    <pattern id="puntos" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".65" fill="#c8e8d9" opacity=".18"/>
+    </pattern>
+  </defs>
+  <rect x="9" y="12" width="742" height="482" rx="32" fill="#041714" opacity=".62"/>
+  <rect x="8" y="6" width="744" height="482" rx="31" fill="url(#esmeralda)" stroke="url(#oro)" stroke-width="4"/>
+  <rect x="15" y="13" width="730" height="468" rx="25" fill="none" stroke="#d0e5ab" stroke-opacity=".19"/>
+  <rect x="28" y="24" width="704" height="67" rx="15" fill="#0c352a" stroke="url(#oro)" stroke-width="1.4"/>
+  <path d="M42 31h676" stroke="#a8e6c2" stroke-opacity=".14"/>
+  <g fill="url(#oro)">
+    <circle cx="58" cy="57" r="12"/><circle cx="702" cy="57" r="12"/>
+  </g>
+  <g stroke="#745029" opacity=".7"><path d="m54 61 8-8m636 8 8-8"/></g>
+  <g text-anchor="middle" font-family="system-ui, sans-serif">
+    <text x="380" y="50" fill="#91e2be" font-size="14" font-weight="750" letter-spacing="6">RIFAPES</text>
+    <text x="380" y="76" fill="#ffe0a0" font-size="25" font-weight="850" letter-spacing="1.2">MÁQUINA DE GARRA</text>
+  </g>
+  <rect x="27" y="102" width="706" height="330" rx="16" fill="url(#cristal)" stroke="#9abdb9" stroke-width="2"/>
+  <rect x="34" y="109" width="692" height="315" rx="10" fill="none" stroke="#9abdb9" stroke-opacity=".34"/>
+  <path d="M35 111h161L35 288zm613 0h73v172z" fill="#d5eeeb" opacity=".075"/>
+  <path d="M42 150h676M42 414h676" stroke="#d9f5e9" stroke-opacity=".09"/>
+  <path d="M45 423h668" stroke="#091f25" stroke-width="7"/>
+  <path d="M44 125h672" stroke="#081e22" stroke-opacity=".55" stroke-width="14" stroke-linecap="round"/>
+  <path d="M44 121h672" stroke="url(#riel)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M45 118h670" stroke="#fff" stroke-opacity=".3"/>
+  <rect x="613" y="314" width="107" height="105" rx="10" fill="#0a242b" stroke="#8aa8a8" stroke-width="1.4"/>
+  <path d="M613 317h108l-10-19h-98z" fill="url(#metal)" stroke="#a4b9b6"/>
+  <path d="M619 318h92" stroke="#e4eeea" stroke-opacity=".6"/>
+  <path d="m625 325 15-4 62 69-13 11z" fill="url(#rampa)" stroke="#66878b" stroke-width="1.2"/>
+  <rect x="655" y="360" width="63" height="59" rx="9" fill="#0c252b" fill-opacity=".57" stroke="#70998f" stroke-opacity=".65"/>
+  <rect x="28" y="441" width="704" height="32" rx="9" fill="#0b322b" stroke="#c19852" stroke-opacity=".65"/>
+  <rect x="522" y="447" width="81" height="21" rx="5" fill="url(#puntos)"/>
+  <rect x="643" y="445" width="78" height="24" rx="6" fill="#08251e" stroke="url(#oro)"/>
+  <text x="682" y="462" text-anchor="middle" fill="#ffdf9c" font-family="system-ui,sans-serif" font-size="13" font-weight="800">SALIDA</text>
+  <defs>
+    <radialGradient id="brillo">
+      <stop stop-color="#e8fff8" stop-opacity=".7"/><stop offset=".7" stop-color="#e8fff8" stop-opacity="0"/><stop offset="1" stop-color="#102b31" stop-opacity=".55"/>
+    </radialGradient>
+    <g id="bola"><circle r="15.4" fill="currentColor"/><circle r="15.4" fill="url(#brillo)"/><circle r="9.9" fill="#f7f8ed"/></g>
+  </defs>
+  <g font-family="system-ui,sans-serif" font-size="10.8" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="#102b31">
+    <g transform="translate(57.9 408.3) rotate(37)" color="#21ae77"><use href="#bola"/><text>001</text></g>
+    <g transform="translate(88.1 409.0) rotate(-173)" color="#3c89df"><use href="#bola"/><text>002</text></g>
+    <g transform="translate(114.5 409.2) rotate(-81)" color="#17aeb9"><use href="#bola"/><text>003</text></g>
+    <g transform="translate(144.2 407.9) rotate(-166)" color="#9a5bd0"><use href="#bola"/><text>004</text></g>
+    <g transform="translate(172.4 409.1) rotate(17)" color="#dc355c"><use href="#bola"/><text>005</text></g>
+    <g transform="translate(203.3 408.9) rotate(-12)" color="#9a5bd0"><use href="#bola"/><text>006</text></g>
+    <g transform="translate(232.8 407.9) rotate(-155)" color="#dc355c"><use href="#bola"/><text>007</text></g>
+    <g transform="translate(259.3 409.2) rotate(159)" color="#ed7a29"><use href="#bola"/><text>008</text></g>
+    <g transform="translate(288.5 409.1) rotate(-99)" color="#dc355c"><use href="#bola"/><text>009</text></g>
+    <g transform="translate(319.5 407.9) rotate(-177)" color="#21ae77"><use href="#bola"/><text>010</text></g>
+    <g transform="translate(348.6 407.3) rotate(-160)" color="#dc355c"><use href="#bola"/><text>011</text></g>
+    <g transform="translate(375.8 408.6) rotate(121)" color="#f5bd2c"><use href="#bola"/><text>012</text></g>
+    <g transform="translate(405.3 408.9) rotate(19)" color="#f5bd2c"><use href="#bola"/><text>013</text></g>
+    <g transform="translate(433.4 407.5) rotate(174)" color="#dc355c"><use href="#bola"/><text>014</text></g>
+    <g transform="translate(462.0 408.0) rotate(-146)" color="#17aeb9"><use href="#bola"/><text>015</text></g>
+    <g transform="translate(492.9 407.3) rotate(-61)" color="#21ae77"><use href="#bola"/><text>016</text></g>
+    <g transform="translate(520.2 408.9) rotate(-146)" color="#dc355c"><use href="#bola"/><text>017</text></g>
+    <g transform="translate(549.4 407.3) rotate(85)" color="#dc355c"><use href="#bola"/><text>018</text></g>
+    <g transform="translate(579.8 408.3) rotate(155)" color="#9a5bd0"><use href="#bola"/><text>019</text></g>
+    <g transform="translate(60.4 382.8) rotate(-152)" color="#f5bd2c"><use href="#bola"/><text>020</text></g>
+    <g transform="translate(89.6 382.1) rotate(-124)" color="#17aeb9"><use href="#bola"/><text>021</text></g>
+    <g transform="translate(120.3 382.0) rotate(128)" color="#dc355c"><use href="#bola"/><text>022</text></g>
+    <g transform="translate(150.0 383.4) rotate(138)" color="#3c89df"><use href="#bola"/><text>023</text></g>
+    <g transform="translate(177.2 383.0) rotate(-83)" color="#dc355c"><use href="#bola"/><text>024</text></g>
+    <g transform="translate(205.8 383.2) rotate(-12)" color="#9a5bd0"><use href="#bola"/><text>025</text></g>
+    <g transform="translate(236.8 381.8) rotate(-122)" color="#17aeb9"><use href="#bola"/><text>026</text></g>
+    <g transform="translate(265.0 382.4) rotate(-167)" color="#dc355c"><use href="#bola"/><text>027</text></g>
+    <g transform="translate(294.9 383.2) rotate(71)" color="#21ae77"><use href="#bola"/><text>028</text></g>
+    <g transform="translate(321.6 383.0) rotate(-141)" color="#9a5bd0"><use href="#bola"/><text>029</text></g>
+    <g transform="translate(352.9 382.3) rotate(-109)" color="#17aeb9"><use href="#bola"/><text>030</text></g>
+    <g transform="translate(380.4 382.0) rotate(68)" color="#21ae77"><use href="#bola"/><text>031</text></g>
+    <g transform="translate(409.3 381.8) rotate(-167)" color="#f5bd2c"><use href="#bola"/><text>032</text></g>
+    <g transform="translate(439.4 382.6) rotate(-143)" color="#21ae77"><use href="#bola"/><text>033</text></g>
+    <g transform="translate(468.5 381.8) rotate(72)" color="#dc355c"><use href="#bola"/><text>034</text></g>
+    <g transform="translate(495.4 381.9) rotate(168)" color="#ed7a29"><use href="#bola"/><text>035</text></g>
+    <g transform="translate(525.0 382.3) rotate(-51)" color="#dc355c"><use href="#bola"/><text>036</text></g>
+    <g transform="translate(553.7 382.9) rotate(-105)" color="#21ae77"><use href="#bola"/><text>037</text></g>
+    <g transform="translate(584.7 382.6) rotate(145)" color="#ed7a29"><use href="#bola"/><text>038</text></g>
+    <g transform="translate(58.4 358.2) rotate(58)" color="#dc355c"><use href="#bola"/><text>039</text></g>
+    <g transform="translate(86.1 356.3) rotate(170)" color="#dc355c"><use href="#bola"/><text>040</text></g>
+    <g transform="translate(115.4 357.1) rotate(-107)" color="#ed7a29"><use href="#bola"/><text>041</text></g>
+    <g transform="translate(145.3 357.9) rotate(175)" color="#17aeb9"><use href="#bola"/><text>042</text></g>
+    <g transform="translate(174.9 356.7) rotate(-3)" color="#3c89df"><use href="#bola"/><text>043</text></g>
+    <g transform="translate(204.0 358.2) rotate(-9)" color="#21ae77"><use href="#bola"/><text>044</text></g>
+    <g transform="translate(231.8 358.3) rotate(130)" color="#17aeb9"><use href="#bola"/><text>045</text></g>
+    <g transform="translate(261.9 356.8) rotate(140)" color="#ed7a29"><use href="#bola"/><text>046</text></g>
+    <g transform="translate(290.9 357.4) rotate(-118)" color="#17aeb9"><use href="#bola"/><text>047</text></g>
+    <g transform="translate(319.3 357.0) rotate(-37)" color="#21ae77"><use href="#bola"/><text>048</text></g>
+    <g transform="translate(347.3 356.6) rotate(-68)" color="#17aeb9"><use href="#bola"/><text>049</text></g>
+    <g transform="translate(376.7 358.0) rotate(175)" color="#f5bd2c"><use href="#bola"/><text>050</text></g>
+    <g transform="translate(404.0 358.2) rotate(75)" color="#f5bd2c"><use href="#bola"/><text>051</text></g>
+    <g transform="translate(435.8 357.5) rotate(-73)" color="#17aeb9"><use href="#bola"/><text>052</text></g>
+    <g transform="translate(463.6 357.7) rotate(-35)" color="#17aeb9"><use href="#bola"/><text>053</text></g>
+    <g transform="translate(491.5 358.2) rotate(80)" color="#21ae77"><use href="#bola"/><text>054</text></g>
+    <g transform="translate(522.1 357.6) rotate(149)" color="#3c89df"><use href="#bola"/><text>055</text></g>
+    <g transform="translate(549.0 357.5) rotate(173)" color="#3c89df"><use href="#bola"/><text>056</text></g>
+    <g transform="translate(577.8 356.7) rotate(26)" color="#17aeb9"><use href="#bola"/><text>057</text></g>
+    <g transform="translate(62.4 332.2) rotate(168)" color="#ed7a29"><use href="#bola"/><text>058</text></g>
+    <g transform="translate(90.6 331.9) rotate(166)" color="#3c89df"><use href="#bola"/><text>059</text></g>
+    <g transform="translate(120.1 332.4) rotate(93)" color="#3c89df"><use href="#bola"/><text>060</text></g>
+    <g transform="translate(149.7 330.9) rotate(-18)" color="#9a5bd0"><use href="#bola"/><text>061</text></g>
+    <g transform="translate(176.6 332.4) rotate(35)" color="#17aeb9"><use href="#bola"/><text>062</text></g>
+    <g transform="translate(205.3 332.1) rotate(-167)" color="#17aeb9"><use href="#bola"/><text>063</text></g>
+    <g transform="translate(235.2 331.0) rotate(175)" color="#ed7a29"><use href="#bola"/><text>064</text></g>
+    <g transform="translate(264.0 332.7) rotate(34)" color="#17aeb9"><use href="#bola"/><text>065</text></g>
+    <g transform="translate(292.2 331.1) rotate(-106)" color="#17aeb9"><use href="#bola"/><text>066</text></g>
+    <g transform="translate(322.1 332.1) rotate(98)" color="#9a5bd0"><use href="#bola"/><text>067</text></g>
+    <g transform="translate(351.2 331.6) rotate(-159)" color="#f5bd2c"><use href="#bola"/><text>068</text></g>
+    <g transform="translate(381.3 332.1) rotate(-174)" color="#ed7a29"><use href="#bola"/><text>069</text></g>
+    <g transform="translate(408.9 331.4) rotate(79)" color="#dc355c"><use href="#bola"/><text>070</text></g>
+    <g transform="translate(438.2 331.6) rotate(-18)" color="#17aeb9"><use href="#bola"/><text>071</text></g>
+    <g transform="translate(466.5 331.5) rotate(51)" color="#ed7a29"><use href="#bola"/><text>072</text></g>
+    <g transform="translate(497.7 332.6) rotate(125)" color="#21ae77"><use href="#bola"/><text>073</text></g>
+    <g transform="translate(524.4 332.6) rotate(-130)" color="#9a5bd0"><use href="#bola"/><text>074</text></g>
+    <g transform="translate(553.8 332.0) rotate(-166)" color="#dc355c"><use href="#bola"/><text>075</text></g>
+    <g transform="translate(584.4 331.1) rotate(-43)" color="#dc355c"><use href="#bola"/><text>076</text></g>
+    <g transform="translate(56.4 305.3) rotate(-69)" color="#9a5bd0"><use href="#bola"/><text>077</text></g>
+    <g transform="translate(87.7 307.2) rotate(-162)" color="#f5bd2c"><use href="#bola"/><text>078</text></g>
+    <g transform="translate(115.3 307.0) rotate(-51)" color="#ed7a29"><use href="#bola"/><text>079</text></g>
+    <g transform="translate(145.0 306.6) rotate(-36)" color="#9a5bd0"><use href="#bola"/><text>080</text></g>
+    <g transform="translate(173.2 306.8) rotate(106)" color="#dc355c"><use href="#bola"/><text>081</text></g>
+    <g transform="translate(203.2 305.8) rotate(-68)" color="#dc355c"><use href="#bola"/><text>082</text></g>
+    <g transform="translate(231.8 306.6) rotate(-21)" color="#3c89df"><use href="#bola"/><text>083</text></g>
+    <g transform="translate(261.0 307.0) rotate(-104)" color="#3c89df"><use href="#bola"/><text>084</text></g>
+    <g transform="translate(288.4 305.7) rotate(165)" color="#dc355c"><use href="#bola"/><text>085</text></g>
+    <g transform="translate(317.3 306.9) rotate(-109)" color="#3c89df"><use href="#bola"/><text>086</text></g>
+    <g transform="translate(347.2 306.1) rotate(-64)" color="#3c89df"><use href="#bola"/><text>087</text></g>
+    <g transform="translate(377.5 306.5) rotate(137)" color="#9a5bd0"><use href="#bola"/><text>088</text></g>
+    <g transform="translate(406.8 305.7) rotate(-163)" color="#3c89df"><use href="#bola"/><text>089</text></g>
+    <g transform="translate(433.1 306.8) rotate(119)" color="#f5bd2c"><use href="#bola"/><text>090</text></g>
+    <g transform="translate(462.4 306.4) rotate(-54)" color="#21ae77"><use href="#bola"/><text>091</text></g>
+    <g transform="translate(491.9 306.6) rotate(40)" color="#17aeb9"><use href="#bola"/><text>092</text></g>
+    <g transform="translate(520.6 305.6) rotate(-50)" color="#21ae77"><use href="#bola"/><text>093</text></g>
+    <g transform="translate(550.9 306.0) rotate(70)" color="#3c89df"><use href="#bola"/><text>094</text></g>
+    <g transform="translate(578.8 305.4) rotate(31)" color="#17aeb9"><use href="#bola"/><text>095</text></g>
+    <g transform="translate(60.8 281.0) rotate(54)" color="#dc355c"><use href="#bola"/><text>096</text></g>
+    <g transform="translate(91.6 281.5) rotate(-144)" color="#9a5bd0"><use href="#bola"/><text>097</text></g>
+    <g transform="translate(118.8 280.2) rotate(-149)" color="#3c89df"><use href="#bola"/><text>098</text></g>
+    <g transform="translate(149.0 279.9) rotate(-29)" color="#ed7a29"><use href="#bola"/><text>099</text></g>
+    <g transform="translate(177.3 281.8) rotate(126)" color="#3c89df"><use href="#bola"/><text>100</text></g>
+    <g transform="translate(207.5 280.0) rotate(173)" color="#ed7a29"><use href="#bola"/><text>101</text></g>
+    <g transform="translate(234.9 280.5) rotate(-163)" color="#ed7a29"><use href="#bola"/><text>102</text></g>
+    <g transform="translate(264.4 280.7) rotate(-118)" color="#ed7a29"><use href="#bola"/><text>103</text></g>
+    <g transform="translate(293.1 280.7) rotate(-54)" color="#dc355c"><use href="#bola"/><text>104</text></g>
+    <g transform="translate(323.5 280.0) rotate(-87)" color="#dc355c"><use href="#bola"/><text>105</text></g>
+    <g transform="translate(351.9 280.9) rotate(81)" color="#3c89df"><use href="#bola"/><text>106</text></g>
+    <g transform="translate(381.8 281.4) rotate(-53)" color="#9a5bd0"><use href="#bola"/><text>107</text></g>
+    <g transform="translate(409.1 280.5) rotate(-120)" color="#17aeb9"><use href="#bola"/><text>108</text></g>
+    <g transform="translate(437.4 281.6) rotate(107)" color="#dc355c"><use href="#bola"/><text>109</text></g>
+    <g transform="translate(468.2 280.0) rotate(-110)" color="#21ae77"><use href="#bola"/><text>110</text></g>
+    <g transform="translate(497.6 279.9) rotate(40)" color="#3c89df"><use href="#bola"/><text>111</text></g>
+    <g transform="translate(523.9 280.0) rotate(-39)" color="#21ae77"><use href="#bola"/><text>112</text></g>
+    <g transform="translate(555.5 281.4) rotate(111)" color="#9a5bd0"><use href="#bola"/><text>113</text></g>
+    <g transform="translate(583.7 280.2) rotate(-85)" color="#3c89df"><use href="#bola"/><text>114</text></g>
+  </g>
+  <g transform="translate(376 0)" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="-43" y="108" width="86" height="25" rx="5" fill="url(#metal)" stroke="#53737a" stroke-width="2"/>
+    <path d="M0 133v38" stroke="#c9dad9" stroke-width="3"/>
+    <path d="M0 191C19 207-12 217-6 232" stroke="#82a7ae" stroke-width="9" fill="none"/>
+    <path d="M-16 194c-16 9-32 25-20 38m52-38c16 9 32 25 20 38" stroke="#bfd4d8" stroke-width="11" fill="none"/>
+    <rect x="-12" y="170" width="24" height="28" rx="6" fill="url(#metal)"/>
+    <rect x="-22" y="186" width="44" height="16" rx="7" fill="url(#metal)"/>
+    <circle cx="-16" cy="194" r="4" fill="#4a6a73" stroke="#dce8e6"/><circle cx="16" cy="194" r="4" fill="#4a6a73" stroke="#dce8e6"/>
+  </g>
+  <text x="53" y="462" font-family="system-ui,sans-serif" font-size="14" font-weight="800" fill="#bde3d0">114 PELOTAS EN JUEGO</text>
+</svg>

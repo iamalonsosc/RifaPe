@@ -8,7 +8,12 @@ const tonos = {
   "cajas-paso": [490, 0.022, 0.065],
   "cajas-seleccion": [620, 0.027, 0.12],
   "cajas-apertura": [940, 0.026, 0.16],
-} as const;
+  "garra-motor": [153, 0.018, 0.34, 116],
+  "garra-cable": [220, 0.019, 0.28, 135],
+  "garra-cierre": [740, 0.022, 0.085, 290],
+  "garra-rampa": [185, 0.023, 0.2, 100],
+  "garra-salida": [310, 0.024, 0.12, 135],
+} satisfies Record<EventoSonidoJuego, readonly [number, number, number, number?]>;
 
 const rebotesPelotas = [
   { frecuencia: 275, intervalo: 105 },
@@ -103,8 +108,8 @@ export function useSonidoSorteo(
         return;
       ultimoPaso.current = ctx.currentTime;
       try {
-        const [frecuencia, amplitud, segundos] = tonos[evento];
-        tono(ctx, maestro, frecuencia, amplitud, segundos);
+        const [frecuencia, amplitud, segundos, caida] = tonos[evento];
+        tono(ctx, maestro, frecuencia, amplitud, segundos, caida);
       } catch {
         // El audio es decorativo y nunca interrumpe la extracción.
       }
