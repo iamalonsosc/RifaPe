@@ -153,10 +153,28 @@ test("Cajas misteriosas eleva la tapa y el número desde el inicio de la revelac
   await expect(escena.locator(".numero-escenario")).toHaveText((await numero.textContent())!);
   const alturaInicial = await alturaTapa();
   const numeroInicial = Number(await numero.getAttribute("y"));
+  const cambios = await svg.evaluateHandle((elemento) => {
+    const cajasModificadas = new Set<Element>();
+    const registrar = (registros: MutationRecord[]) => {
+      for (const registro of registros) {
+        const caja = (registro.target as Element).closest("[data-caja]");
+        if (caja) cajasModificadas.add(caja);
+      }
+    };
+    const observador = new MutationObserver(registrar);
+    observador.observe(elemento, { attributes: true, subtree: true });
+    return () => {
+      registrar(observador.takeRecords());
+      observador.disconnect();
+      return cajasModificadas.size;
+    };
+  });
 
   await page.clock.runFor(80);
-  expect(await alturaTapa()).toBeLessThan(alturaInicial);
-  expect(Number(await numero.getAttribute("y"))).toBeLessThan(numeroInicial);
+  expect(await alturaTapa()).toBeLessThan(alturaInicial - 2);
+  expect(Number(await numero.getAttribute("y"))).toBeLessThan(numeroInicial - 1.5);
+  expect(await cambios.evaluate((terminar) => terminar())).toBe(1);
+  await cambios.dispose();
   await expect(escena.locator(".numero-escenario")).toHaveText((await numero.textContent())!);
 });
 
