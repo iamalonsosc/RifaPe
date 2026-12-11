@@ -132,6 +132,26 @@ test("La esfera reproduce rebotes durante la mezcla y respeta pausa y silencio",
   expect(red).toEqual([]);
 });
 
+test("La garra ocupa la altura disponible hasta la barra en pantalla completa de escritorio", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await ingresar(page);
+  await elegirJuego(page, "Máquina de garra");
+  const escena = page.locator(".escenario-lab");
+  await escena.getByRole("button", { name: "Pantalla completa", exact: true }).click();
+  await expect(escena).toHaveAttribute("data-presentacion", "true");
+
+  for (const vista of [{ width: 2560, height: 1440 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(vista);
+    const gabinete = await escena.locator(".maquina-garra").boundingBox();
+    const escenario = await escena.locator(".juego-oficial").boundingBox();
+    const barra = await escena.locator(".barra-sorteo").boundingBox();
+    expect(gabinete!.height).toBeGreaterThan(vista.height * 0.72);
+    expect(barra!.y - (escenario!.y + escenario!.height)).toBeGreaterThanOrEqual(0);
+    expect(barra!.y - (gabinete!.y + gabinete!.height)).toBeLessThan(80);
+    await page.screenshot({ path: test.info().outputPath(`garra-completa-${vista.width}.png`) });
+  }
+});
+
 test("La garra revela en la salida y conserva la captura al pausar y redimensionar", async ({ page }) => {
   const red = await ingresar(page);
   await page.getByRole("combobox", { name: "Números", exact: true }).selectOption("150");
@@ -140,6 +160,25 @@ test("La garra revela en la salida y conserva la captura al pausar y redimension
   const escena = page.locator(".escenario-lab");
   const canvas = escena.locator(".maquina-garra canvas");
   const panel = escena.locator(".resultado-oficial .numero-escenario");
+  const dibujo = await canvas.evaluateHandle((lienzo: HTMLCanvasElement) => {
+    const ctx = lienzo.getContext("2d")!;
+    const originalTexto = ctx.fillText;
+    const originalRelleno = ctx.fillRect;
+    const marca = { xPelota: 0, yPelota: 0, xCable: 0 };
+    ctx.fillText = function (texto, ...args) {
+      if (texto === "094") {
+        marca.xPelota = this.getTransform().e;
+        marca.yPelota = this.getTransform().f;
+      }
+      return originalTexto.call(this, texto, ...args);
+    };
+    ctx.fillRect = function (x, y, ancho, alto) {
+      if (x === -1.5 && y === 133 && ancho === 3) marca.xCable = this.getTransform().e;
+      return originalRelleno.call(this, x, y, ancho, alto);
+    };
+    Math.random = () => 93.5 / 150;
+    return marca;
+  });
   await expect(canvas).toHaveAttribute("data-pelotas", "150");
   const radio = await canvas.getAttribute("data-radio");
   await escena.locator(".maquina-garra").screenshot({ path: test.info().outputPath("garra-150-escritorio.png") });
@@ -164,7 +203,17 @@ test("La garra revela en la salida y conserva la captura al pausar y redimension
     await expect(panel).toHaveText("—");
     await expect(escena.locator(".celebracion-pelota")).toHaveCount(0);
     if (fase === "captura") await page.setViewportSize({ width: 390, height: 844 });
-    if (fase === "elevacion") await expect(canvas).toHaveAttribute("data-numero", /^\d{3}$/);
+    if (fase === "elevacion" || fase === "transporte") {
+      await expect(canvas).toHaveAttribute("data-numero", "094");
+      const marca = await dibujo.evaluate((m) => m);
+      expect(marca.xPelota).toBeCloseTo(marca.xCable);
+      const opacidad = await canvas.evaluate((c: HTMLCanvasElement, { xPelota, yPelota }) => {
+        if (xPelota < 0 || xPelota >= c.width || yPelota < 0 || yPelota >= c.height) return 0;
+        return c.getContext("2d")!.getImageData(Math.floor(xPelota), Math.floor(yPelota), 1, 1).data[3];
+      }, marca);
+      expect(opacidad).toBeGreaterThan(0);
+      if (fase === "transporte") await escena.locator(".maquina-garra").screenshot({ path: test.info().outputPath("garra-pelota-094-en-transporte.png") });
+    }
     await pulsar("Reanudar");
   }
   const capturado = await canvas.getAttribute("data-numero");
@@ -184,6 +233,7 @@ test("La garra revela en la salida y conserva la captura al pausar y redimension
   await expect(canvas).toHaveAttribute("data-pelotas", "149");
   await expect(canvas).toHaveAttribute("data-radio", radio!);
   await expect(lectura(page, "Ciclos de animación activos")).toHaveText("0");
+  await dibujo.dispose();
   expect(red).toEqual([]);
 });
 

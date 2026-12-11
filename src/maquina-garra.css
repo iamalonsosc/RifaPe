@@ -21,6 +21,26 @@
 [data-presentacion] .maquina-garra {
   width: min(100%, 65rem, max(13rem, 145dvh - 22rem));
 }
+@media (orientation: landscape) and (min-width: 56rem) and (min-height: 561px) {
+  [data-presentacion] .tablero-sorteo:has(.capa-juego:not(.entrante) .maquina-garra) {
+    height: calc(100dvh - clamp(0.55rem, 2dvh, 1.5rem) - 5.75rem - env(safe-area-inset-bottom));
+    grid-template-columns: clamp(8rem, 14vw, 17rem) minmax(0, 1fr) clamp(9rem, 15vw, 19rem);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  [data-presentacion] .juego-oficial:has(.capa-juego:not(.entrante) .maquina-garra) {
+    align-self: stretch;
+    align-content: stretch;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  [data-presentacion] .juego-oficial:has(.capa-juego:not(.entrante) .maquina-garra) .visor-juegos {
+    container-type: size;
+  }
+  [data-presentacion] .capa-juego:not(.entrante) .maquina-garra {
+    width: min(100%, 152cqh);
+    margin-block: 0;
+  }
+}
 @media (orientation: landscape) and (max-height: 560px) {
   [data-presentacion] .juego-oficial:has(.maquina-garra) {
     align-content: start;

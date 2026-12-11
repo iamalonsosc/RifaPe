@@ -4,6 +4,7 @@ Orden de más reciente a más antiguo. Los hashes identifican commits del reposi
 
 | Referencia | Cambios identificados |
 |---|---|
+| 11 de diciembre de 2026 · Ajustes de Máquina de garra, revisión local | El gabinete aprovecha la altura hasta la barra de controles en pantalla completa de escritorio. La pelota permanece visible y alineada con la garra desde la captura hasta la descarga. |
 | 10 de diciembre de 2026 · Máquina de garra, revisión local | Cuarto juego del laboratorio y el sorteo oficial. Gabinete panorámico, garra articulada y entrega de la pelota autorizada por una rampa. Usa la duración, la pausa y la celebración compartidas. La migración 30 admite su identificador en la preferencia y el historial. |
 | 10 de diciembre de 2026 · Fluidez de la revelación | La tapa y el número de Cajas misteriosas aceleran desde el inicio. Durante la apertura, solo la caja elegida necesita actualizar sus elementos gráficos. |
 | 10 de diciembre de 2026 · Volumen del sorteo, revisión local | Barra blanca sobre fondo oscuro translúcido con porcentaje visible junto a pantalla completa. Regula los tres juegos y el sonido del resultado e inicia en 70 %. |

@@ -115,7 +115,13 @@ function pintor(ctx: CanvasRenderingContext2D) {
     ctx.translate(0, y);
     pieza(-11, -16, 22, 25, 5);
     brazo(0, apertura, radio);
-    carga?.();
+    if (carga) {
+      // La trayectoria de la pelota está expresada en coordenadas del gabinete.
+      ctx.restore();
+      carga();
+      ctx.save();
+      ctx.translate(x, y);
+    }
     brazo(-1, apertura, radio);
     brazo(1, apertura, radio);
     pieza(-20, 0, 40, 14, 7);
@@ -168,7 +174,8 @@ export function crearLienzoGarra(canvas: HTMLCanvasElement) {
     const densidad = Math.min(devicePixelRatio || 1, maximo);
     const ancho = Math.max(1, Math.round((canvas.clientWidth || anchoGarra) * densidad));
     const alto = Math.max(1, Math.round(ancho * altoGarra / anchoGarra));
-    if (ancho === canvas.width && alto === canvas.height) return;
+    if (ancho === canvas.width && alto === canvas.height &&
+        ancho === deposito.width && alto === deposito.height) return;
     canvas.width = deposito.width = ancho;
     canvas.height = deposito.height = alto;
     escalaX = ancho / anchoGarra;
